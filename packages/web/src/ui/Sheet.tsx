@@ -60,10 +60,7 @@ export function Sheet(props: SheetProps) {
   const cw = Math.floor((width - 32 - 20) / 3);
   const groups = bankGroups(p.bank);
   // Bills share the width but never grow past a set size (Adam).
-  // Banked action cards lie sideways at the piles' height, so each takes about 0.76 of a pile's width.
-  const nBanked = bankedCards(p.bank).length;
-  const nItems = groups.length + nBanked;
-  const pileW = nItems ? Math.min(104, (width - 32 - 10 * (nItems - 1)) / (groups.length + nBanked * 0.76)) : 0;
+  const pileW = groups.length ? Math.min(104, (width - 32 - 10 * (groups.length - 1)) / groups.length) : 0;
   const pileH = Math.min(64, Math.round(pileW * 0.55));
   const rows = layoutRows(p.sets);
 
@@ -76,7 +73,7 @@ export function Sheet(props: SheetProps) {
     const locked = !!selectable && !can;
     return (
       <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
-        <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} showValue />
+        <HandCard id={id} w={cw} selected={selected?.has(id)} faded={locked} asColor={asColor} showValue />
         {!passive && props.onFlip && props.canFlip?.(id) && (
           <button
             className="flip"
@@ -205,14 +202,7 @@ export function Sheet(props: SheetProps) {
               {bankedCards(p.bank).map((id) => {
                 const can = selectable ? selectable(id) : false;
                 return (
-                  <Sideways
-                    key={id}
-                    id={id}
-                    h={pileH}
-                    selected={selected?.has(id)}
-                    onClick={can ? () => props.onTap?.(id) : undefined}
-                    style={{ opacity: selectable && !can ? 0.4 : 1 }}
-                  />
+                  <Sideways key={id} id={id} h={cw} selected={selected?.has(id)} faded={!!selectable && !can} onClick={can ? () => props.onTap?.(id) : undefined} />
                 );
               })}
             </div>

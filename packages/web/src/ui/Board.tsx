@@ -19,12 +19,12 @@ export function bankedCards(bank: CardId[]): CardId[] {
 }
 
 /** A card turned sideways, like a card banked on a real table. `h` is its height on screen (the card's width). */
-export function Sideways({ id, h, selected, onClick, style }: { id: CardId; h: number; selected?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
+export function Sideways({ id, h, selected, faded, onClick, style }: { id: CardId; h: number; selected?: boolean; faded?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
   const w = Math.round((h * 112) / 81);
   return (
     <div onClick={onClick} style={{ position: 'relative', width: w, height: h, flex: 'none', cursor: onClick ? 'pointer' : undefined, ...style }}>
       <div style={{ position: 'absolute', left: (w - h) / 2, top: (h - w) / 2, transform: 'rotate(-90deg)' }}>
-        <HandCard id={id} w={h} selected={selected} />
+        <HandCard id={id} w={h} selected={selected} faded={faded} />
       </div>
     </div>
   );
@@ -90,7 +90,7 @@ export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer;
         <div className="bankCol">
           {p.bank.length === 0 ? <div className="emptyBill" /> : groups.map(([v, cs]) => <Pile key={v} v={v} n={cs.length} />)}
           {bankedCards(p.bank).map((c) => (
-            <Sideways key={c} id={c} h={26} />
+            <Sideways key={c} id={c} h={34} />
           ))}
         </div>
       </div>
@@ -136,9 +136,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
     </div>
   );
   // Bills share the width but never grow past a set size.
-  const nBanked = bankedCards(p.bank).length; // each lies sideways, 61px wide
-  const nItems = groups.length + nBanked;
-  const billW = Math.min(104, Math.floor((cw * 4 + 24 - 8 * Math.max(0, nItems - 1) - 61 * nBanked) / Math.max(1, groups.length)));
+  const billW = Math.min(104, Math.floor((cw * 4 + 24 - 8 * Math.max(0, groups.length - 1)) / Math.max(1, groups.length)));
   return (
     <div className="spot" onClick={onTap}>
       <div className="spotHead">
@@ -161,7 +159,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
             </div>
           ))}
           {bankedCards(p.bank).map((c) => (
-            <Sideways key={c} id={c} h={44} />
+            <Sideways key={c} id={c} h={cw} />
           ))}
         </div>
       )}
