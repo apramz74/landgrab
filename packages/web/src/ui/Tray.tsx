@@ -1,6 +1,6 @@
 // The fixed bottom tray: a banner (whose turn, plays, waiting) over your hand,
 // or over one card per opponent when a card needs a target.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CardId } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { HandCard, PieceIcon } from './cards';
@@ -15,21 +15,11 @@ export function Pips({ used, total }: { used: number; total: number }) {
   );
 }
 
-export function Chevron({ up }: { up: boolean }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <path d={up ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} />
-    </svg>
-  );
-}
-
 export interface TrayProps {
   white?: boolean;
   title: ReactNode;
   right?: ReactNode;
   hand: CardId[];
-  expanded: boolean;
-  onToggle: () => void;
   onCard: (id: CardId) => void;
   selected?: Set<CardId>;
   fadedAll?: boolean;
@@ -38,63 +28,58 @@ export interface TrayProps {
   toast?: ReactNode;
 }
 
+const GAP = 8;
+
 export function Tray(p: TrayProps) {
   const showCount = !p.picker;
-  const many = p.hand.length > 4;
-  const cards = (ids: CardId[]) =>
-    ids.map((id) => (
-      <HandCard
-        key={id}
-        id={id}
-        selected={p.selected?.has(id)}
-        faded={p.fadedAll || p.ghost === id}
-        onClick={() => p.onCard(id)}
-      />
-    ));
+  // Four cards across, always filling the full width; the hand grows a row per four cards.
+  const ref = useRef<HTMLDivElement>(null);
+  const [inner, setInner] = useState(366);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setInner(el.clientWidth - 24));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const cw = Math.floor((inner - 3 * GAP) / 4);
+  const ch = Math.round((cw * 112) / 81);
+  const grid = { display: 'grid', gridTemplateColumns: `repeat(4, ${cw}px)`, justifyContent: 'space-between', rowGap: 10 } as const;
   return (
     <div className="tray">
-      {p.toast}
-      <div className={`banner${p.white ? ' white' : ''}`} onClick={many && showCount ? p.onToggle : undefined}>
+      <div className={`banner${p.white ? ' white' : ''}`}>
         <div className="title">{p.title}</div>
-        <div className="meta" onClick={(e) => e.stopPropagation()}>
+        <div className="meta">
           {p.right}
           {showCount && (
             <>
               {p.right && <span className="sep" />}
-              <button className="count" onClick={many ? p.onToggle : undefined} aria-label="Show all cards">
+              <span className="count" aria-label="Cards in hand">
                 {p.hand.length}
-                {many && <Chevron up={!p.expanded} />}
-              </button>
+              </span>
             </>
           )}
         </div>
       </div>
-      <div className="hand">
+      <div className="hand" ref={ref}>
         {p.picker ? (
-          <div className="handRow" style={{ justifyContent: p.picker.seats.length < 4 ? 'flex-start' : 'space-between' }}>
+          <div style={grid}>
             {p.picker.seats.map(({ seat, ok }) => (
-              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} onClick={() => p.picker!.onPick(seat.id)}>
+              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch }} onClick={() => p.picker!.onPick(seat.id)}>
                 <div className="face">
-                  <PieceIcon piece={seat.piece} size={38} strokeWidth={1.8} />
+                  <PieceIcon piece={seat.piece} size={Math.round(cw * 0.45)} strokeWidth={1.8} />
                 </div>
                 <div className="nm">{seat.name}</div>
               </div>
             ))}
           </div>
         ) : p.hand.length === 0 ? (
-          <div className="emptyHand">NO CARDS</div>
-        ) : p.expanded ? (
-          <div className="handGrid">{cards(p.hand)}</div>
+          <div className="emptyHand" style={{ height: ch }}>NO CARDS</div>
         ) : (
-          <div className="handRow" onClick={undefined}>
-            {cards(p.hand.slice(0, 4))}
-            {many && (
-              <div className="peek" style={{ left: 4 * 81 + 3 * 8 + 1 }} onClick={p.onToggle}>
-                {Array.from({ length: Math.min(3, p.hand.length - 4) }, (_, i) => (
-                  <i key={i} style={{ left: i * 4 }} />
-                ))}
-              </div>
-            )}
+          <div className="handGrid" style={grid}>
+            {p.hand.map((id) => (
+              <HandCard key={id} id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+            ))}
           </div>
         )}
       </div>

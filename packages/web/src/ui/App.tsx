@@ -61,27 +61,17 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   const nameOf = (id: PlayerId) => seatOf(id).name;
 
   const [mode, setMode] = useState<Mode>(IDLE);
-  const [expanded, setExpanded] = useState(false);
   const [sel, setSel] = useState<Set<CardId>>(new Set());
   const [menu, setMenu] = useState(false);
   const [laterPlace, setLaterPlace] = useState<Set<CardId>>(new Set());
-  // The zoomed card shrinks on short screens so the popup's buttons always fit above the tray.
+  // The zoomed card shrinks on short screens so the popup's buttons always fit.
   const boardRef = useRef<HTMLDivElement>(null);
-  const [boardH, setBoardH] = useState(500);
-  useEffect(() => {
-    const el = boardRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setBoardH(el.clientHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const zoomW = (controlsH: number) => Math.max(84, Math.min(168, Math.floor((boardH - controlsH - 40) / 1.38)));
+  const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((window.innerHeight - controlsH - 60) / 1.38)));
 
   const act = (i: Intent) => {
     g.act(i);
     setMode(IDLE);
     setSel(new Set());
-    // The tray stays expanded after a play (Adam): it only hides while a popup is up.
   };
 
   const myTurn = view.currentPlayer === YOU;
@@ -211,7 +201,8 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   // ---------- overlays, most urgent first ----------
   let overlay: React.ReactNode = null;
   let dim: 'none' | 'light' | 'dark' = 'none';
-  let inBoard = false;
+  // Card popups cover the whole screen, hand included, so they always have room.
+  let full = false;
   const winner = view.winner;
   const showPlace = places.length > 0 && !owe && !askAccept && (myTurn || !places.every((p) => laterPlace.has(p.cardId)));
 
@@ -271,8 +262,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
     const cardId = places[0]!.cardId;
     const mine = places.filter((p) => p.cardId === cardId);
     const choices = groupPlacements(mine, (id) => me.sets.find((s) => s.id === id));
-    dim = 'dark';
-    inBoard = true;
+    full = true;
     overlay = (
       <div className="popup">
         <div className="zoom">
@@ -292,8 +282,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
       </div>
     );
   } else if (mode.kind === 'card') {
-    dim = 'dark';
-    inBoard = true;
+    full = true;
     overlay = (
       <CardPlay
         cardId={mode.cardId}
@@ -312,8 +301,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   } else if (mode.kind === 'rearrange') {
     const moves = legal.filter((i): i is Extract<Intent, { type: 'rearrange' }> => i.type === 'rearrange' && i.cardId === mode.cardId);
     const set = me.sets.find((s) => s.cards.includes(mode.cardId));
-    dim = 'dark';
-    inBoard = true;
+    full = true;
     overlay = (
       <div className="popup" onClick={() => setMode({ kind: 'detail', playerId: YOU })}>
         <div className="zoom">
@@ -469,24 +457,22 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
           <i />
           <i />
         </button>
-        {(dim !== 'none' || (expanded && mode.kind === 'idle')) && (
-          <div className={`dim${dim === 'light' ? ' light' : ''}`} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : expanded ? setExpanded(false) : undefined)} />
+        {dim !== 'none' && (
+          <div className={`dim${dim === 'light' ? ' light' : ''}`} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />
         )}
-        {inBoard && overlay}
       </div>
       <Tray
         white={white}
         title={title}
         right={right}
         hand={view.hand}
-        expanded={expanded && mode.kind === 'idle'}
-        onToggle={() => setExpanded((e) => !e)}
         onCard={onCard}
         fadedAll={waitingOnOthers}
         ghost={mode.kind === 'card' || mode.kind === 'pick' ? mode.cardId : null}
         picker={picker}
       />
-      {!inBoard && overlay}
+      {full && <div className="dim" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
+      {overlay}
       <Notices notice={g.notice} seatOf={seatOf} players={state.players} />
       {menu && (
         <MenuModal
