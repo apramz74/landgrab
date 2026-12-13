@@ -102,6 +102,7 @@ button { font-family: inherit; color: inherit; }
   font-weight: 800; font-size: 12px; letter-spacing: .1em; padding: 6px 10px; text-transform: uppercase;
 }
 .bannerBtn.ghost { background: none; color: #fff; }
+.undoBtn { padding: 5px 8px; display: flex; align-items: center; }
 .bannerBtn:disabled { opacity: .35; }
 .chips { display: flex; gap: 6px; }
 .chip { display: flex; align-items: center; gap: 4px; border: 1.5px solid #fff; border-radius: 12px; padding: 3px 8px; font-size: 11px; }
@@ -126,7 +127,7 @@ button { font-family: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   padding: 16px;
 }
-.zoom { transform: rotate(-3deg); box-shadow: 6px 6px 0 #1A1A1A; border-radius: 9px; }
+.zoom { margin-bottom: 6px; transform: rotate(-3deg); box-shadow: 6px 6px 0 #1A1A1A; border-radius: 9px; }
 .question { color: #fff; font-size: 21px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.5); text-align: center; }
 .btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 340px; }
 .hard {
@@ -138,7 +139,9 @@ button { font-family: inherit; color: inherit; }
 .hard:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #1A1A1A; }
 .hard.yellow { background: #F5E12E; }
 .hard.black { background: #1A1A1A; color: #fff; }
-.hard:disabled { opacity: .45; box-shadow: none; }
+.hard:disabled { box-shadow: none; position: relative; }
+/* Unavailable = opaque white wash, like faded cards: never see-through. */
+.hard:disabled::after { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,.6); border-radius: inherit; pointer-events: none; }
 /* Stacked full-width bars (design A). */
 .tiles { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
 .hard.tile { flex: none; width: 100%; min-width: 0; height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 15px; letter-spacing: .12em; line-height: 1.2; }

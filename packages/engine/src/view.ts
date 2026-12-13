@@ -2,6 +2,7 @@
 // so hands and the deck order stay secret even from someone reading network traffic.
 
 import { clone } from './board';
+import { canUndo } from './game';
 import type { CardId, GameConfig, PendingAction, Phase, PlayerId, PropertySet } from './types';
 import type { GameState } from './types';
 
@@ -29,6 +30,8 @@ export interface PlayerView {
   players: PublicPlayer[];
   pending: PendingAction | null;
   winner: PlayerId | null;
+  /** You can take back your last play (see canUndo). */
+  canUndo: boolean;
 }
 
 export function viewFor(state: GameState, playerId: PlayerId): PlayerView {
@@ -55,5 +58,6 @@ export function viewFor(state: GameState, playerId: PlayerId): PlayerView {
     })),
     pending: state.pending,
     winner: state.winner,
+    canUndo: canUndo(state, playerId),
   });
 }

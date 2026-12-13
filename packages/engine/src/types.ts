@@ -147,6 +147,9 @@ export interface GameState {
   /** Seeded RNG state, so every shuffle can be replayed. */
   rngState: number;
   nextSetNumber: number;
+  /** Snapshots before each of the current player's undoable plays this turn (bank, property, building, rearrange).
+   * Cleared by anything else: a play that reveals cards or involves other players, or the turn ending. */
+  undo?: GameState[];
 }
 
 /** Where a property goes: an existing set id, 'new' for a new set, or omitted to auto-pick. */
@@ -172,6 +175,8 @@ export type Intent =
   | { type: 'forcedDeal'; cardId: CardId; giveCardId: CardId; takeCardId: CardId }
   | { type: 'dealBreaker'; cardId: CardId; setId: SetId }
   | { type: 'endTurn' }
+  /** Take back your last undoable play this turn. */
+  | { type: 'undo' }
   | { type: 'discard'; cardIds: CardId[] }
   /** targetId names the chain when the attacker answers; a target can leave it out. */
   | { type: 'justSayNo'; cardId: CardId; targetId?: PlayerId }
@@ -187,6 +192,7 @@ export type GameEvent =
   | { type: 'banked'; playerId: PlayerId; cardId: CardId }
   | { type: 'propertyPlayed'; playerId: PlayerId; cardId: CardId; setId: SetId }
   | { type: 'rearranged'; playerId: PlayerId; cardId: CardId; setId: SetId }
+  | { type: 'undone'; playerId: PlayerId }
   | { type: 'actionPlayed'; playerId: PlayerId; cardIds: CardId[]; targets: PlayerId[] }
   | { type: 'justSayNo'; playerId: PlayerId; cardId: CardId; chainOf: PlayerId }
   | { type: 'accepted'; playerId: PlayerId; chainOf: PlayerId; cancelled: boolean }

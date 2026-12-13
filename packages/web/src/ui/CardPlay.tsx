@@ -122,11 +122,10 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     if (c.action === 'justSayNo' || c.action === 'doubleRent') {
       // Played in answer to an action / together with a rent card, never on their own.
       question = c.action === 'justSayNo' ? 'Save it for when someone comes for you' : 'Play it from a rent card';
-    } else if (canBank || playable) {
+    } else if (playable) {
       choices = (
         <button
           key="play" className="hard tile yellow"
-          disabled={!playable}
           onClick={() => {
             if (targeted) pick();
             else act(mine.find((i) => i.type !== 'bank')!);
@@ -150,7 +149,7 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
   }
   const bankTile = showBank ? (
     <button key="bank" className="hard tile" onClick={bank}>
-      Bank it
+      Play as cash
     </button>
   ) : null;
   // Stacked full-width bars (Adam picked A): the play choices first, Bank it always last.
