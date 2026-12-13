@@ -9,6 +9,7 @@ import {
   type PlayerId,
   type PlayerView,
   type SetId,
+  type Color,
 } from '@landgrab/engine';
 import { threatLine } from '../game/describe';
 import { DiscardSheet } from './Discard';
@@ -29,7 +30,9 @@ type Mode =
   | { kind: 'pick'; cardId: CardId; rent?: { setId: SetId; doubles: CardId[] } }
   | { kind: 'steal'; cardId: CardId; targetId: PlayerId; step: 'take' | 'give'; takeId?: CardId }
   | { kind: 'detail'; playerId: PlayerId }
-  | { kind: 'rearrange'; cardId: CardId };
+  | { kind: 'rearrange'; cardId: CardId }
+  /** Just looking at one table card, zoomed. */
+  | { kind: 'view'; cardId: CardId; color?: Color };
 
 const IDLE: Mode = { kind: 'idle' };
 
@@ -399,13 +402,23 @@ export function Game({ t }: { t: Table }) {
     );
   } else if (mode.kind === 'pick') {
     dim = 'light';
+  } else if (mode.kind === 'view') {
+    full = true;
+    overlay = (
+      <div className="popup" onClick={() => setMode(IDLE)}>
+        <div className="zoom">
+          <HandCard id={mode.cardId} w={zoomW(popupControlsH(0, false))} asColor={mode.color} />
+        </div>
+        <button className="link">Close</button>
+      </div>
+    );
   } else if (mode.kind === 'rearrange') {
     const moves = legal.filter((i): i is Extract<Intent, { type: 'rearrange' }> => i.type === 'rearrange' && i.cardId === mode.cardId);
     const set = me.sets.find((s) => s.cards.includes(mode.cardId));
     const movesG = groupPlacements(moves, (id) => me.sets.find((s) => s.id === id));
     full = true;
     overlay = (
-      <div className="popup" onClick={() => setMode({ kind: 'detail', playerId: YOU })}>
+      <div className="popup" onClick={() => setMode(IDLE)}>
         <div className="zoom">
           <HandCard id={mode.cardId} w={zoomW(popupControlsH(movesG.length, true))} asColor={set?.color} />
         </div>
@@ -427,7 +440,7 @@ export function Game({ t }: { t: Table }) {
         onSwitch={(id) => setMode({ kind: 'detail', playerId: id })}
         onClose={() => setMode(IDLE)}
         onFlip={(id) => setMode({ kind: 'rearrange', cardId: id })}
-        canFlip={(id) => mode.playerId === YOU && legal.some((i) => i.type === 'rearrange' && i.cardId === id)}
+        canFlip={(id) => mode.playerId === YOU && card(id).kind === 'wild' && legal.some((i) => i.type === 'rearrange' && i.cardId === id)}
       />
     );
   } else if (mode.kind === 'steal') {
@@ -550,7 +563,14 @@ export function Game({ t }: { t: Table }) {
               <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={inView ?? view.players[0]!.id} deciding={deciding} onSelect={(id) => jumpTo(id)} />
               {view.players.map((p, i) => (
                 <div key={p.id} data-spot={p.id} className="spotSection" >
-                  <Spotlight p={p} seat={seatOf(p.id)} cw={cw} onTap={() => setMode({ kind: 'detail', playerId: p.id })} />
+                  <Spotlight
+                    p={p}
+                    seat={seatOf(p.id)}
+                    cw={cw}
+                    canFlip={p.id === YOU ? (id) => card(id).kind === 'wild' && legal.some((i) => i.type === 'rearrange' && i.cardId === id) : undefined}
+                    onFlip={(id) => setMode({ kind: 'rearrange', cardId: id })}
+                    onView={(id, color) => setMode({ kind: 'view', cardId: id, color })}
+                  />
                 </div>
               ))}
             </>

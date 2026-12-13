@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { FlatBroke, Sideways, bankGroups, bankedCards } from './Board';
+import { FlatBroke, FlipButton, Sideways, bankGroups, bankedCards } from './Board';
 import { Bill, HandCard, PieceIcon, headerH } from './cards';
 
 export interface SheetProps {
@@ -59,23 +59,7 @@ export function Sheet(props: SheetProps) {
     return (
       <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
         <HandCard id={id} w={cw} selected={selected?.has(id)} faded={locked} asColor={asColor} showValue />
-        {!passive && props.onFlip && props.canFlip?.(id) && (
-          <button
-            className="flip"
-            onClick={(e) => {
-              e.stopPropagation();
-              props.onFlip!(id);
-            }}
-            aria-label="Move this wild"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" />
-              <path d="M4 3.5V8h4.5" />
-              <path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" />
-              <path d="M20 20.5V16h-4.5" />
-            </svg>
-          </button>
-        )}
+        {!passive && props.onFlip && props.canFlip?.(id) && <FlipButton onClick={() => props.onFlip!(id)} />}
       </div>
     );
   };
