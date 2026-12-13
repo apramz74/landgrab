@@ -286,8 +286,10 @@ function Corners({ v, w, inset }: { v: number; w: number; inset: number }) {
       <div style={{ position: 'absolute', left: o, top: o, transform: 'scale(0.8)', transformOrigin: 'top left' }}>
         <ValueBadge v={v} w={w} inline />
       </div>
-      <div style={{ position: 'absolute', right: o, bottom: o, transform: 'rotate(180deg) scale(0.8)', transformOrigin: 'bottom right', translate: '-100% -100%' }}>
-        <ValueBadge v={v} w={w} inline />
+      <div style={{ position: 'absolute', right: o, bottom: o, transform: 'scale(0.8)', transformOrigin: 'bottom right' }}>
+        <div style={{ transform: 'rotate(180deg)' }}>
+          <ValueBadge v={v} w={w} inline />
+        </div>
       </div>
     </>
   );
