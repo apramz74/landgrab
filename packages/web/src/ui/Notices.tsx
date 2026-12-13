@@ -1,8 +1,8 @@
 // "What just happened" notices: a short card drops in at the top whenever something changes hands
 // (or someone says no), then slides away after a few seconds. Tap to dismiss early.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { card, colorsOf, isPropertyCard, type GameEvent, type PlayerId, type PlayerState } from '@landgrab/engine';
-import { YOU, type Notice as StoreNotice, type Seat } from '../game/store';
+import { card, colorsOf, isPropertyCard, type GameEvent, type PlayerId, type PublicPlayer } from '@landgrab/engine';
+import type { Notice as StoreNotice, Seat } from '../game/store';
 import { COLOR_LABEL } from '../theme';
 import { Bill, MiniCard, Ph, PieceIcon, cardName, withMoney } from './cards';
 
@@ -29,7 +29,7 @@ function fan(ids: string[]) {
   );
 }
 
-export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => Seat, players: PlayerState[]): Omit<Item, 'id'>[] {
+export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => Seat, players: PublicPlayer[], YOU: PlayerId): Omit<Item, 'id'>[] {
   const nm = (id: PlayerId) => (id === YOU ? 'you' : seatOf(id).name);
   const Nm = (id: PlayerId) => (id === YOU ? 'You' : seatOf(id).name);
   const whose = (id: PlayerId) => (id === YOU ? 'your ' : `${seatOf(id).name}'s `);
@@ -71,7 +71,7 @@ export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => S
   return out;
 }
 
-export function Notices({ notice, seatOf, players }: { notice: StoreNotice | null; seatOf: (id: PlayerId) => Seat; players: PlayerState[] }) {
+export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice | null; seatOf: (id: PlayerId) => Seat; players: PublicPlayer[]; you: PlayerId }) {
   const [items, setItems] = useState<Item[]>([]);
   const next = useRef(0);
   const seen = useRef<number | null>(null);
@@ -84,7 +84,7 @@ export function Notices({ notice, seatOf, players }: { notice: StoreNotice | nul
   useEffect(() => {
     if (!notice || seen.current === notice.id) return;
     seen.current = notice.id;
-    const fresh = describeNotices(notice.events, seatOf, players).map((n) => ({ ...n, id: ++next.current }));
+    const fresh = describeNotices(notice.events, seatOf, players, you).map((n) => ({ ...n, id: ++next.current }));
     if (!fresh.length) return;
     setItems((xs) => [...xs, ...fresh].slice(-3));
     for (const f of fresh) setTimeout(() => dismiss(f.id), SHOW_MS);

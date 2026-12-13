@@ -27,7 +27,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
   );
 }
 
-export function WinnerModal({ seat, you, onAgain, onHome }: { seat: Seat; you: boolean; onAgain: () => void; onHome: () => void }) {
+export function WinnerModal({ seat, you, onAgain, onHome, waitingFor, homeLabel = 'Change players' }: { seat: Seat; you: boolean; onAgain: (() => void) | null; onHome: () => void; waitingFor?: string | null; homeLabel?: string }) {
   return (
     <div className="modalWrap">
       <div className="modal" style={{ gap: 12 }}>
@@ -35,18 +35,23 @@ export function WinnerModal({ seat, you, onAgain, onHome }: { seat: Seat; you: b
         <div className="threat" style={{ fontSize: 28, fontWeight: 800, letterSpacing: '.08em', marginBottom: 4 }}>
           {you ? 'YOU WIN' : `${seat.name.toUpperCase()} WINS`}
         </div>
-        <button className="hard black" style={{ width: '100%' }} onClick={onAgain}>
-          Play again
-        </button>
+        {onAgain ? (
+          <button className="hard black" style={{ width: '100%' }} onClick={onAgain}>
+            Play again
+          </button>
+        ) : (
+          waitingFor && <div className="waitNote">Waiting for {waitingFor} to start the next game</div>
+        )}
         <button className="link dark" onClick={onHome}>
-          Change players
+          {homeLabel}
         </button>
       </div>
     </div>
   );
 }
 
-export function MenuModal({ settings, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: () => void; onHome: () => void; onClose: () => void }) {
+export function MenuModal({ settings, online, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; online: { code: string } | null; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
+  const [sure, setSure] = useState(false);
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
@@ -55,16 +60,24 @@ export function MenuModal({ settings, onSpeed, onDetailed, onNew, onHome, onClos
   return (
     <div className="modalWrap" onClick={onClose}>
       <div className="modal" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
-        <div className="label" style={{ textAlign: 'left' }}>
-          CPU speed
-        </div>
-        <div className="seg">
-          {speeds.map(([l, ms]) => (
-            <button key={l} className={settings.speed === ms ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onSpeed(ms)}>
-              {l}
-            </button>
-          ))}
-        </div>
+        {online ? (
+          <div className="menuCode">
+            Game <b>{online.code}</b>
+          </div>
+        ) : (
+          <>
+            <div className="label" style={{ textAlign: 'left' }}>
+              CPU speed
+            </div>
+            <div className="seg">
+              {speeds.map(([l, ms]) => (
+                <button key={l} className={settings.speed === ms ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onSpeed(ms)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="label" style={{ textAlign: 'left' }}>
           Board view
         </div>
@@ -76,12 +89,21 @@ export function MenuModal({ settings, onSpeed, onDetailed, onNew, onHome, onClos
             Detailed
           </button>
         </div>
-        <button className="hard" onClick={onNew}>
-          New game
-        </button>
-        <button className="hard" onClick={onHome}>
-          Change players
-        </button>
+        {onNew && (
+          <button className="hard" onClick={onNew}>
+            New game
+          </button>
+        )}
+        {online ? (
+          // Leaving hands your seat to a CPU for the rest of the game, so it asks first.
+          <button className={`hard${sure ? ' red' : ''}`} onClick={() => (sure ? onHome() : setSure(true))}>
+            {sure ? 'Leave? A CPU takes over' : 'Leave game'}
+          </button>
+        ) : (
+          <button className="hard" onClick={onHome}>
+            Change players
+          </button>
+        )}
         <button className="link dark" onClick={onClose}>
           Close
         </button>
@@ -90,7 +112,7 @@ export function MenuModal({ settings, onSpeed, onDetailed, onNew, onHome, onClos
   );
 }
 
-export function Setup({ settings, canResume, onStart, onResume }: { settings: Settings; canResume: boolean; onStart: (s: Settings) => void; onResume: () => void }) {
+export function Setup({ settings, canResume, onStart, onResume, onBack }: { settings: Settings; canResume: boolean; onStart: (s: Settings) => void; onResume: () => void; onBack?: () => void }) {
   const [s, setS] = useState(settings);
   const row = (label: string, body: ReactNode) => (
     <div>
@@ -100,9 +122,10 @@ export function Setup({ settings, canResume, onStart, onResume }: { settings: Se
   );
   return (
     <div className="setup">
+      {onBack && <BackBtn onClick={onBack} />}
       <div>
-        <div className="logo">LANDGRAB</div>
-        <div style={{ color: '#55554F', fontSize: 15, marginTop: 4 }}>Collect three full sets of different colors to win.</div>
+        <div className={`logo${onBack ? ' small' : ''}`}>{onBack ? 'Practice vs CPU' : 'LANDGRAB'}</div>
+        {!onBack && <div style={{ color: '#55554F', fontSize: 15, marginTop: 4 }}>Collect three full sets of different colors to win.</div>}
       </div>
       {row(
         'CPU opponents',
@@ -134,5 +157,15 @@ export function Setup({ settings, canResume, onStart, onResume }: { settings: Se
         Start game
       </button>
     </div>
+  );
+}
+
+export function BackBtn({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="backBtn" onClick={onClick} aria-label="Back">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </button>
   );
 }

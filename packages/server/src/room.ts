@@ -1,0 +1,203 @@
+// A game room's rules, without any Cloudflare code: who sits where, who hosts, and running the engine.
+// The Durable Object in worker.ts stores a RoomData, feeds it messages and sends out the snapshots.
+// Keeping this pure lets the tests drive whole multiplayer games in plain Node.
+
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  apply,
+  cpuIntent,
+  createGame,
+  legalIntents,
+  nextActor,
+  playersWithPlacements,
+  viewFor,
+  type GameState,
+  type PlayerId,
+} from '@landgrab/engine';
+import { NAME_MAX, PIECES, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type ServerMsg } from './protocol';
+
+export interface RoomData {
+  code: string;
+  hostId: PlayerId | null;
+  seats: RoomSeat[];
+  /** Rejoin token → seat id. Kept server-side only. */
+  tokens: Record<string, PlayerId>;
+  game: GameState | null;
+  notice: RoomNotice | null;
+  /** Counter for seat ids and notice ids. */
+  seq: number;
+  createdAt: number;
+  touchedAt: number;
+}
+
+export class RoomError extends Error {
+  constructor(
+    public code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica', 'Rosa'];
+
+export function newRoom(code: string, now: number): RoomData {
+  return { code, hostId: null, seats: [], tokens: {}, game: null, notice: null, seq: 0, createdAt: now, touchedAt: now };
+}
+
+function cleanName(name: unknown, fallback: string): string {
+  const s = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '';
+  return s || fallback;
+}
+
+function freePiece(room: RoomData, want: unknown, exceptId?: PlayerId): string {
+  const taken = new Set(room.seats.filter((s) => s.id !== exceptId).map((s) => s.piece));
+  if (typeof want === 'string' && (PIECES as readonly string[]).includes(want) && !taken.has(want)) return want;
+  return PIECES.find((p) => !taken.has(p)) ?? PIECES[0];
+}
+
+function lobbyOnly(room: RoomData) {
+  if (room.game) throw new RoomError('started', 'The game has already started.');
+}
+
+function hostOnly(room: RoomData, by: PlayerId) {
+  if (room.hostId !== by) throw new RoomError('notHost', 'Only the host can do that.');
+}
+
+/** Takes a new seat. Returns the seat id and the secret token for rejoining. */
+export function join(room: RoomData, name: string, piece: string, token: string): PlayerId {
+  lobbyOnly(room);
+  if (room.seats.length >= MAX_PLAYERS) throw new RoomError('full', `This game is full (${MAX_PLAYERS} players).`);
+  const id = `p${++room.seq}`;
+  room.seats.push({ id, name: cleanName(name, `Player ${room.seats.length + 1}`), piece: freePiece(room, piece), cpu: false });
+  room.tokens[token] = id;
+  if (!room.hostId) room.hostId = id;
+  return id;
+}
+
+export function seatForToken(room: RoomData, token: string | null): PlayerId | null {
+  if (!token) return null;
+  const id = room.tokens[token];
+  return id && room.seats.some((s) => s.id === id && !s.cpu) ? id : null;
+}
+
+function removeSeat(room: RoomData, id: PlayerId) {
+  room.seats = room.seats.filter((s) => s.id !== id);
+  for (const [t, pid] of Object.entries(room.tokens)) if (pid === id) delete room.tokens[t];
+  if (room.hostId === id) room.hostId = room.seats.find((s) => !s.cpu)?.id ?? null;
+}
+
+export interface Outcome {
+  /** Seats whose tokens stopped working (they left or were removed): tell them they're gone. */
+  gone?: PlayerId[];
+}
+
+/** Applies one message from a seated player. Throws RoomError when it can't. */
+export function handle(room: RoomData, by: PlayerId, msg: ClientMsg): Outcome {
+  switch (msg.t) {
+    case 'seat': {
+      lobbyOnly(room);
+      const seat = room.seats.find((s) => s.id === by)!;
+      seat.name = cleanName(msg.name, seat.name);
+      seat.piece = freePiece(room, msg.piece, by);
+      return {};
+    }
+    case 'addCpu': {
+      lobbyOnly(room);
+      hostOnly(room, by);
+      if (room.seats.length >= MAX_PLAYERS) throw new RoomError('full', `This game is full (${MAX_PLAYERS} players).`);
+      const used = new Set(room.seats.map((s) => s.name));
+      const name = CPU_NAMES.find((n) => !used.has(n)) ?? `CPU ${room.seats.length + 1}`;
+      room.seats.push({ id: `p${++room.seq}`, name, piece: freePiece(room, null), cpu: true });
+      return {};
+    }
+    case 'remove': {
+      lobbyOnly(room);
+      hostOnly(room, by);
+      if (msg.id === by) throw new RoomError('badMessage', 'Use leave to leave.');
+      if (!room.seats.some((s) => s.id === msg.id)) return {};
+      removeSeat(room, msg.id);
+      return { gone: [msg.id] };
+    }
+    case 'start': {
+      lobbyOnly(room);
+      hostOnly(room, by);
+      if (room.seats.length < MIN_PLAYERS) throw new RoomError('badMessage', `You need at least ${MIN_PLAYERS} players.`);
+      room.game = createGame({ players: room.seats.map((s) => ({ id: s.id, name: s.name })), seed: Math.floor(Math.random() * 2 ** 31) });
+      room.notice = null;
+      return {};
+    }
+    case 'act': {
+      const g = room.game;
+      if (!g) throw new RoomError('badMessage', 'The game has not started.');
+      // No version check: CPUs and other players move at the same time as you (everyone paying a Birthday),
+      // and the engine already refuses anything that is no longer legal.
+      const r = apply(g, by, msg.intent);
+      if (!r.ok) throw new RoomError('rule', r.error.message);
+      room.game = r.state;
+      room.notice = { id: ++room.seq, events: r.events, by };
+      return {};
+    }
+    case 'leave': {
+      if (!room.game) {
+        removeSeat(room, by);
+      } else {
+        // Mid-game a CPU takes over, so the others can finish.
+        const seat = room.seats.find((s) => s.id === by)!;
+        seat.cpu = true;
+        seat.left = true;
+        for (const [t, pid] of Object.entries(room.tokens)) if (pid === by) delete room.tokens[t];
+        if (room.hostId === by) room.hostId = room.seats.find((s) => !s.cpu)?.id ?? null;
+      }
+      return { gone: [by] };
+    }
+    case 'again': {
+      hostOnly(room, by);
+      if (room.game && room.game.phase !== 'gameOver') throw new RoomError('started', 'The game is still going.');
+      room.game = null;
+      room.notice = null;
+      // CPUs that stood in for players who left give their seats back up.
+      room.seats = room.seats.filter((s) => !s.left);
+      return {};
+    }
+    default:
+      throw new RoomError('badMessage', 'Unknown message.');
+  }
+}
+
+/** The CPU that has to move now, if any. Any player placing a received wild goes first, like the local game. */
+export function cpuToMove(room: RoomData): PlayerId | null {
+  const g = room.game;
+  if (!g || g.phase === 'gameOver') return null;
+  const isCpu = (id: PlayerId) => room.seats.some((s) => s.id === id && s.cpu);
+  const placing = playersWithPlacements(g).find(isCpu);
+  if (placing) return placing;
+  const who = nextActor(g);
+  return who && isCpu(who) ? who : null;
+}
+
+/** Plays one CPU move. Returns false when no CPU has to move. */
+export function cpuStep(room: RoomData): boolean {
+  const who = cpuToMove(room);
+  if (!who) return false;
+  const intent = cpuIntent(room.game!, who);
+  if (!intent) return false;
+  handle(room, who, { t: 'act', intent, version: room.game!.version });
+  return true;
+}
+
+export function roomInfo(room: RoomData, online: Set<PlayerId>): RoomInfo {
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    seats: room.seats.map((s) => ({ ...s, online: s.cpu || online.has(s.id) })),
+    started: !!room.game,
+  };
+}
+
+export function snapshotFor(room: RoomData, you: PlayerId | null, online: Set<PlayerId>): ServerMsg {
+  const seated = you && room.seats.some((s) => s.id === you) ? you : null;
+  const game = room.game && seated ? { view: viewFor(room.game, seated), legal: legalIntents(room.game, seated) } : null;
+  return { t: 'snapshot', you: seated, room: roomInfo(room, online), game, notice: game ? room.notice : null };
+}

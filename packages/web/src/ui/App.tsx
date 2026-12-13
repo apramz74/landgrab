@@ -7,12 +7,14 @@ import {
   type CardId,
   type Intent,
   type PlayerId,
+  type PlayerView,
   type SetId,
 } from '@landgrab/engine';
 import { threatLine } from '../game/describe';
 import { DiscardSheet } from './Discard';
 import { Notices } from './Notices';
-import { YOU, useGame, type Saved, type Seat } from '../game/store';
+import { YOU, useGame, type Notice, type Seat, type Settings } from '../game/store';
+import type { Link } from '../game/online';
 import { PlayerRow, Dots, Rail, Spotlight } from './Board';
 import { CardPlay, SetButton } from './CardPlay';
 import { HandCard, Money, PieceIcon, cardName } from './cards';
@@ -30,10 +32,14 @@ type Mode =
 
 const IDLE: Mode = { kind: 'idle' };
 
-export function App() {
+/** Playing against CPUs on this phone (phase 2). */
+export function LocalApp({ onExit }: { onExit?: () => void }) {
   const g = useGame();
   const [home, setHome] = useState(!g.game);
-  if (home || !g.game) {
+  const state = g.game?.state;
+  const view = useMemo(() => state && viewFor(state, YOU), [state]);
+  const legal = useMemo(() => (state ? legalIntents(state, YOU) : []), [state]);
+  if (home || !g.game || !view) {
     return (
       <div className="app">
         <Setup
@@ -44,19 +50,54 @@ export function App() {
             g.start(s);
             setHome(false);
           }}
+          onBack={onExit}
         />
       </div>
     );
   }
-  return <Game g={g} game={g.game} goHome={() => setHome(true)} />;
+  return (
+    <Game
+      t={{
+        you: YOU,
+        view,
+        legal,
+        seats: g.game.seats,
+        act: g.act,
+        notice: g.notice,
+        settings: g.settings,
+        setSettings: g.setSettings,
+        online: null,
+        playAgain: () => g.start(g.settings),
+        newGame: () => g.start(g.settings),
+        goHome: () => setHome(true),
+      }}
+    />
+  );
 }
 
-type G = ReturnType<typeof useGame>;
+/** Everything the game screen needs, from a local game or an online room. */
+export interface Table {
+  you: PlayerId;
+  /** Players in board order: you last. */
+  view: PlayerView;
+  legal: Intent[];
+  seats: Seat[];
+  act: (i: Intent) => void;
+  notice: Notice | null;
+  settings: Settings;
+  setSettings: (s: Settings) => void;
+  online: null | { code: string; host: boolean; hostName: string; link: Link; leave: () => void };
+  /** After a win. Online, only the host can (it goes back to the lobby). */
+  playAgain: (() => void) | null;
+  newGame: (() => void) | null;
+  goHome: () => void;
+}
 
-function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
-  const { state, seats } = game;
-  const view = useMemo(() => viewFor(state, YOU), [state]);
-  const legal = useMemo(() => legalIntents(state, YOU), [state]);
+export function Game({ t }: { t: Table }) {
+  const { view, legal, seats, you } = t;
+  const g = t;
+  const goHome = t.goHome;
+  const YOU = you;
   const seatOf = (id: PlayerId): Seat => seats.find((s) => s.id === id)!;
   const nameOf = (id: PlayerId) => seatOf(id).name;
 
@@ -112,7 +153,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.currentPlayer, g.settings.detailed]);
   const pending = view.pending;
-  const me = state.players.find((p) => p.id === YOU)!;
+  const me = view.players.find((p) => p.id === YOU)!;
   const myTarget = pending?.targets.find((t) => t.playerId === YOU);
   const owe = myTarget?.stage === 'pay' ? myTarget.amount : null;
   const askAccept = legal.find((i): i is Extract<Intent, { type: 'accept' }> => i.type === 'accept');
@@ -141,7 +182,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
     }, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnDone, state.version]);
+  }, [turnDone, view.version]);
 
   // Drop a stale popup if its card left your hand.
   useEffect(() => {
@@ -205,8 +246,8 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   let picker: Parameters<typeof Tray>[0]['picker'] = null;
   const pickTargets = (m: Extract<Mode, { kind: 'pick' }>): Set<PlayerId> => {
     const out = new Set<PlayerId>();
-    const owner = (cardId: CardId) => state.players.find((p) => p.sets.some((s) => s.cards.includes(cardId)))?.id;
-    const setOwner = (setId: SetId) => state.players.find((p) => p.sets.some((s) => s.id === setId))?.id;
+    const owner = (cardId: CardId) => view.players.find((p) => p.sets.some((s) => s.cards.includes(cardId)))?.id;
+    const setOwner = (setId: SetId) => view.players.find((p) => p.sets.some((s) => s.id === setId))?.id;
     for (const i of legal) {
       if (!('cardId' in i) || i.cardId !== m.cardId) continue;
       if (i.type === 'slyDeal' || i.type === 'forcedDeal') out.add(owner(i.takeCardId)!);
@@ -243,7 +284,16 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   const showPlace = places.length > 0 && !owe && !askAccept && (myTurn || !places.every((p) => laterPlace.has(p.cardId)));
 
   if (winner) {
-    overlay = <WinnerModal seat={seatOf(winner)} you={winner === YOU} onAgain={() => g.start(g.settings)} onHome={goHome} />;
+    overlay = (
+      <WinnerModal
+        seat={seatOf(winner)}
+        you={winner === YOU}
+        onAgain={t.playAgain}
+        waitingFor={t.online && !t.online.host ? t.online.hostName : null}
+        onHome={t.online ? t.online.leave : goHome}
+        homeLabel={t.online ? 'Leave game' : 'Change players'}
+      />
+    );
   } else if (discarding) {
     overlay = <DiscardSheet key={view.turnNumber} hand={view.hand} need={discardNeed} onDiscard={(cardIds) => act({ type: 'discard', cardIds })} />;
   } else if (askAccept) {
@@ -252,7 +302,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
     overlay = (
       <SayNoModal
         seat={other}
-        line={iAmActor ? `said no to your ${cardName(pending!.cardIds[0]!)}.` : threatLine(pending!, view.players)}
+        line={iAmActor ? `said no to your ${cardName(pending!.cardIds[0]!)}.` : threatLine(pending!, view.players, YOU)}
         onNo={() => askJsn && act(askJsn)}
         onLetGo={() => act(askAccept)}
       />
@@ -401,7 +451,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         />
       );
     }
-    const target = state.players.find((p) => p.id === m.targetId)!;
+    const target = view.players.find((p) => p.id === m.targetId)!;
     let selectable: (c: CardId) => boolean;
     let onTap: (c: CardId) => void = (c) => setSel(new Set([c]));
     let footer: React.ReactNode;
@@ -527,19 +577,25 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
       />
       {full && <div className="dim" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
       {overlay}
-      <Notices notice={g.notice} seatOf={seatOf} players={state.players} />
+      <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
+      {t.online && t.online.link !== 'open' && <div className="linkPill">Reconnecting…</div>}
       {menu && (
         <MenuModal
           settings={g.settings}
+          online={t.online ? { code: t.online.code } : null}
           onSpeed={(ms) => g.setSettings({ ...g.settings, speed: ms })}
           onDetailed={(on) => g.setSettings({ ...g.settings, detailed: on })}
-          onNew={() => {
-            setMenu(false);
-            g.start(g.settings);
-          }}
+          onNew={
+            t.newGame &&
+            (() => {
+              setMenu(false);
+              t.newGame!();
+            })
+          }
           onHome={() => {
             setMenu(false);
-            goHome();
+            if (t.online) t.online.leave();
+            else goHome();
           }}
           onClose={() => setMenu(false)}
         />

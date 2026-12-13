@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
 import { PIECE_LIST, type Piece } from '../theme';
-import { cpuIntent, nextActor, playersWithPlacements } from './cpu';
+import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
 
 export const YOU = 'you';
 const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica'];
@@ -15,6 +15,8 @@ export interface Seat {
   name: string;
   piece: Piece;
   cpu: boolean;
+  /** Online: this player's phone isn't connected right now. */
+  offline?: boolean;
 }
 
 export interface Saved {
@@ -73,7 +75,7 @@ export interface Notice {
 }
 
 export function useGame() {
-  const [settings, setSettingsState] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Settings>(`${SAVE_KEY}.settings`) }));
+  const { settings, setSettings } = useSettings();
   const [game, setGame] = useState<Saved | null>(() => load<Saved>(`${SAVE_KEY}.game`));
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,11 +85,6 @@ export function useGame() {
     if (game) save(`${SAVE_KEY}.game`, game);
     else localStorage.removeItem(`${SAVE_KEY}.game`);
   }, [game]);
-
-  const setSettings = useCallback((s: Settings) => {
-    setSettingsState(s);
-    save(`${SAVE_KEY}.settings`, s);
-  }, []);
 
   const gameRef = useRef(game);
   gameRef.current = game;
@@ -140,4 +137,14 @@ export function useGame() {
   const quit = useCallback(() => setGame(null), []);
 
   return { game, settings, setSettings, act, start, quit, notice, error, clearError: () => setError(null) };
+}
+
+/** Board view and CPU speed, shared by local and online games. */
+export function useSettings() {
+  const [settings, set] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Settings>(`${SAVE_KEY}.settings`) }));
+  const setSettings = useCallback((s: Settings) => {
+    set(s);
+    save(`${SAVE_KEY}.settings`, s);
+  }, []);
+  return { settings, setSettings };
 }

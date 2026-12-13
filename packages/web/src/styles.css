@@ -310,3 +310,88 @@ button { font-family: inherit; color: inherit; }
 .stackCol .slot:first-child > div:first-child { box-shadow: 2px 2px 0 #6B6B66; }
 .stackCol .slot:nth-child(even):not(:first-child) { transform: rotate(1deg); }
 .stackCol .slot:nth-child(odd):not(:first-child) { transform: rotate(-0.9deg); }
+
+/* ---------- online: home, join, lobby ---------- */
+.logo.small { font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }
+.backBtn { align-self: flex-start; width: 40px; height: 40px; margin: -10px 0 -14px -10px; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+.btnRow { display: flex; gap: 14px; }
+.joinBox { display: flex; flex-direction: column; gap: 14px; }
+.errNote { color: #D7262E; font-weight: 600; font-size: 15px; text-align: center; }
+.waitNote { color: #55554F; font-size: 15px; font-weight: 500; text-align: center; }
+.waitNote.big { font-size: 17px; padding: 14px 0; }
+.centerMsg { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-bottom: 80px; }
+.centerMsg p { color: #55554F; font-size: 16px; line-height: 1.4; margin: 0; }
+.codeIn { position: relative; display: flex; gap: 10px; }
+.codeIn input { position: absolute; inset: 0; opacity: 0; font-size: 16px; width: 100%; caret-color: transparent; }
+.codeTile {
+  width: 62px; height: 74px; flex: none; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; box-shadow: 4px 4px 0 #1A1A1A;
+  display: flex; align-items: center; justify-content: center; font-size: 38px; font-weight: 800; letter-spacing: 0;
+}
+.codeTile.empty { box-shadow: none; border-style: dashed; border-color: #8A8A84; }
+.codeIn:focus-within .codeTile.cur { border-style: solid; border-color: #1A1A1A; border-width: 2.5px; }
+.textIn { width: 100%; height: 54px; border: 1.5px solid #1A1A1A; border-radius: 6px; background: #fff; font: inherit; font-size: 18px; font-weight: 600; padding: 0 14px; -webkit-user-select: text; user-select: text; }
+.textIn:focus { outline: none; border-width: 2.5px; padding: 0 13px; }
+.seg button:disabled { opacity: .25; }
+.lobby { gap: 22px; padding-top: calc(env(safe-area-inset-top) + 24px); }
+.lobbyTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: -10px; }
+.lobbyTop .backBtn { margin: 0 0 0 -10px; }
+.lobbyHead { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.inviteBtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 18px; flex: none; }
+.lobbyList { display: flex; flex-direction: column; gap: 8px; }
+.lobbyRow { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px 0 8px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; font-weight: 700; font-size: 17px; }
+.lobbyRow .pc { width: 32px; height: 32px; border-radius: 16px; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; flex: none; background: #fff; }
+.lobbyRow.you .pc { background: #1A1A1A; }
+.lobbyRow .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lobbyRow .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #55554F; border: 1px solid #A9A9A4; border-radius: 4px; padding: 2px 6px; }
+.lobbyRow.away { color: #8A8A84; }
+.lobbyRow.open { background: none; border: 1.5px dashed #8A8A84; color: #8A8A84; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; justify-content: center; }
+.xBtn { width: 30px; height: 30px; margin-right: -6px; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+.linkPill { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 10px); z-index: 50; background: #1A1A1A; color: #fff; border-radius: 16px; padding: 7px 14px; font-size: 13px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; pointer-events: none; }
+.linkPill.err { background: #D7262E; white-space: normal; width: max-content; max-width: 86%; text-align: center; }
+.menuCode { font-size: 15px; color: #55554F; text-align: left; }
+.menuCode b { color: #1A1A1A; letter-spacing: .14em; font-weight: 800; }
+.hard.red { background: #D7262E; color: #fff; }
+.setup > .hard, .setup > .btnRow { flex: none; }
+
+/* ---------- online v2 (design round 4) ---------- */
+.logoCards { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
+.logoCards span { width: 37px; height: 52px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; align-items: center; font-size: 24px; font-weight: 800; line-height: 1; }
+.logoCards span i { display: block; align-self: stretch; height: 13px; border-bottom: 1.5px solid #1A1A1A; margin-bottom: 7px; flex: none; }
+.home { gap: 14px; }
+.fan { position: relative; height: 360px; touch-action: pan-y; }
+.fanCard { position: absolute; left: 50%; top: 0; margin-left: -118px; padding: 0; border: 0; background: none; transition: transform .28s ease, z-index 0s .14s; z-index: 1; }
+.fanCard.front { z-index: 2; }
+.actCard { position: relative; width: 236px; height: 330px; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 5px 5px 0 #1A1A1A; color: #1A1A1A; }
+.actCard .frame { position: absolute; inset: 8px; border: 1.2px solid #1A1A1A; border-radius: 5px; }
+.actCard .sub { position: absolute; top: 30px; left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 800; letter-spacing: .14em; }
+.actCard .ring { position: absolute; left: 50%; top: 52%; transform: translate(-50%,-50%); width: 156px; height: 156px; border-radius: 50%; background: #fff; border: 1.5px solid #1A1A1A; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 24px; font-weight: 800; letter-spacing: .06em; }
+.pad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pad button { height: 46px; background: #fff; border: 1px solid #C3C8CB; border-radius: 6px; font-weight: 700; font-size: 18px; }
+.pad button:active { background: #1A1A1A; color: #fff; }
+.pad .del { grid-column: span 2; font-size: 20px; }
+.codeIn.static { pointer-events: none; }
+.codeIn.small { gap: 7px; }
+.codeIn.small .codeTile { width: 40px; height: 48px; font-size: 24px; box-shadow: 3px 3px 0 #1A1A1A; }
+.codeTile.cur { border: 2.5px solid #1A1A1A; }
+.inviteCard { background: #EEC46A; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 6px 6px 0 #1A1A1A; padding: 9px; }
+.inviteCard.tilt { transform: rotate(-2deg); margin-top: 8px; }
+.inviteCard .inner { border: 1.2px solid #1A1A1A; border-radius: 6px; padding: 16px 14px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.kicker { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.hostLine { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 800; }
+.whoIn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #45453F; text-align: left; }
+.whoIn .stack { display: flex; flex: none; }
+.whoIn .pc { width: 26px; height: 26px; border-radius: 13px; border: 1.5px solid #1A1A1A; background: #fff; display: flex; align-items: center; justify-content: center; }
+.whoIn .pc + .pc { margin-left: -7px; }
+.sendBtn { width: 100%; height: 44px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.inviteStrip { background: #EEC46A; border: 1.5px solid #1A1A1A; border-radius: 8px; box-shadow: 4px 4px 0 #1A1A1A; padding: 8px 10px 8px 12px; display: flex; align-items: center; gap: 10px; }
+.inviteStrip > div { flex: 1; }
+.inviteStrip .code { font-size: 26px; font-weight: 800; letter-spacing: .18em; }
+.inviteStrip .sendBtn { width: auto; padding: 0 14px; height: 40px; }
+.lobby { gap: 18px; padding-bottom: 0; }
+.seatGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.seatCard { position: relative; height: 180px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 8px; box-shadow: 4px 4px 0 #1A1A1A; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+.seatCard .band { align-self: stretch; height: 40px; border-bottom: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.seatCard .pc { margin-top: 28px; width: 76px; height: 76px; border-radius: 38px; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; }
+.lobbyFoot { position: sticky; bottom: 0; margin: 0 -22px; padding: 16px 22px calc(env(safe-area-inset-bottom) + 24px); background: linear-gradient(rgba(228,236,239,0), #E4ECEF 28%); display: flex; flex-direction: column; }
+.lobbyFoot .hard { flex: none; }
+.invite { gap: 20px; }

@@ -201,7 +201,7 @@ function isAction(id: CardId, action: string): boolean {
 // ---------- payment ----------
 
 /** Cards a player may pay with: bank, properties (not multicolor wilds) and buildings. */
-export function payableCards(player: PlayerState): CardId[] {
+export function payableCards(player: Pick<PlayerState, 'bank' | 'sets' | 'looseBuildings'>): CardId[] {
   const out = [...player.bank];
   for (const s of player.sets) {
     for (const c of s.cards) if (!isAnyWild(c)) out.push(c);

@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
+import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from '../src/room';
+
+const none = new Set<string>();
+
+function lobby(n: number): { room: RoomData; ids: string[] } {
+  const room = newRoom('ABCD', 0);
+  const ids = Array.from({ length: n }, (_, i) => join(room, `P${i}`, 'car', `tok${i}`));
+  return { room, ids };
+}
+
+describe('lobby', () => {
+  it('first player hosts; pieces stay unique; names are trimmed and capped', () => {
+    const room = newRoom('ABCD', 0);
+    const a = join(room, '  Adam  ', 'dog', 't1');
+    const b = join(room, 'A very long name indeed', 'dog', 't2');
+    expect(room.hostId).toBe(a);
+    expect(room.seats[0]).toMatchObject({ name: 'Adam', piece: 'dog' });
+    expect(room.seats[1]!.piece).not.toBe('dog');
+    expect(room.seats[1]!.name.length).toBeLessThanOrEqual(12);
+    expect(seatForToken(room, 't2')).toBe(b);
+    expect(seatForToken(room, 'nope')).toBeNull();
+  });
+
+  it('caps at 5 seats, CPUs included', () => {
+    const { room, ids } = lobby(3);
+    handle(room, ids[0]!, { t: 'addCpu' });
+    handle(room, ids[0]!, { t: 'addCpu' });
+    expect(() => join(room, 'Late', 'car', 'x')).toThrow(RoomError);
+    expect(() => handle(room, ids[0]!, { t: 'addCpu' })).toThrow(/full/);
+  });
+
+  it('only the host starts, adds CPUs or removes seats', () => {
+    const { room, ids } = lobby(2);
+    expect(() => handle(room, ids[1]!, { t: 'start' })).toThrow(/host/);
+    expect(() => handle(room, ids[1]!, { t: 'addCpu' })).toThrow(/host/);
+    const out = handle(room, ids[0]!, { t: 'remove', id: ids[1]! });
+    expect(out.gone).toEqual([ids[1]]);
+    expect(seatForToken(room, 'tok1')).toBeNull();
+  });
+
+  it('host leaving passes hosting on', () => {
+    const { room, ids } = lobby(2);
+    handle(room, ids[0]!, { t: 'leave' });
+    expect(room.hostId).toBe(ids[1]);
+    expect(room.seats).toHaveLength(1);
+  });
+
+  it('needs 2 players to start and refuses joins after', () => {
+    const { room, ids } = lobby(1);
+    expect(() => handle(room, ids[0]!, { t: 'start' })).toThrow(/at least 2/);
+    join(room, 'B', 'car', 't9');
+    handle(room, ids[0]!, { t: 'start' });
+    expect(() => join(room, 'C', 'car', 't10')).toThrow(/started/);
+  });
+});
+
+describe('game', () => {
+  it('each player sees only their own hand; others see counts', () => {
+    const { room, ids } = lobby(3);
+    handle(room, ids[0]!, { t: 'start' });
+    const snap = snapshotFor(room, ids[1]!, none);
+    if (snap.t !== 'snapshot' || !snap.game) throw new Error('no game');
+    expect(snap.game.view.you).toBe(ids[1]);
+    expect(snap.game.view.hand.length).toBeGreaterThan(0);
+    expect(JSON.stringify(snap)).not.toContain('drawPile"');
+    const stranger = snapshotFor(room, null, none);
+    expect(stranger.t === 'snapshot' && stranger.game).toBeNull();
+  });
+
+  it('refuses illegal moves', () => {
+    const { room, ids } = lobby(2);
+    handle(room, ids[0]!, { t: 'start' });
+    const g = room.game!;
+    const cur = g.players[g.currentPlayer]!.id;
+    const other = ids.find((i) => i !== cur)!;
+    expect(() => handle(room, other, { t: 'act', intent: { type: 'endTurn' }, version: g.version })).toThrow(RoomError);
+    handle(room, cur, { t: 'act', intent: { type: 'endTurn' }, version: g.version });
+    expect(room.notice?.by).toBe(cur);
+  });
+
+  it('plays whole games where people move through messages and CPUs fill seats', () => {
+    for (let seed = 0; seed < 4; seed++) {
+      const { room, ids } = lobby(2 + (seed % 2));
+      handle(room, ids[0]!, { t: 'addCpu' });
+      handle(room, ids[0]!, { t: 'start' });
+      let guard = 0;
+      while (room.game!.phase !== 'gameOver' && guard++ < 5000) {
+        if (cpuStep(room)) continue;
+        // A person's move: the same pick a CPU would make, sent as a message.
+        const g = room.game!;
+        const who = playersWithPlacements(g)[0] ?? nextActor(g)!;
+        handle(room, who, { t: 'act', intent: cpuIntent(g, who)!, version: g.version });
+      }
+      expect(room.game!.phase).toBe('gameOver');
+      handle(room, ids[0]!, { t: 'again' });
+      expect(room.game).toBeNull();
+      expect(room.seats.length).toBe(ids.length + 1);
+    }
+  });
+
+  it('a player leaving mid-game is replaced by a CPU, and dropped on play again', () => {
+    const { room, ids } = lobby(3);
+    handle(room, ids[0]!, { t: 'start' });
+    const out = handle(room, ids[0]!, { t: 'leave' });
+    expect(out.gone).toEqual([ids[0]]);
+    expect(room.seats[0]).toMatchObject({ cpu: true, left: true });
+    expect(room.hostId).toBe(ids[1]);
+    expect(seatForToken(room, 'tok0')).toBeNull();
+    room.game!.phase = 'gameOver';
+    handle(room, ids[1]!, { t: 'again' });
+    expect(room.seats.map((s) => s.id)).toEqual([ids[1], ids[2]]);
+  });
+});

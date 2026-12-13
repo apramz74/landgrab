@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { apply, createGame, type GameState } from '@landgrab/engine';
-import { cpuIntent, nextActor, playersWithPlacements } from '../src/game/cpu';
+import { apply, createGame, type GameState } from '../src/index';
+import { cpuIntent, nextActor, playersWithPlacements } from '../src/cpu';
 
 function step(s: GameState): GameState | null {
   const who = playersWithPlacements(s)[0] ?? nextActor(s);

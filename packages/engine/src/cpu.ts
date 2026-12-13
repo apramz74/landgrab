@@ -17,7 +17,7 @@ import {
   type PlayerId,
   type PlayerState,
   type PropertySet,
-} from '@landgrab/engine';
+} from './index';
 
 const playerOf = (s: GameState, id: PlayerId) => s.players.find((p) => p.id === id)!;
 const isAct = (id: CardId, action: string) => {

@@ -1,0 +1,23 @@
+{
+  "name": "@landgrab/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/protocol.ts",
+  "types": "src/protocol.ts",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "npm run build -w @landgrab/web && wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@landgrab/engine": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0",
+    "wrangler": "^4.0.0"
+  }
+}
