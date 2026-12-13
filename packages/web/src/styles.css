@@ -102,6 +102,7 @@ button { font-family: inherit; color: inherit; }
   font-weight: 800; font-size: 12px; letter-spacing: .1em; padding: 6px 10px; text-transform: uppercase;
 }
 .bannerBtn.ghost { background: none; color: #fff; }
+.undoBtn { padding: 5px 8px; display: flex; align-items: center; }
 .bannerBtn:disabled { opacity: .35; }
 .chips { display: flex; gap: 6px; }
 .chip { display: flex; align-items: center; gap: 4px; border: 1.5px solid #fff; border-radius: 12px; padding: 3px 8px; font-size: 11px; }

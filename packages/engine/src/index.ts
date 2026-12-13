@@ -1,5 +1,5 @@
 export * from './types';
-export { createGame, apply, DEBT_COLLECTOR_AMOUNT, BIRTHDAY_AMOUNT } from './game';
+export { createGame, apply, canUndo, DEBT_COLLECTOR_AMOUNT, BIRTHDAY_AMOUNT } from './game';
 export type { NewGameOptions } from './game';
 export { viewFor } from './view';
 export type { PlayerView, PublicPlayer } from './view';

@@ -17,7 +17,7 @@ import { YOU, useGame, type Notice, type Seat, type Settings } from '../game/sto
 import type { Link } from '../game/online';
 import { PlayerRow, Dots, Rail, Spotlight } from './Board';
 import { CardPlay, SetButton, popupControlsH } from './CardPlay';
-import { HandCard, Money, PieceIcon, cardName } from './cards';
+import { HandCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
 import { WinnerModal } from './Winner';
 import { Sheet } from './Sheet';
@@ -176,7 +176,8 @@ export function Game({ t }: { t: Table }) {
   }
 
   // Your turn ends by itself once the 3rd play has fully resolved (Adam). A short pause lets you see it land.
-  const turnDone = myTurn && view.phase === 'play' && !pending && view.playsLeft === 0 && places.length === 0 && !view.winner;
+  // With an undo still possible it waits for End turn instead, so the last play can be taken back.
+  const turnDone = myTurn && view.phase === 'play' && !pending && view.playsLeft === 0 && places.length === 0 && !view.winner && !view.canUndo;
   useEffect(() => {
     if (!turnDone) return;
     const t = setTimeout(() => {
@@ -228,6 +229,11 @@ export function Game({ t }: { t: Table }) {
     right = (
       <>
         {plays}
+        {view.canUndo && (
+          <button className="bannerBtn ghost undoBtn" onClick={() => { setMode(IDLE); act({ type: 'undo' }); }} aria-label="Undo">
+            <Ph name="undo" size={16} color="#fff" />
+          </button>
+        )}
         <button className="bannerBtn" onClick={() => act({ type: 'endTurn' })} disabled={!legal.some((i) => i.type === 'endTurn')}>
           End turn
         </button>

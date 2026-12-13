@@ -98,8 +98,26 @@ export function createGame(options: NewGameOptions): GameState {
  * Applies one player's intent. Never mutates the input: returns a new state and the public events,
  * or a rule error that leaves the game as it was.
  */
+/** Plays that only touch your own table and reveal nothing, so they can be taken back. */
+const UNDOABLE = new Set<Intent['type']>(['bank', 'playProperty', 'playBuilding', 'rearrange']);
+
+/** Whether this player can undo now: their turn, nothing pending, and an undoable play to take back. */
+export function canUndo(state: GameState, playerId: PlayerId): boolean {
+  return (
+    state.phase === 'play' && !state.pending && state.players[state.currentPlayer]!.id === playerId && (state.undo?.length ?? 0) > 0
+  );
+}
+
 export function apply(state: GameState, playerId: PlayerId, intent: Intent): ApplyResult {
   if (state.phase === 'gameOver') return { ok: false, error: { code: 'game_over', message: 'The game is over' } };
+  if (intent.type === 'undo') {
+    if (!canUndo(state, playerId)) return { ok: false, error: { code: 'cannot_undo', message: 'There is nothing to undo' } };
+    const stack = state.undo!;
+    const prev = clone(stack[stack.length - 1]!);
+    prev.undo = stack.slice(0, -1).map(clone);
+    prev.version = state.version + 1;
+    return { ok: true, state: prev, events: [{ type: 'undone', playerId }] };
+  }
   const next = clone(state);
   const events: GameEvent[] = [];
   try {
@@ -109,6 +127,14 @@ export function apply(state: GameState, playerId: PlayerId, intent: Intent): App
     throw e;
   }
   checkWinner(next, events);
+  // Keep a snapshot to undo back to, or forget them all once something that can't be undone happens.
+  if (UNDOABLE.has(intent.type) && next.phase === 'play' && next.players[next.currentPlayer]!.id === playerId && next.turnNumber === state.turnNumber) {
+    const snap = clone(state);
+    delete snap.undo;
+    next.undo = [...(state.undo ?? []), snap];
+  } else {
+    delete next.undo;
+  }
   next.version++;
   return { ok: true, state: next, events };
 }
@@ -335,6 +361,8 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
       ev.push({ type: 'placed', playerId, cardId: intent.cardId, setId });
       return;
     }
+    case 'undo':
+      return fail('cannot_undo', 'Undo is handled before the rules run');
     default: {
       const unknown: never = intent;
       fail('unknown_intent', `Unknown intent ${(unknown as { type: string }).type}`);
