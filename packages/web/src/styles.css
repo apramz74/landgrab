@@ -294,5 +294,5 @@ button { font-family: inherit; color: inherit; }
 .spotCol > div { box-shadow: 2px 2px 0 #6B6B66; }
 .spotCol > div + div:nth-child(even) { transform: rotate(1deg); }
 .spotCol > div + div:nth-child(odd) { transform: rotate(-0.9deg); }
-.flatBroke { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 0 10px; }
-.flatBroke b { font-size: 16px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.flatBroke { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; }
+.flatBroke b { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }

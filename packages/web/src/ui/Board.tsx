@@ -145,7 +145,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
 export function FlatBroke() {
   return (
     <div className="flatBroke">
-      <svg width="200" height="130" viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="1.5" strokeLinecap="round">
+      <svg width="100" height="65" viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
         <rect x="50" y="70" width="160" height="84" rx="6" stroke="#8A8A84" strokeDasharray="6 5" />
         <rect x="60" y="80" width="140" height="64" rx="3" stroke="#B5B5AE" strokeDasharray="3 4" />
         <text x="130" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
