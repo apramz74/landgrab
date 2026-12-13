@@ -106,12 +106,12 @@ function RentLadder({ color, fs, tight }: { color: Color; fs: number; tight?: bo
   );
 }
 
-function ValueBadge({ v, w, inline }: { v: number; w: number; inline?: boolean }) {
+function ValueBadge({ v, w, inline, mid }: { v: number; w: number; inline?: boolean; mid?: boolean }) {
   const d = Math.round(w * 0.2);
   return (
     <div
       style={{
-        ...(inline ? {} : { position: 'absolute' as const, left: Math.round(w * 0.06), bottom: Math.round(w * 0.06) }),
+        ...(inline ? {} : mid ? { position: 'absolute' as const, right: Math.round(w * 0.06), top: '50%', transform: 'translateY(-50%)' } : { position: 'absolute' as const, left: Math.round(w * 0.06), bottom: Math.round(w * 0.06) }),
         minWidth: d,
         height: d,
         padding: `0 ${Math.round(d * 0.18)}px`,
@@ -238,7 +238,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
   return (
     <div onClick={onClick} style={frame}>
       {body}
-      {propValue && <ValueBadge v={c.value} w={w} />}
+      {propValue && <ValueBadge v={c.value} w={w} mid={c.kind === 'wild'} />}
     </div>
   );
 }

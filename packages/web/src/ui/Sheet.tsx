@@ -128,10 +128,7 @@ export function Sheet(props: SheetProps) {
         </div>
         {props.modeBar && <div className="modeBar">{props.modeBar}</div>}
         <div className="sheetBody">
-          <div className="label">Bank</div>
-          {groups.length === 0 ? (
-            <div className="emptyBill" style={{ width: '100%', height: 44, marginBottom: 16 }} />
-          ) : (
+          {groups.length > 0 && (
             <div className="piles">
               {groups.map(([v, ids]) => {
                 const picked = ids.filter((id) => selected?.has(id)).length;
@@ -164,8 +161,6 @@ export function Sheet(props: SheetProps) {
               })}
             </div>
           )}
-          <div className="label">Properties</div>
-          {rows.length === 0 && p.toPlace.length === 0 && <div style={{ color: '#8A8A84', fontSize: 14, padding: '6px 0' }}>None yet</div>}
           <div className="setsGrid">
             {rows.map((row, i) => {
               const chunks: { set: PropertySet; ids: CardId[] }[] = [];
