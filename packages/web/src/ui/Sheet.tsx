@@ -153,6 +153,42 @@ export function Sheet(props: SheetProps) {
         )}
         <div className="sheetBody">
           {p.bank.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke big />}
+          <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
+            {p.sets.map((set) => {
+              const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
+              const ch = Math.round((cw * 112) / 81);
+              // Deal Breaker picks whole sets, so its stacks never open.
+              const isOpen = !props.stacked && open.has(set.id);
+              const passive = !props.stacked && !isOpen;
+              const onCol = props.stacked ? undefined : !isOpen ? () => toggleOpen(set.id) : selectable ? undefined : () => toggleOpen(set.id);
+              return (
+                <div
+                  key={set.id}
+                  className={`chunk stackCol${isOpen ? ' open' : ''}${props.selectedSetId === set.id ? ' picked' : ''}`}
+                  onClick={onCol}
+                  style={onCol ? { cursor: 'pointer' } : undefined}
+                >
+                  {ids.map((id, i) => slot(id, set.color, i ? { marginTop: isOpen ? 8 : headerH(cw) + 2 - ch } : undefined, passive))}
+                </div>
+              );
+            })}
+          </div>
+          {p.toPlace.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 16 }}>
+                Waiting to be placed
+              </div>
+              <div className="setRow">{p.toPlace.map((id) => slot(id))}</div>
+            </>
+          )}
+          {p.looseBuildings.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 16 }}>
+                Buildings without a set
+              </div>
+              <div className="setRow">{p.looseBuildings.map((id) => slot(id))}</div>
+            </>
+          )}
           {p.bank.length > 0 && (
             <div className="piles">
               {groups.map(([v, ids]) => {
@@ -191,42 +227,6 @@ export function Sheet(props: SheetProps) {
                 );
               })}
             </div>
-          )}
-          <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
-            {p.sets.map((set) => {
-              const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
-              const ch = Math.round((cw * 112) / 81);
-              // Deal Breaker picks whole sets, so its stacks never open.
-              const isOpen = !props.stacked && open.has(set.id);
-              const passive = !props.stacked && !isOpen;
-              const onCol = props.stacked ? undefined : !isOpen ? () => toggleOpen(set.id) : selectable ? undefined : () => toggleOpen(set.id);
-              return (
-                <div
-                  key={set.id}
-                  className={`chunk stackCol${isOpen ? ' open' : ''}${props.selectedSetId === set.id ? ' picked' : ''}`}
-                  onClick={onCol}
-                  style={onCol ? { cursor: 'pointer' } : undefined}
-                >
-                  {ids.map((id, i) => slot(id, set.color, i ? { marginTop: isOpen ? 8 : headerH(cw) + 2 - ch } : undefined, passive))}
-                </div>
-              );
-            })}
-          </div>
-          {p.toPlace.length > 0 && (
-            <>
-              <div className="label" style={{ marginTop: 16 }}>
-                Waiting to be placed
-              </div>
-              <div className="setRow">{p.toPlace.map((id) => slot(id))}</div>
-            </>
-          )}
-          {p.looseBuildings.length > 0 && (
-            <>
-              <div className="label" style={{ marginTop: 16 }}>
-                Buildings without a set
-              </div>
-              <div className="setRow">{p.looseBuildings.map((id) => slot(id))}</div>
-            </>
           )}
         </div>
         {props.footer && <div className="sheetFoot">{props.footer}</div>}
