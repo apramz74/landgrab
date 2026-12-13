@@ -148,7 +148,8 @@ export function FlatBroke() {
       <svg width="100" height="65" viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
         <rect x="50" y="70" width="160" height="84" rx="6" stroke="#8A8A84" strokeDasharray="6 5" />
         <rect x="60" y="80" width="140" height="64" rx="3" stroke="#B5B5AE" strokeDasharray="3 4" />
-        <text x="130" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
+        <path d="M113 104V126H124 M108 112H119 M108 118H119" stroke="#B5B5AE" strokeWidth="3.4" strokeLinecap="square" />
+        <text x="140" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
           0<tspan fontSize="20">M</tspan>
         </text>
         <path d="M150 72 C160 55 170 50 178 38" stroke="#8A8A84" strokeDasharray="2 4" />

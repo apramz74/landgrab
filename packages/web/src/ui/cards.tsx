@@ -63,6 +63,33 @@ export function cardName(id: CardId): string {
   }
 }
 
+/** Landgrab's own currency mark (Adam picked it): an L with two bars, set before every amount. */
+export function LMark({ size = '0.78em' }: { size?: string }) {
+  return (
+    <svg viewBox="0 0 10 14" style={{ height: size, width: 'auto', marginRight: '0.06em', verticalAlign: '-0.06em', flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square">
+      <path d="M3.5 1.5V12.5H9" />
+      <path d="M1 5.6H6.6M1 8.6H6.6" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** An amount: mark, number, small M. */
+export function Money({ v, m = '0.62em' }: { v: number | string; m?: string }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'baseline', whiteSpace: 'nowrap' }}>
+      <LMark />
+      {v}
+      <span style={{ fontSize: m, marginLeft: '0.03em' }}>M</span>
+    </span>
+  );
+}
+
+/** Text with amounts like "5M" drawn as <Money>. */
+export function withMoney(text: string): ReactNode {
+  const parts = text.split(/(\d+M)\b/);
+  return parts.map((part, i) => (/^\d+M$/.test(part) ? <Money key={i} v={part.slice(0, -1)} m="0.8em" /> : part));
+}
+
 /** Every card's header band is the same height (like the real cards); text is sized to fit it. */
 export const headerH = (w: number) => Math.round(((w * 112) / 81) * 0.22);
 const headerFs = (w: number) => Math.max(7, Math.round(w * 0.1));
@@ -106,7 +133,7 @@ function RentLadder({ color, fs, tight }: { color: Color; fs: number; tight?: bo
               <span key={k} style={{ width: fs * 0.5, height: fs * 0.7, border: `1px solid #8A8A84`, borderRadius: 1, display: 'inline-block' }} />
             ))}
           </span>
-          <span style={{ fontWeight: 700, color: INK }}>{r}<span style={{ fontSize: '0.62em', marginLeft: '0.03em' }}>M</span></span>
+          <span style={{ fontWeight: 700, color: INK }}><Money v={r} /></span>
         </div>
       ))}
     </div>
@@ -132,8 +159,7 @@ function ValueBadge({ v, w, inline, mid }: { v: number; w: number; inline?: bool
         justifyContent: 'center',
       }}
     >
-      {v}
-      <span style={{ fontSize: '0.62em', marginLeft: '0.03em' }}>M</span>
+      <Money v={v} />
     </div>
   );
 }
@@ -189,8 +215,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
       <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value] }}>
         <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * 0.3), fontWeight: 800 }}>
-            {c.value}
-            <span style={{ fontSize: '0.55em', marginLeft: '0.03em' }}>M</span>
+            <Money v={c.value} m="0.55em" />
           </div>
         </div>
         <Corners v={c.value} w={w} inset={inset} />
@@ -346,10 +371,10 @@ export function ActionFace({ id, w }: { id: CardId; w: number }) {
     <div style={{ position: 'absolute', inset: 0, background: actionTint(id) }}>
       <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: big ? 'flex-start' : 'center', paddingTop: big ? Math.round(w * 0.06) : 0 }}>
         {/* Small cards: the header sits on top and the circle is centered on the card. */}
-        <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap', ...(big ? {} : { position: 'absolute', top: Math.round(w * 0.06) }) }}>ACTION CARD</div>
+        <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap', ...(big ? {} : { position: 'absolute', top: Math.round(w * 0.06), right: Math.round(w * 0.06) }) }}>ACTION CARD</div>
         {circle}
         {big && (
-          <div style={{ fontSize: Math.round(w * 0.058), fontWeight: 500, textAlign: 'center', lineHeight: 1.2, padding: `${Math.round(w * 0.04)}px ${Math.round(w * 0.2)}px 0` }}>{effect}</div>
+          <div style={{ fontSize: Math.round(w * 0.058), fontWeight: 500, textAlign: 'center', lineHeight: 1.2, padding: `${Math.round(w * 0.04)}px ${Math.round(w * 0.2)}px 0` }}>{withMoney(effect)}</div>
         )}
       </div>
       <Corners v={c.value} w={w} inset={inset} />
@@ -413,7 +438,7 @@ export function Bill({ v, w = 44, h = 26, fs = 12, outline, faded, style }: { v:
         ...style,
       }}
     >
-      <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fs, fontWeight: 800 }}>{v}<span style={{ fontSize: '0.62em', marginLeft: '0.03em' }}>M</span></div>
+      <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fs, fontWeight: 800 }}><Money v={v} /></div>
     </div>
   );
 }

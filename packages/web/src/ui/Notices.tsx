@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { card, isPropertyCard, type GameEvent, type PlayerId, type PlayerState } from '@landgrab/engine';
 import { YOU, type Notice as StoreNotice, type Seat } from '../game/store';
 import { COLOR_LABEL } from '../theme';
-import { Bill, HandCard, Ph, PieceIcon, cardName } from './cards';
+import { Bill, HandCard, Ph, PieceIcon, cardName, withMoney } from './cards';
 
 interface Item {
   id: number;
@@ -98,7 +98,7 @@ export function Notices({ notice, seatOf, players }: { notice: StoreNotice | nul
           <div className="pc">
             <PieceIcon piece={n.by.piece} size={22} />
           </div>
-          <div className="msg">{n.text}</div>
+          <div className="msg">{withMoney(n.text)}</div>
           {n.vis}
         </div>
       ))}

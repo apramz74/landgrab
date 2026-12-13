@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { PIECE_LIST, type Piece } from '../theme';
 import type { Seat, Settings } from '../game/store';
-import { PieceIcon, Ph } from './cards';
+import { PieceIcon, Ph, withMoney } from './cards';
 
 /** Just Say No prompt, design D: one big red button, letting it go is a quiet link. */
 export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: string; onNo: () => void; onLetGo: () => void }) {
@@ -13,7 +13,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
             <PieceIcon piece={seat.piece} size={20} />
             {seat.name}
           </span>{' '}
-          {line}
+          {withMoney(line)}
         </p>
         <button className="redBtn" onClick={onNo}>
           <Ph name="justSayNo" size={54} color="#fff" />

@@ -15,7 +15,7 @@ import { Notices } from './Notices';
 import { YOU, useGame, type Saved, type Seat } from '../game/store';
 import { PlayerRow, Dots, Rail, Spotlight } from './Board';
 import { CardPlay, SetButton } from './CardPlay';
-import { HandCard, PieceIcon, cardName } from './cards';
+import { HandCard, Money, PieceIcon, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup, WinnerModal } from './Modals';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
@@ -270,7 +270,9 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
           <>
             <PieceIcon piece={seatOf(pending!.actor).piece} size={15} color="#fff" fill="#1A1A1A" />
             <b>{nameOf(pending!.actor)}</b>
-            <span>charges you {owe}M</span>
+            <span>
+              charges you <Money v={owe} />
+            </span>
           </>
         }
         selectable={(c) => payable.includes(c)}
@@ -287,7 +289,9 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         }
         footer={
           <div className="payBar">
-            <span className="subtotal">{total}M</span>
+            <span className="subtotal">
+              <Money v={total} />
+            </span>
             <button className="wide" disabled={!enough} onClick={() => act({ type: 'pay', cardIds: [...sel] })}>
               Pay
             </button>
