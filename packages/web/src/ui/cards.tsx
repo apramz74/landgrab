@@ -226,7 +226,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     width: w,
     height: h,
     borderRadius: Math.max(4, Math.round(w * 0.06)),
-    border: `${selected ? 3 : 1.5}px solid ${faded ? '#BDBDB8' : INK}`,
+    border: `${selected ? 3 : 1.5}px solid ${INK}`, // faded cards keep the ink border (Adam): the wash alone says "can't pick"
     background: '#fff',
     overflow: 'hidden',
     display: 'flex',
