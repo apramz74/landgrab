@@ -31,7 +31,6 @@ export interface TrayProps {
 const GAP = 8;
 
 export function Tray(p: TrayProps) {
-  const showCount = !p.picker;
   // Four cards across, always filling the full width; the hand grows a row per four cards.
   const ref = useRef<HTMLDivElement>(null);
   const [inner, setInner] = useState(366);
@@ -51,14 +50,6 @@ export function Tray(p: TrayProps) {
         <div className="title">{p.title}</div>
         <div className="meta">
           {p.right}
-          {showCount && (
-            <>
-              {p.right && <span className="sep" />}
-              <span className="count" aria-label="Cards in hand">
-                {p.hand.length}
-              </span>
-            </>
-          )}
         </div>
       </div>
       <div className="hand" ref={ref}>
