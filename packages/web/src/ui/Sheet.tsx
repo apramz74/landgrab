@@ -181,7 +181,7 @@ export function Sheet(props: SheetProps) {
                   <div
                     key={v}
                     className="pile"
-                    style={{ height: pileH + off * (ids.length - 1), opacity: selectable && !can ? 0.4 : 1 }}
+                    style={{ width: pileW, height: pileH + off * (ids.length - 1), opacity: selectable && !can ? 0.4 : 1 }}
                     onClick={can && props.onPileTap ? () => props.onPileTap!(ids) : undefined}
                   >
                     {ids.map((id, i) => {
