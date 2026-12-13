@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { FlatBroke, bankGroups } from './Board';
-import { Bill, HandCard, PieceIcon } from './cards';
+import { Bill, HandCard, PieceIcon, headerH } from './cards';
 
 export interface SheetProps {
   view: PlayerView;
@@ -26,6 +26,8 @@ export interface SheetProps {
   /** Cards that get a flip button (wilds you can move). */
   onFlip?: (cardId: CardId) => void;
   canFlip?: (cardId: CardId) => boolean;
+  /** Show each set as one overlapping stack (Deal Breaker: you take whole sets). */
+  stacked?: boolean;
 }
 
 function layoutRows(sets: PropertySet[]): { id: CardId; set: PropertySet; first: boolean }[][] {
@@ -61,11 +63,11 @@ export function Sheet(props: SheetProps) {
   const pileH = Math.min(64, Math.round(pileW * 0.55));
   const rows = layoutRows(p.sets);
 
-  const slot = (id: CardId, asColor?: PropertySet['color']) => {
+  const slot = (id: CardId, asColor?: PropertySet['color'], style?: React.CSSProperties) => {
     const can = selectable ? selectable(id) : false;
     const locked = !!selectable && !can;
     return (
-      <div key={id} className={`slot${locked ? ' locked' : ''}`} onClick={can ? () => props.onTap?.(id) : undefined}>
+      <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can ? () => props.onTap?.(id) : undefined}>
         <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} showValue />
         {locked && (
           <span className="lock" style={{ top: Math.round(((cw * 112) / 81) * 0.27) + 8 }}>
@@ -202,6 +204,19 @@ export function Sheet(props: SheetProps) {
               })}
             </div>
           )}
+          {props.stacked ? (
+            <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
+              {p.sets.map((set) => {
+                const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
+                const ch = Math.round((cw * 112) / 81);
+                return (
+                  <div key={set.id} className={`chunk stackCol${props.selectedSetId === set.id ? ' picked' : ''}`}>
+                    {ids.map((id, i) => slot(id, set.color, i ? { marginTop: headerH(cw) + 2 - ch } : undefined))}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
           <div className="setsGrid">
             {rows.map((row, i) => {
               const chunks: { set: PropertySet; ids: CardId[] }[] = [];
@@ -221,6 +236,7 @@ export function Sheet(props: SheetProps) {
               );
             })}
           </div>
+          )}
           {p.toPlace.length > 0 && (
             <>
               <div className="label" style={{ marginTop: 16 }}>

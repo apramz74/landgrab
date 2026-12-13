@@ -104,10 +104,11 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     }
   } else if (c.kind === 'action' && (c.action === 'house' || c.action === 'hotel')) {
     const builds = mine.filter((i): i is Extract<Intent, { type: 'playBuilding' }> => i.type === 'playBuilding');
-    question = me.sets.length ? 'Build on which set?' : null;
-    choices = me.sets.map((s) => {
-      const ok = builds.find((i) => i.setId === s.id);
-      return <SetButton key={s.id} color={s.color} set={s} disabled={!ok} onClick={() => ok && act(ok)} />;
+    // Only the sets you can build on (Adam: don't show options you can't pick).
+    question = builds.length ? 'Build on which set?' : null;
+    choices = builds.map((i) => {
+      const s = setById(i.setId)!;
+      return <SetButton key={s.id} color={s.color} set={s} onClick={() => act(i)} />;
     });
   } else if (c.kind === 'action') {
     const targeted = ['slyDeal', 'forcedDeal', 'dealBreaker', 'debtCollector'].includes(c.action);

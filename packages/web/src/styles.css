@@ -299,3 +299,10 @@ button { font-family: inherit; color: inherit; }
 .spotCol > div + div:nth-child(odd) { transform: rotate(-0.9deg); }
 .flatBroke { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; }
 .flatBroke b { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.stackGrid { display: grid; justify-content: space-between; row-gap: 18px; padding: 6px 0; }
+.stackCol { flex-direction: column; gap: 0; align-self: start; }
+.stackCol .slot + .slot > div { box-shadow: 0 -1px 0 rgba(26,26,26,.15); }
+.stackCol .slot:not(:first-child) > div:first-child { box-shadow: 2px 2px 0 #6B6B66; }
+.stackCol .slot:first-child > div:first-child { box-shadow: 2px 2px 0 #6B6B66; }
+.stackCol .slot:nth-child(even):not(:first-child) { transform: rotate(1deg); }
+.stackCol .slot:nth-child(odd):not(:first-child) { transform: rotate(-0.9deg); }

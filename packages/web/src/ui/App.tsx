@@ -454,6 +454,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         selectable={selectable}
         selected={kind === 'dealBreaker' ? undefined : sel}
         selectedSetId={selectedSetId}
+        stacked={kind === 'dealBreaker'}
         onTap={onTap}
         footer={footer}
       />
