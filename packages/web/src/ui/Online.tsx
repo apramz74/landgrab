@@ -280,7 +280,7 @@ function Lobby({ room, you, code, send, onHome }: { room: RoomInfo; you: string;
   const hostName = room.seats.find((s) => s.id === room.hostId)?.name;
 
   const invite = async () => {
-    const url = `${location.origin}/${code}`;
+    const url = location.origin.startsWith("http") ? `${location.origin}/${code}` : `Game code ${code}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Landgrab', text: `Join my Landgrab game: ${code}`, url });

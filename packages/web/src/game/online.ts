@@ -7,6 +7,11 @@ import type { Intent } from '@landgrab/engine';
 import type { ClientMsg, RoomInfo, RoomNotice, ServerMsg } from '@landgrab/server';
 import type { PlayerView } from '@landgrab/engine';
 import { pieceOf, type Piece } from '../theme';
+import { FakeSocket, demoCreateRoom } from './demo';
+
+/** The preview build runs a pretend server in the page (see demo.ts). */
+const DEMO = import.meta.env.MODE === 'demo';
+const Socket = (DEMO ? FakeSocket : WebSocket) as unknown as typeof WebSocket;
 
 const ROOMS_KEY = 'landgrab.v1.rooms';
 const PROFILE_KEY = 'landgrab.v1.profile';
@@ -67,10 +72,11 @@ export function forgetRoom(code: string) {
 /** Where the API lives: same origin in production; Vite proxies /api to wrangler dev locally. */
 const wsUrl = (code: string, token: string | null) => {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${location.host}/api/rooms/${code}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  return `${proto}//${location.host || 'demo'}/api/rooms/${code}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
 };
 
 export async function createRoom(): Promise<string> {
+  if (DEMO) return demoCreateRoom();
   const res = await fetch('/api/rooms', { method: 'POST' });
   if (!res.ok) throw new Error(`Could not make a game (${res.status})`);
   return ((await res.json()) as { code: string }).code;
@@ -98,7 +104,7 @@ export function useOnline(code: string) {
 
   const connect = useCallback(() => {
     if (stopped.current) return;
-    const sock = new WebSocket(wsUrl(code, tokenFor(code)));
+    const sock = new Socket(wsUrl(code, tokenFor(code)));
     ws.current = sock;
     fresh.current = true;
     sock.onopen = () => {

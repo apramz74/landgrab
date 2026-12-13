@@ -15,9 +15,12 @@ import { Home, OnlineApp } from './ui/Online';
 type Route = { kind: 'home' } | { kind: 'local' } | { kind: 'room'; code: string };
 
 const SINGLE = import.meta.env.MODE === 'single';
+// The multiplayer preview runs inside an artifact frame: no address bar to change, so routes stay in memory.
+const DEMO = import.meta.env.MODE === 'demo';
 
 function parse(): Route {
   if (SINGLE) return { kind: 'local' };
+  if (DEMO) return { kind: 'home' };
   const seg = location.pathname.split('/').filter(Boolean).pop() ?? '';
   if (seg === 'cpu') return { kind: 'local' };
   const code = normalizeCode(seg);
@@ -35,7 +38,7 @@ function Root() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const go = useCallback((r: Route) => {
-    if (!SINGLE) history.pushState(null, '', pathOf(r));
+    if (!SINGLE && !DEMO) history.pushState(null, '', pathOf(r));
     setRoute(r);
   }, []);
   const home = useCallback(() => go({ kind: 'home' }), [go]);
