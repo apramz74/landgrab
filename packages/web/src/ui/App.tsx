@@ -13,7 +13,7 @@ import { threatLine } from '../game/describe';
 import { DiscardSheet } from './Discard';
 import { Notices } from './Notices';
 import { YOU, useGame, type Saved, type Seat } from '../game/store';
-import { PlayerRow, Dots } from './Board';
+import { PlayerRow, Dots, Rail, Spotlight } from './Board';
 import { CardPlay, SetButton } from './CardPlay';
 import { HandCard, PieceIcon, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup, WinnerModal } from './Modals';
@@ -66,6 +66,15 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   const [laterPlace, setLaterPlace] = useState<Set<CardId>>(new Set());
   // The zoomed card shrinks on short screens so the popup's buttons always fit.
   const boardRef = useRef<HTMLDivElement>(null);
+  const [boardW, setBoardW] = useState(390);
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoardW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [spot, setSpot] = useState<PlayerId | null>(null);
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((window.innerHeight - controlsH - 60) / 1.38)));
 
   const act = (i: Intent) => {
@@ -75,6 +84,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   };
 
   const myTurn = view.currentPlayer === YOU;
+  useEffect(() => setSpot(null), [view.currentPlayer]);
   const pending = view.pending;
   const me = state.players.find((p) => p.id === YOU)!;
   const myTarget = pending?.targets.find((t) => t.playerId === YOU);
@@ -436,23 +446,31 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   };
 
   const waitingOnOthers = !!pending && pending.actor === YOU;
+  // Detailed view: the spotlight follows whose turn it is until you pick a player.
+  const spotId = spot && view.players.some((p) => p.id === spot) ? spot : view.currentPlayer;
+  const cw = Math.floor((boardW - 24 - 3 * 8) / 4);
 
   return (
     <div className="app">
       <div className="boardWrap" ref={boardRef}>
         <div className="board">
-          {view.players.map((p) => (
-            <PlayerRow
-              key={p.id}
-              p={p}
-              seat={seatOf(p.id)}
-              detailed={g.settings.detailed}
-              config={view.config}
-              turn={p.id === view.currentPlayer}
-              deciding={deciding.has(p.id)}
-              onTap={() => setMode({ kind: 'detail', playerId: p.id })}
-            />
-          ))}
+          {g.settings.detailed ? (
+            <>
+              <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={spotId} deciding={deciding} onSelect={setSpot} />
+              <Spotlight p={view.players.find((p) => p.id === spotId)!} seat={seatOf(spotId)} cw={cw} onTap={() => setMode({ kind: 'detail', playerId: spotId })} />
+            </>
+          ) : (
+            view.players.map((p) => (
+              <PlayerRow
+                key={p.id}
+                p={p}
+                seat={seatOf(p.id)}
+                turn={p.id === view.currentPlayer}
+                deciding={deciding.has(p.id)}
+                onTap={() => setMode({ kind: 'detail', playerId: p.id })}
+              />
+            ))
+          )}
         </div>
         <button className="menuBtn" onClick={() => setMenu(true)} aria-label="Menu">
           <i />
