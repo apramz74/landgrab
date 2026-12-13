@@ -18,6 +18,6 @@ export function threatLine(p: PendingAction, players: PublicPlayer[]): string {
       return `wants your ${set ? COLOR_LABEL[set.color] : ''} set.`;
     }
     case 'charge':
-      return `charges you ${me?.amount ?? e.amount}.`;
+      return `charges you ${me?.amount ?? e.amount}M.`;
   }
 }

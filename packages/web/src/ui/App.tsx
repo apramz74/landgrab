@@ -242,7 +242,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         modeBar={
           <>
             <PieceIcon piece={seatOf(pending!.actor).piece} size={15} color="#fff" fill="#1A1A1A" />
-            <b>{nameOf(pending!.actor)}</b> charges you {owe}
+            <b>{nameOf(pending!.actor)}</b> charges you {owe}M
           </>
         }
         selectable={(c) => payable.includes(c)}
@@ -259,7 +259,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         }
         footer={
           <div className="payBar">
-            <span className="subtotal">${total}</span>
+            <span className="subtotal">{total}M</span>
             <button className="wide" disabled={!enough} onClick={() => act({ type: 'pay', cardIds: [...sel] })}>
               Pay
             </button>

@@ -53,7 +53,7 @@ export function cardName(id: CardId): string {
     case 'rent':
       return 'Rent';
     case 'money':
-      return `${c.value}`;
+      return `${c.value}M`;
   }
 }
 
@@ -93,7 +93,7 @@ function RentLadder({ color, fs }: { color: Color; fs: number }) {
               <span key={k} style={{ width: fs * 0.5, height: fs * 0.7, border: `1px solid #8A8A84`, borderRadius: 1, display: 'inline-block' }} />
             ))}
           </span>
-          <span style={{ fontWeight: 700, color: INK }}>{r}</span>
+          <span style={{ fontWeight: 700, color: INK }}>{r}M</span>
         </div>
       ))}
     </div>
@@ -108,8 +108,9 @@ function ValueBadge({ v, w }: { v: number; w: number }) {
         position: 'absolute',
         left: Math.round(w * 0.06),
         bottom: Math.round(w * 0.06),
-        width: d,
+        minWidth: d,
         height: d,
+        padding: `0 ${Math.round(d * 0.18)}px`,
         borderRadius: d,
         border: `1.5px solid ${INK}`,
         background: '#fff',
@@ -120,7 +121,7 @@ function ValueBadge({ v, w }: { v: number; w: number }) {
         justifyContent: 'center',
       }}
     >
-      {v}
+      {v}M
     </div>
   );
 }
@@ -167,6 +168,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
       <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value], padding: Math.round(w * 0.06) }}>
         <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * 0.42), fontWeight: 800 }}>
           {c.value}
+          <span style={{ fontSize: '0.55em', marginLeft: '0.04em' }}>M</span>
         </div>
       </div>
     );
@@ -311,7 +313,7 @@ export function Bill({ v, w = 44, h = 26, fs = 12, outline, faded, style }: { v:
         ...style,
       }}
     >
-      <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fs, fontWeight: 800 }}>{v}</div>
+      <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fs, fontWeight: 800 }}>{v}M</div>
     </div>
   );
 }
