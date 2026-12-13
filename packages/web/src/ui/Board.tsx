@@ -1,6 +1,6 @@
 import { card, colorsOf, type CardId, type PublicPlayer } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { Bill, HandCard, MiniCard, PieceIcon } from './cards';
+import { Bill, HandCard, MiniCard, PieceIcon, headerH } from './cards';
 
 /** Bank cards grouped by value, biggest first: [value, count]. */
 export function bankGroups(bank: CardId[]): [number, CardId[]][] {
@@ -103,7 +103,7 @@ export function Rail({ players, seatOf, current, selected, deciding, onSelect }:
 
 export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat; cw: number; onTap: () => void }) {
   const ch = Math.round((cw * 112) / 81);
-  const reveal = Math.round(ch * 0.27);
+  const reveal = headerH(cw) + 2;
   const groups = bankGroups(p.bank);
   const column = (key: string, ids: CardId[], color?: Parameters<typeof HandCard>[0]['asColor'], faded?: boolean) => (
     <div key={key} className="spotCol">
@@ -112,7 +112,8 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
       ))}
     </div>
   );
-  const billW = Math.floor((cw * 4 + 24 - 8 * Math.max(0, groups.length - 1)) / Math.max(1, groups.length));
+  // Bills share the width but never grow past a set size.
+  const billW = Math.min(104, Math.floor((cw * 4 + 24 - 8 * Math.max(0, groups.length - 1)) / Math.max(1, groups.length)));
   return (
     <div className="spot" onClick={onTap}>
       <div className="spotHead">
@@ -128,9 +129,9 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
       {groups.length > 0 && (
         <div className="spotBank">
           {groups.map(([v, cs]) => (
-            <div key={v} style={{ position: 'relative', width: Math.min(billW, 2 * cw), height: 44 + 6 * (cs.length - 1) }}>
+            <div key={v} style={{ position: 'relative', width: billW, height: 44 + 6 * (cs.length - 1) }}>
               {cs.map((c, i) => (
-                <Bill key={c} v={v} w={Math.min(billW, 2 * cw)} h={44} fs={18} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }} />
+                <Bill key={c} v={v} w={billW} h={44} fs={18} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }} />
               ))}
             </div>
           ))}

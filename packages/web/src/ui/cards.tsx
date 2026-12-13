@@ -63,6 +63,10 @@ export function cardName(id: CardId): string {
   }
 }
 
+/** Every card's header band is the same height (like the real cards); text is sized to fit it. */
+export const headerH = (w: number) => Math.round(((w * 112) / 81) * 0.22);
+const headerFs = (w: number) => Math.max(7, Math.round(w * 0.1));
+
 function Band({ bg, color, h, fs, children, flip, style }: { bg: string; color: string; h: number; fs: number; children?: ReactNode; flip?: boolean; style?: CSSProperties }) {
   return (
     <div
@@ -72,12 +76,15 @@ function Band({ bg, color, h, fs, children, flip, style }: { bg: string; color: 
         color,
         flexShrink: 0,
         display: 'flex',
-        alignItems: flip ? 'flex-end' : 'flex-start',
-        padding: `${Math.round(fs * 0.55)}px ${Math.round(fs * 0.8)}px`,
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+        overflow: 'hidden',
+        padding: `0 ${Math.round(fs * 0.5)}px`,
         fontSize: fs,
-        lineHeight: 1.1,
+        lineHeight: 1.05,
         fontWeight: 800,
-        letterSpacing: '.06em',
+        letterSpacing: '.04em',
         textTransform: 'uppercase',
         transform: flip ? 'rotate(180deg)' : undefined,
         ...style,
@@ -91,7 +98,7 @@ function Band({ bg, color, h, fs, children, flip, style }: { bg: string; color: 
 function RentLadder({ color, fs, tight }: { color: Color; fs: number; tight?: boolean }) {
   const rent = COLOR_DEFS[color].rent;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: tight ? 0 : Math.max(1, fs * 0.25), padding: tight ? `${fs * 0.3}px ${fs * 0.8}px` : `${fs * 0.7}px ${fs * 0.8}px`, fontSize: fs, fontWeight: 500, color: '#55554F' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: tight ? 0 : Math.max(1, fs * 0.25), padding: tight ? `${fs * 0.3}px ${fs * 0.8}px` : `${fs * 0.7}px ${fs * 0.8}px`, fontSize: fs, fontWeight: 500, color: '#55554F', lineHeight: tight ? 1.15 : undefined }}>
       {rent.map((r, i) => (
         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ display: 'flex', gap: Math.max(1, fs * 0.2) }}>
@@ -193,26 +200,30 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
   if (c.kind === 'property') {
     body = (
       <>
-        <Band bg={COLOR_HEX[c.color]} color={textOn(c.color)} h={band} fs={fs} style={{ borderBottom: `1.5px solid ${INK}` }}>
+        <Band bg={COLOR_HEX[c.color]} color={textOn(c.color)} h={headerH(w)} fs={headerFs(w)} style={{ borderBottom: `1.5px solid ${INK}` }}>
           {c.name}
         </Band>
         {showRent && <RentLadder color={c.color} fs={Math.max(7, Math.round(w * 0.095))} />}
       </>
     );
   } else if (c.kind === 'wild') {
-    const lfs = Math.max(6, Math.round(w * 0.085));
+    const lfs = headerFs(w);
     const label = (
-      <span style={{ textAlign: 'center', width: '100%', lineHeight: 1.05 }}>Property<br />wild card</span>
+      <span>
+        Property
+        <br />
+        wild card
+      </span>
     );
     if (c.colors === 'any') {
       body = (
         <>
-          <Band bg={RAINBOW} color={INK} h={Math.round(band * 0.55)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }} />
+          <Band bg={RAINBOW} color={INK} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }} />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: fs * 0.4, padding: '0 6px', textAlign: 'center' }}>
             <div style={{ fontSize: fs, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', lineHeight: 1.1 }}>Property<br />wild card</div>
             {w >= 110 && <div style={{ fontSize: Math.round(w * 0.075), color: '#55554F', lineHeight: 1.25 }}>Counts as any color. Joins a set that already has a property.</div>}
           </div>
-          <Band bg={RAINBOW} color={INK} h={Math.round(band * 0.55)} fs={lfs} style={{ borderTop: `1.5px solid ${INK}` }} />
+          <Band bg={RAINBOW} color={INK} h={headerH(w)} fs={lfs} style={{ borderTop: `1.5px solid ${INK}` }} />
         </>
       );
     } else {
@@ -220,10 +231,10 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
       const ladder = showRent && w >= 78;
       const half = (col: Color, flip: boolean) => (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', transform: flip ? 'rotate(180deg)' : undefined, borderTop: flip ? `1.5px solid ${INK}` : undefined, minHeight: 0, overflow: 'hidden' }}>
-          <Band bg={COLOR_HEX[col]} color={textOn(col)} h={Math.round(band * (ladder ? 0.6 : 0.75))} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}`, alignItems: 'center', padding: '0 3px' }}>
+          <Band bg={COLOR_HEX[col]} color={textOn(col)} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }}>
             {label}
           </Band>
-          {ladder && <RentLadder color={col} fs={Math.max(7, Math.round(w * 0.07))} tight />}
+          {ladder && <RentLadder color={col} fs={Math.max(6.5, w * 0.07)} tight />}
         </div>
       );
       body = (

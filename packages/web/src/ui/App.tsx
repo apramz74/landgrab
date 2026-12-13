@@ -480,7 +480,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
             <>
               <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={inView ?? view.players[0]!.id} deciding={deciding} onSelect={(id) => jumpTo(id)} />
               {view.players.map((p, i) => (
-                <div key={p.id} data-spot={p.id} className="spotSection" style={i === view.players.length - 1 ? { minHeight: Math.max(0, boardH - 70) } : undefined}>
+                <div key={p.id} data-spot={p.id} className="spotSection" >
                   <Spotlight p={p} seat={seatOf(p.id)} cw={cw} onTap={() => setMode({ kind: 'detail', playerId: p.id })} />
                 </div>
               ))}
