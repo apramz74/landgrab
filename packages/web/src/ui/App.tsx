@@ -94,6 +94,8 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
     box.querySelectorAll<HTMLElement>('[data-spot]').forEach((el) => {
       if (el.getBoundingClientRect().top <= line) cur = el.dataset.spot!;
     });
+    // At the bottom the last tables can't scroll up to the line; the last player is the one in view then.
+    if (box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) cur = view.players[view.players.length - 1]!.id;
     setInView(cur);
   };
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((window.innerHeight - controlsH - 60) / 1.38)));

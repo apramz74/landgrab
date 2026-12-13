@@ -337,8 +337,9 @@ export function ActionFace({ id, w }: { id: CardId; w: number }) {
   }
   return (
     <div style={{ position: 'absolute', inset: 0, background: billTint(c.value) }}>
-      <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: Math.round(w * 0.06) }}>
-        <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap' }}>ACTION CARD</div>
+      <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: big ? 'flex-start' : 'center', paddingTop: big ? Math.round(w * 0.06) : 0 }}>
+        {/* Small cards: the header sits on top and the circle is centered on the card. */}
+        <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap', ...(big ? {} : { position: 'absolute', top: Math.round(w * 0.06) }) }}>ACTION CARD</div>
         {circle}
         {big && (
           <div style={{ fontSize: Math.round(w * 0.058), fontWeight: 500, textAlign: 'center', lineHeight: 1.2, padding: `${Math.round(w * 0.04)}px ${Math.round(w * 0.2)}px 0` }}>{effect}</div>

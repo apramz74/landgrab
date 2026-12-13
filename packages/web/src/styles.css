@@ -281,8 +281,8 @@ button { font-family: inherit; color: inherit; }
 .railTab.turn { background: #1A1A1A; color: #fff; }
 .railTab.turn .rs i { border-color: #fff; }
 .railTab { opacity: .5; }
-.railTab.sel { opacity: 1; box-shadow: 3px 3px 0 #1A1A1A; outline: 2.5px solid #1A1A1A; outline-offset: -1px; }
-.railTab.turn.sel { box-shadow: 3px 3px 0 #8A8A84; }
+.railTab.sel { opacity: 1; box-shadow: 2px 2px 0 #6B6B66; outline: 2.5px solid #1A1A1A; outline-offset: -1px; }
+.railTab.turn.sel { box-shadow: 2px 2px 0 #6B6B66; }
 .spot { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; cursor: pointer; }
 .spotHead { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .spotGrid { display: grid; justify-content: space-between; row-gap: 12px; }
