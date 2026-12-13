@@ -225,7 +225,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
     overlay = (
       <SayNoModal
         seat={other}
-        line={iAmActor ? 'said no.' : threatLine(pending!, view.players)}
+        line={iAmActor ? `said no to your ${cardName(pending!.cardIds[0]!)}.` : threatLine(pending!, view.players)}
         onNo={() => askJsn && act(askJsn)}
         onLetGo={() => act(askAccept)}
       />

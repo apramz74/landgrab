@@ -137,12 +137,21 @@ button { font-family: inherit; color: inherit; }
 .hard.yellow { background: #F5E12E; }
 .hard.black { background: #1A1A1A; color: #fff; }
 .hard:disabled { opacity: .45; box-shadow: none; }
-.setBtn { flex: 1 1 96px; max-width: 160px; min-width: 92px; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 336px; }
+.hard.tile { flex: 0 0 100px; width: 100px; min-width: 0; height: 84px; padding: 0 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; letter-spacing: .1em; line-height: 1.2; }
+.dblTile { flex-direction: column; gap: 8px; }
+.dblTile .switch { width: 38px; height: 22px; border-radius: 11px; border: 1.5px solid #1A1A1A; background: #fff; position: relative; transition: background .15s; }
+.dblTile .switch i { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #1A1A1A; transition: left .15s; }
+.dblTile.on { background: #F5E12E; }
+.dblTile.on .switch i { left: 18px; }
+.dblTile .lbl { font-size: 11px; }
+.setBtn { padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
 .setBtn .bandTop { height: 8px; width: 100%; border-bottom: 1.5px solid #1A1A1A; }
-.setBtn .preview { display: flex; gap: 3px; padding: 10px 0 6px; min-height: 36px; align-items: center; }
+.hard.tile.setBtn { padding: 0; justify-content: flex-start; }
+.setBtn .preview { display: flex; gap: 3px; padding: 10px 0 6px; min-height: 36px; align-items: center; flex: 1; }
 .setBtn .preview i { width: 14px; height: 19px; border: 1.5px solid #1A1A1A; border-radius: 2px; display: block; background: #fff; position: relative; overflow: hidden; }
 .setBtn .preview i.empty { border-style: dashed; border-color: #8A8A84; }
-.setBtn .lbl { font-size: 12px; padding-bottom: 10px; letter-spacing: .1em; }
+.setBtn .lbl { font-size: 11px; white-space: nowrap; padding-bottom: 10px; letter-spacing: .1em; }
 .toggle { background: none; border: 1.5px dashed #fff; color: #fff; border-radius: 6px; font-weight: 800; letter-spacing: .1em; font-size: 12px; padding: 8px 12px; text-transform: uppercase; }
 .toggle.on { background: #F5E12E; color: #1A1A1A; border: 1.5px solid #1A1A1A; }
 .link { background: none; border: 0; color: #fff; font-weight: 800; letter-spacing: .14em; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; padding: 8px; text-transform: uppercase; }
@@ -184,12 +193,15 @@ button { font-family: inherit; color: inherit; }
 .modalWrap { position: absolute; inset: 0; z-index: 30; background: rgba(26,26,26,.68); display: flex; align-items: center; justify-content: center; padding: 18px; }
 .modal { width: 100%; max-width: 360px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 6px 6px 0 #1A1A1A; padding: 22px 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .who { display: flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .1em; font-size: 14px; text-transform: uppercase; }
-.threat { font-size: 21px; font-weight: 700; line-height: 1.2; margin-bottom: 10px; }
+.threat { font-size: 22px; font-weight: 600; line-height: 1.3; margin: 4px 0 18px; text-wrap: balance; }
+.nameChip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-weight: 800; vertical-align: bottom; }
+.nameChip svg { flex-shrink: 0; }
+.hard.letGo { width: 100%; flex: none; margin-top: 10px; }
 .redBtn {
   width: 168px; height: 168px; border-radius: 84px; border: 2px solid #1A1A1A;
   background: #D7262E; color: #fff; box-shadow: 0 8px 0 #1A1A1A;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  font-weight: 800; letter-spacing: .14em; font-size: 17px; margin-bottom: 12px;
+  font-weight: 800; letter-spacing: .14em; font-size: 17px; margin-bottom: 8px;
 }
 .redBtn:active { transform: translateY(6px); box-shadow: 0 2px 0 #1A1A1A; }
 

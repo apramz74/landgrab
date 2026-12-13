@@ -8,16 +8,18 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
   return (
     <div className="modalWrap">
       <div className="modal">
-        <div className="who">
-          <PieceIcon piece={seat.piece} size={16} />
-          {seat.name}
-        </div>
-        <div className="threat">{line}</div>
+        <p className="threat">
+          <span className="nameChip">
+            <PieceIcon piece={seat.piece} size={20} />
+            {seat.name}
+          </span>{' '}
+          {line}
+        </p>
         <button className="redBtn" onClick={onNo}>
           <Ph name="justSayNo" size={54} color="#fff" />
           SAY NO
         </button>
-        <button className="link dark" onClick={onLetGo}>
+        <button className="hard letGo" onClick={onLetGo}>
           Let it go
         </button>
       </div>

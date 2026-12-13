@@ -8,7 +8,7 @@ export function SetButton({ color, set, label, disabled, onClick }: { color: Col
   const size = COLOR_DEFS[color].setSize;
   const have = set?.cards.length ?? 0;
   return (
-    <button className="hard setBtn" disabled={disabled} onClick={onClick}>
+    <button className="hard tile setBtn" disabled={disabled} onClick={onClick}>
       <div className="bandTop" style={{ background: COLOR_HEX[color] }} />
       <div className="preview">
         {Array.from({ length: Math.max(size, have) }, (_, i) =>
@@ -96,8 +96,9 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     });
     if (maxDoubles > 0) {
       extra = (
-        <button className={`toggle${doubles ? ' on' : ''}`} onClick={() => setDoubles((d) => (d + 1) % (maxDoubles + 1))}>
-          {doubles === 0 ? '+ Double the Rent' : `Double the Rent ×${doubles}`}
+        <button className={`hard tile dblTile${doubles ? ' on' : ''}`} onClick={() => setDoubles((d) => (d + 1) % (maxDoubles + 1))}>
+          <span className="switch"><i /></span>
+          <span className="lbl">{doubles === 0 ? 'Double' : `Rent ×${2 ** doubles}`}</span>
         </button>
       );
     }
@@ -117,7 +118,7 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     } else if (canBank || playable) {
       choices = (
         <button
-          className="hard yellow"
+          key="play" className="hard tile yellow"
           disabled={!playable}
           onClick={() => {
             if (targeted) pick();
@@ -130,20 +131,29 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     }
   } else if (c.kind === 'property') {
     const play = mine.find((i) => i.type === 'playProperty');
-    if (play) choices = <button className="hard yellow" onClick={() => act(play)}>Play it</button>;
+    if (play) choices = <button key="play" className="hard tile yellow" onClick={() => act(play)}>Play it</button>;
   }
 
   const interactive = legal.length > 0 && (canBank || mine.length > 0);
-  const nChoices = Array.isArray(choices) ? choices.length : choices ? 1 : 0;
-  const controlsH = !interactive
-    ? 50
-    : 40 + (question ? 40 : 0) + Math.ceil(nChoices / 3) * 92 + (extra ? 50 : 0) + (showBank && c.kind !== 'action' ? 64 : 0) + (showBank && c.kind === 'action' && ['house', 'hotel'].includes(c.action) ? 64 : 0);
   if (!interactive) {
     showBank = false;
     choices = null;
     extra = null;
     question = null;
   }
+  const isAction = c.kind === 'action' && !['house', 'hotel'].includes(c.action);
+  const bankTile = showBank ? (
+    <button key="bank" className="hard tile" onClick={bank}>
+      Bank it
+    </button>
+  ) : null;
+  const tiles: ReactNode[] = [
+    ...(isAction && bankTile ? [bankTile] : []),
+    ...(Array.isArray(choices) ? choices : choices ? [choices] : []),
+    ...(extra ? [<span key="dbl" style={{ display: 'contents' }}>{extra}</span>] : []),
+    ...(!isAction && bankTile ? [bankTile] : []),
+  ];
+  const controlsH = 50 + (question ? 40 : 0) + Math.ceil(tiles.length / 3) * 96;
 
   return (
     <div className="popup" onClick={close}>
@@ -151,26 +161,9 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
         <HandCard id={cardId} w={zoomW(controlsH)} />
       </div>
       {question && <div className="question">{question}</div>}
-      <div className="btns" onClick={(e) => e.stopPropagation()}>
-        {c.kind === 'action' && !['house', 'hotel'].includes(c.action) ? (
-          <>
-            {showBank && (
-              <button className="hard" onClick={bank}>
-                Bank it
-              </button>
-            )}
-            {choices}
-          </>
-        ) : (
-          choices
-        )}
-      </div>
-      {extra && <div onClick={(e) => e.stopPropagation()}>{extra}</div>}
-      {showBank && !(c.kind === 'action' && !['house', 'hotel'].includes(c.action)) && (
-        <div className="btns" onClick={(e) => e.stopPropagation()}>
-          <button className="hard" onClick={bank}>
-            Bank it
-          </button>
+      {tiles.length > 0 && (
+        <div className="tiles" onClick={(e) => e.stopPropagation()}>
+          {tiles}
         </div>
       )}
       <button className="link" onClick={close}>
