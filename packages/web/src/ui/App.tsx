@@ -67,14 +67,35 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   // The zoomed card shrinks on short screens so the popup's buttons always fit.
   const boardRef = useRef<HTMLDivElement>(null);
   const [boardW, setBoardW] = useState(390);
+  const [boardH, setBoardH] = useState(500);
   useEffect(() => {
     const el = boardRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setBoardW(el.clientWidth));
+    const ro = new ResizeObserver(() => {
+      setBoardW(el.clientWidth);
+      setBoardH(el.clientHeight);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [spot, setSpot] = useState<PlayerId | null>(null);
+  // Detailed view: every player's table stacked; the rail marks whose is in view and jumps to it.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState<PlayerId | null>(null);
+  const jumpTo = (id: PlayerId, smooth = true) => {
+    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-spot="${id}"]`);
+    el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  };
+  const onBoardScroll = () => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const rail = box.querySelector<HTMLElement>('.rail');
+    const line = box.getBoundingClientRect().top + (rail?.offsetHeight ?? 0) + 24;
+    let cur: string | null = null;
+    box.querySelectorAll<HTMLElement>('[data-spot]').forEach((el) => {
+      if (el.getBoundingClientRect().top <= line) cur = el.dataset.spot!;
+    });
+    setInView(cur);
+  };
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((window.innerHeight - controlsH - 60) / 1.38)));
 
   const act = (i: Intent) => {
@@ -84,7 +105,10 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   };
 
   const myTurn = view.currentPlayer === YOU;
-  useEffect(() => setSpot(null), [view.currentPlayer]);
+  useEffect(() => {
+    if (g.settings.detailed) jumpTo(view.currentPlayer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.currentPlayer, g.settings.detailed]);
   const pending = view.pending;
   const me = state.players.find((p) => p.id === YOU)!;
   const myTarget = pending?.targets.find((t) => t.playerId === YOU);
@@ -446,18 +470,20 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
   };
 
   const waitingOnOthers = !!pending && pending.actor === YOU;
-  // Detailed view: the spotlight follows whose turn it is until you pick a player.
-  const spotId = spot && view.players.some((p) => p.id === spot) ? spot : view.currentPlayer;
   const cw = Math.floor((boardW - 24 - 3 * 8) / 4);
 
   return (
     <div className="app">
       <div className="boardWrap" ref={boardRef}>
-        <div className="board">
+        <div className="board" ref={scrollRef} onScroll={g.settings.detailed ? onBoardScroll : undefined}>
           {g.settings.detailed ? (
             <>
-              <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={spotId} deciding={deciding} onSelect={setSpot} />
-              <Spotlight p={view.players.find((p) => p.id === spotId)!} seat={seatOf(spotId)} cw={cw} onTap={() => setMode({ kind: 'detail', playerId: spotId })} />
+              <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={inView ?? view.players[0]!.id} deciding={deciding} onSelect={(id) => jumpTo(id)} />
+              {view.players.map((p, i) => (
+                <div key={p.id} data-spot={p.id} className="spotSection" style={i === view.players.length - 1 ? { minHeight: Math.max(0, boardH - 70) } : undefined}>
+                  <Spotlight p={p} seat={seatOf(p.id)} cw={cw} onTap={() => setMode({ kind: 'detail', playerId: p.id })} />
+                </div>
+              ))}
             </>
           ) : (
             view.players.map((p) => (

@@ -269,7 +269,9 @@ button { font-family: inherit; color: inherit; }
 .ledger small { font-size: .7em; margin-left: .03em; }
 
 /* ---------- detailed board view (rail + spotlight) ---------- */
-.rail { display: flex; gap: 6px; padding-right: 42px; }
+.rail { display: flex; gap: 6px; padding: calc(env(safe-area-inset-top) + 10px) 42px 10px 0; margin-top: calc(-1 * (env(safe-area-inset-top) + 10px)); position: sticky; top: calc(-1 * (env(safe-area-inset-top) + 10px)); z-index: 3; background: #E4ECEF; }
+.spotSection { scroll-margin-top: 50px; padding-bottom: 14px; border-bottom: 1px solid #C9D3D7; }
+.spotSection:last-child { border-bottom: none; }
 .railTab { flex: 1 1 0; min-width: 0; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; padding: 7px 4px; display: flex; align-items: center; justify-content: center; color: #1A1A1A; }
 .railTab .rn { display: flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; max-width: 100%; }
 .railTab .rn svg { flex-shrink: 0; }
