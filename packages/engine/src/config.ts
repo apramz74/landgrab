@@ -1,0 +1,18 @@
+import data from './data/cards.json';
+import type { GameConfig } from './types';
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 5;
+
+export const DEFAULT_CONFIG: GameConfig = {
+  handSize: data.rules.handSize,
+  drawPerTurn: data.rules.drawPerTurn,
+  drawWhenEmpty: data.rules.drawWhenEmpty,
+  playsPerTurn: data.rules.playsPerTurn,
+  handLimit: data.rules.handLimit,
+  setsToWin: data.rules.setsToWin,
+  sameColorSetsCountTowardWin: !data.rules.setsMustDifferInColor,
+  hotelReplacesHouse: data.rules.hotelReplacesHouse,
+  jsnCancelsOnlyDoubling: !data.rules.jsnCancelsWholeRent,
+  autoAcceptWithoutJsn: true,
+};
