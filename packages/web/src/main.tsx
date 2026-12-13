@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/jost/latin-400.css';
 import '@fontsource/jost/latin-500.css';
@@ -6,11 +6,52 @@ import '@fontsource/jost/latin-600.css';
 import '@fontsource/jost/latin-700.css';
 import '@fontsource/jost/latin-800.css';
 import './styles.css';
-import { App } from './ui/App';
+import { isCode, normalizeCode } from '@landgrab/server';
+import { LocalApp } from './ui/App';
+import { Home, OnlineApp } from './ui/Online';
+
+// Routes: / home, /ABCD an online game (the invite link), /cpu a game against CPUs on this phone.
+// The single-file test build has no server, so it opens straight into the CPU game.
+type Route = { kind: 'home' } | { kind: 'local' } | { kind: 'room'; code: string };
+
+const SINGLE = import.meta.env.MODE === 'single';
+
+function parse(): Route {
+  if (SINGLE) return { kind: 'local' };
+  const seg = location.pathname.split('/').filter(Boolean).pop() ?? '';
+  if (seg === 'cpu') return { kind: 'local' };
+  const code = normalizeCode(seg);
+  if (isCode(code) && seg.length === code.length) return { kind: 'room', code };
+  return { kind: 'home' };
+}
+
+const pathOf = (r: Route) => (r.kind === 'room' ? `/${r.code}` : r.kind === 'local' ? '/cpu' : '/');
+
+function Root() {
+  const [route, setRoute] = useState<Route>(parse);
+  useEffect(() => {
+    const onPop = () => setRoute(parse());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const go = useCallback((r: Route) => {
+    if (!SINGLE) history.pushState(null, '', pathOf(r));
+    setRoute(r);
+  }, []);
+  const home = useCallback(() => go({ kind: 'home' }), [go]);
+
+  if (route.kind === 'local') return <LocalApp onExit={SINGLE ? undefined : home} />;
+  if (route.kind === 'room') return <OnlineApp key={route.code} code={route.code} onHome={home} />;
+  return (
+    <div className="app">
+      <Home onRoom={(code) => go({ kind: 'room', code })} onLocal={() => go({ kind: 'local' })} />
+    </div>
+  );
+}
 
 // ?lab loads the page without the app, so test scripts can prepare a saved game first.
 if (!location.search.includes('lab')) createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 );

@@ -1,0 +1,63 @@
+// Messages between the web app and a game room. The web app imports these types; the server uses them too.
+// A room sends each player a full snapshot after every change: small, and it means a reconnect needs no catch-up logic.
+
+import type { GameEvent, Intent, PlayerId, PlayerView } from '@landgrab/engine';
+
+export interface RoomSeat {
+  id: PlayerId;
+  name: string;
+  /** A piece name from the web app's PIECE_LIST. */
+  piece: string;
+  cpu: boolean;
+  /** A player who left mid-game; a CPU plays their seat until the game ends. */
+  left?: boolean;
+}
+
+export interface RoomInfo {
+  code: string;
+  hostId: PlayerId | null;
+  seats: (RoomSeat & { online: boolean })[];
+  started: boolean;
+}
+
+export interface RoomNotice {
+  /** Counts up with every move in the room, so a client can tell a new notice from one it already showed. */
+  id: number;
+  events: GameEvent[];
+  by: PlayerId;
+}
+
+export type ClientMsg =
+  /** Take a seat (lobby only). The reply is `welcome` with the token to rejoin with. */
+  | { t: 'join'; name: string; piece: string }
+  /** Change your own name or piece (lobby only). */
+  | { t: 'seat'; name: string; piece: string }
+  /** Host: add or remove a CPU seat, or remove a player (lobby only). */
+  | { t: 'addCpu' }
+  | { t: 'remove'; id: PlayerId }
+  /** Host: deal the cards. */
+  | { t: 'start' }
+  /** A move. `version` is the view version it was chosen from (for logs; the engine checks legality). */
+  | { t: 'act'; intent: Intent; version: number }
+  /** Leave the room. In the lobby your seat goes; mid-game a CPU takes over your seat. */
+  | { t: 'leave' }
+  /** Host, after a game ends: back to the lobby with the same seats. */
+  | { t: 'again' };
+
+export type ServerMsg =
+  | { t: 'welcome'; you: PlayerId; token: string }
+  | { t: 'snapshot'; you: PlayerId | null; room: RoomInfo; game: { view: PlayerView; legal: Intent[] } | null; notice: RoomNotice | null }
+  | { t: 'error'; code: ErrorCode; message: string }
+  /** You left or were removed; forget this room. */
+  | { t: 'gone' };
+
+export type ErrorCode = 'notFound' | 'full' | 'started' | 'notHost' | 'notSeated' | 'badMessage' | 'rule';
+
+export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const CODE_LENGTH = 4;
+export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
+export const isCode = (s: string) => s.length === CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c));
+
+/** Same order as the web app's PIECE_LIST. Each seat in a room has a different one. */
+export const PIECES = ['car', 'dog', 'boot', 'boat', 'horse'] as const;
+export const NAME_MAX = 12;

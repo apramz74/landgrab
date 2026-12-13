@@ -8,12 +8,13 @@
     "build": "vite build",
     "build:single": "vite build --mode single",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/jost": "^5.3.1",
     "@landgrab/engine": "*",
+    "@landgrab/server": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -9,7 +9,7 @@ Original property names and art; no official branding.
 | --- | --- | --- |
 | `packages/engine` | The rules engine: pure TypeScript, no UI or network code | 1 |
 | `packages/web` | The iPhone web app, played against CPU opponents | 2 |
-| `packages/server` | Game rooms, invites and realtime play | 3 |
+| `packages/server` | Game rooms, invites and realtime play (Cloudflare Worker + Durable Objects) | 3 |
 
 ## Run the tests
 
@@ -19,11 +19,42 @@ npm test          # Vitest: rule tests plus 40 seeded random games
 npm run typecheck
 ```
 
+## Play online with friends (phase 3)
+
+```sh
+npm install
+npm run build -w @landgrab/web     # the server serves the built app
+npm run dev -w @landgrab/server    # http://localhost:8787: the app plus game rooms (wrangler dev, no account needed)
+```
+
+For working on the app with hot reload, also run `npm run dev -w @landgrab/web`; Vite (port 5173) passes `/api` to port 8787.
+
+- **Host a game** makes a room with a 4-letter code. **Invite friends** shares the link (`/ABCD`); friends open it,
+  type a name, pick a piece and join. The host can add CPU seats and starts the game (2 to 5 players).
+- **Rejoin**: your seat token is kept in the browser, so a reload, a locked phone or opening the link again puts you
+  back in your seat. The home screen offers "Back to game ABCD". Players who are away get a no-signal mark by their name.
+- **Leaving** in the lobby frees your seat; mid-game a CPU takes over your seat so the others can finish.
+- Rooms are deleted after a week with no moves.
+
+`packages/server` is a Cloudflare Worker with one Durable Object per room (SQLite-backed, which the Workers free plan allows):
+
+- `src/protocol.ts`: the messages. The room sends each player a full snapshot after every change: their `viewFor` view
+  (no one else's hand) and their `legalIntents`, so the app never sees the full game state.
+- `src/room.ts`: lobby and game rules for a room, with no Cloudflare code. `test/room.test.ts` drives whole games through it.
+- `src/worker.ts`: the Worker (serves the app and `/api/rooms`) and the `Room` Durable Object (WebSockets with
+  hibernation, storage, an alarm for CPU moves and for clearing old rooms).
+- `test/live.mjs`: three players and a CPU play a full game over real WebSockets against `wrangler dev`, including a
+  dropped connection and a rejoin: `npx wrangler dev --var CPU_DELAY_MS:20` then `node test/live.mjs`.
+
+The CPU players now live in the engine (`packages/engine/src/cpu.ts`) so the server can run CPU seats too.
+
+Deploying needs a Cloudflare account: `npx wrangler login`, then `npm run deploy -w @landgrab/server`.
+
 ## Play it (phase 2: you against 1 to 4 CPUs)
 
 ```sh
 npm install
-npm run dev       # http://localhost:5173, and on your phone at the Network address it prints
+npm run dev -w @landgrab/web   # http://localhost:5173/cpu, and on your phone at the Network address it prints
 npm run build     # static site in packages/web/dist (no server needed)
 ```
 

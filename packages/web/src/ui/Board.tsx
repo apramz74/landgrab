@@ -1,6 +1,6 @@
 import { card, colorsOf, type CardId, type PublicPlayer } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { Bill, HandCard, MiniCard, PieceIcon, headerH } from './cards';
+import { Bill, HandCard, MiniCard, Ph, PieceIcon, headerH } from './cards';
 
 /** Bank cards grouped by value, biggest first: [value, count]. */
 export function bankGroups(bank: CardId[]): [number, CardId[]][] {
@@ -40,6 +40,7 @@ export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer;
       <div className="tab">
         <PieceIcon piece={seat.piece} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
         {seat.name}
+        {seat.offline && <Ph name="wifiSlash" size={13} color={turn ? '#fff' : '#8A8A84'} />}
         {deciding && <Dots />}
       </div>
       <div className="rowBody">
@@ -92,6 +93,7 @@ export function Rail({ players, seatOf, current, selected, deciding, onSelect }:
             <span className="rn">
               <PieceIcon piece={seat.piece} size={13} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
               {seat.name}
+              {seat.offline && <Ph name="wifiSlash" size={12} color={turn ? '#fff' : '#8A8A84'} />}
               {deciding.has(p.id) && <Dots />}
             </span>
           </button>
