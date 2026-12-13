@@ -135,10 +135,12 @@ export interface HandCardProps {
   /** For wilds on the table: the color it currently counts as goes on top. */
   asColor?: Color;
   showRent?: boolean;
+  /** Show the money value badge on property cards (detail sheet). Action and rent cards always show it. */
+  showValue?: boolean;
 }
 
 /** A full card, as in your hand and in the zoomed card-play popup. 81x112 by default. */
-export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor, showRent = true }: HandCardProps) {
+export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor, showRent = true, showValue }: HandCardProps) {
   const h = Math.round((w * 112) / 81);
   const c = card(id);
   const fs = Math.max(8, Math.round(w * 0.12));
@@ -244,9 +246,11 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
       </>
     );
   }
+  const propValue = showValue && (c.kind === 'property' || c.kind === 'wild') && c.value > 0;
   return (
     <div onClick={onClick} style={frame}>
       {body}
+      {propValue && <ValueBadge v={c.value} w={w} />}
     </div>
   );
 }

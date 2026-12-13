@@ -18,6 +18,8 @@ export interface SheetProps {
   /** When set, cards are tappable: this says which ones. Others fade out. */
   selectable?: (cardId: CardId) => boolean;
   selected?: Set<CardId>;
+  /** A whole set picked as one (Deal Breaker): one outline around the set. */
+  selectedSetId?: string | null;
   onTap?: (cardId: CardId) => void;
   /** Bank piles: tap picks one more bill from the pile (pay mode). */
   onPileTap?: (ids: CardId[]) => void;
@@ -63,7 +65,15 @@ export function Sheet(props: SheetProps) {
     const locked = !!selectable && !can;
     return (
       <div key={id} className={`slot${locked ? ' locked' : ''}`} onClick={can ? () => props.onTap?.(id) : undefined}>
-        <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} />
+        <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} showValue />
+        {locked && (
+          <span className="lock" style={{ top: Math.round(((cw * 112) / 81) * 0.27) + 8 }}>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round">
+              <rect x="5" y="11" width="14" height="10" rx="2" fill="#fff" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+          </span>
+        )}
         {props.onFlip && props.canFlip?.(id) && (
           <button
             className="flip"
@@ -157,15 +167,23 @@ export function Sheet(props: SheetProps) {
           <div className="label">Properties</div>
           {rows.length === 0 && p.toPlace.length === 0 && <div style={{ color: '#8A8A84', fontSize: 14, padding: '6px 0' }}>None yet</div>}
           <div className="setsGrid">
-            {rows.map((row, i) => (
-              <div className="setRow" key={i}>
-                {row.map(({ id, set, first }) => (
-                  <div key={id} style={{ marginLeft: first && row[0]!.id !== id ? 6 : 0 }}>
-                    {slot(id, set.color)}
-                  </div>
-                ))}
-              </div>
-            ))}
+            {rows.map((row, i) => {
+              const chunks: { set: PropertySet; ids: CardId[] }[] = [];
+              for (const it of row) {
+                const last = chunks[chunks.length - 1];
+                if (last && last.set.id === it.set.id) last.ids.push(it.id);
+                else chunks.push({ set: it.set, ids: [it.id] });
+              }
+              return (
+                <div className="setRow" key={i}>
+                  {chunks.map((ch) => (
+                    <div key={ch.ids[0]} className={`chunk${props.selectedSetId === ch.set.id ? ' picked' : ''}`}>
+                      {ch.ids.map((id) => slot(id, ch.set.color))}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
           </div>
           {p.toPlace.length > 0 && (
             <>

@@ -209,3 +209,34 @@ button { font-family: inherit; color: inherit; }
 .seg { display: flex; gap: 10px; }
 .seg button { flex: 1; height: 54px; border: 1.5px solid #1A1A1A; border-radius: 6px; background: #fff; font-weight: 800; font-size: 18px; }
 .seg button.on { background: #1A1A1A; color: #fff; }
+.setRow { display: flex; gap: 10px; }
+.chunk { display: flex; gap: 10px; border-radius: 10px; }
+.chunk.picked { outline: 3px solid #1A1A1A; outline-offset: 5px; }
+.setsGrid .setRow + .setRow { margin-top: 0; }
+.lock { position: absolute; right: 8px; width: 20px; height: 20px; border-radius: 10px; background: #A9A9A4; display: flex; align-items: center; justify-content: center; }
+
+/* ---------- discard ---------- */
+.toss { background: #F4F4F0; border-radius: 10px; padding: 16px; display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.toss .txt { flex: 1; min-width: 0; }
+.toss h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .1em; }
+.toss p { margin: 4px 0 0; font-size: 15px; color: #3A3A36; }
+.slots { display: flex; gap: 8px; }
+.slotEmpty { border: 1.5px dashed #A9A9A4; border-radius: 6px; }
+.keep { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; justify-items: center; }
+
+/* ---------- notices ---------- */
+.notices { position: absolute; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 8px); z-index: 40; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.notice {
+  pointer-events: auto; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 8px; box-shadow: 5px 5px 0 #1A1A1A;
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 70px;
+  animation: drop .28s ease-out;
+}
+.notice.out { animation: rise .3s ease-in forwards; }
+.notice .pc { width: 42px; height: 42px; border-radius: 21px; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.notice .msg { flex: 1; font-size: 17px; font-weight: 700; line-height: 1.2; }
+.notice .vis { display: flex; flex-shrink: 0; }
+@keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rise { to { transform: translateY(-40px); opacity: 0; } }
+.payBar { display: flex; align-items: center; gap: 16px; }
+.payBar .subtotal { font-size: 26px; font-weight: 800; min-width: 52px; }
+.payBar .wide { flex: 1; width: auto; }

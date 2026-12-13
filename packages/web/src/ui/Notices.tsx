@@ -1,0 +1,107 @@
+// "What just happened" notices: a short card drops in at the top whenever something changes hands
+// (or someone says no), then slides away after a few seconds. Tap to dismiss early.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { card, isPropertyCard, type GameEvent, type PlayerId, type PlayerState } from '@landgrab/engine';
+import { YOU, type Notice as StoreNotice, type Seat } from '../game/store';
+import { COLOR_LABEL, GLYPHS } from '../theme';
+import { Bill, HandCard, PieceIcon, Svg, cardName } from './cards';
+
+interface Item {
+  id: number;
+  by: Seat;
+  text: string;
+  vis: ReactNode;
+  out?: boolean;
+}
+
+const SHOW_MS = 3200;
+
+function fan(ids: string[]) {
+  return (
+    <div className="vis" style={{ marginRight: 4 }}>
+      {ids.slice(0, 5).map((id, i) => (
+        <div key={id} style={{ marginLeft: i ? -18 : 0, transform: `rotate(${(i - 1) * 5}deg)` }}>
+          {isPropertyCard(id) ? <HandCard id={id} w={30} showRent={false} /> : <Bill v={card(id).value} w={36} h={22} fs={10} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => Seat, players: PlayerState[]): Omit<Item, 'id'>[] {
+  const nm = (id: PlayerId) => (id === YOU ? 'you' : seatOf(id).name);
+  const Nm = (id: PlayerId) => (id === YOU ? 'You' : seatOf(id).name);
+  const whose = (id: PlayerId) => (id === YOU ? 'your ' : `${seatOf(id).name}'s `);
+  const out: Omit<Item, 'id'>[] = [];
+  const moves = events.filter((e): e is Extract<GameEvent, { type: 'propertyMoved' }> => e.type === 'propertyMoved');
+  if (moves.length === 2) {
+    // Forced Deal: the actor takes one card and gives one.
+    const [take, give] = moves as [typeof moves[0], typeof moves[0]];
+    out.push({
+      by: seatOf(take.to),
+      text: `${Nm(take.to)} swapped ${cardName(give.cardIds[0]!)} for ${whose(take.from)}${cardName(take.cardIds[0]!)}.`,
+      vis: fan([give.cardIds[0]!, take.cardIds[0]!]),
+    });
+  } else if (moves.length === 1) {
+    const m = moves[0]!;
+    const props = m.cardIds.filter(isPropertyCard);
+    let what = cardName(m.cardIds[0]!);
+    if (props.length > 1) {
+      const set = players.find((p) => p.id === m.to)?.sets.find((s) => props.every((c) => s.cards.includes(c)));
+      what = `${set ? COLOR_LABEL[set.color] : ''} set`;
+    }
+    out.push({
+      by: seatOf(m.to),
+      text: `${Nm(m.to)} took ${m.from === YOU || props.length > 1 ? whose(m.from) : ''}${what}${m.from !== YOU && props.length === 1 ? ` from ${nm(m.from)}` : ''}.`,
+      vis: fan(m.cardIds),
+    });
+  }
+  for (const e of events) {
+    if (e.type === 'paid') {
+      out.push({
+        by: seatOf(e.from),
+        text: e.cardIds.length === 0 ? `${Nm(e.from)} had nothing to pay.` : `${Nm(e.from)} paid ${nm(e.to)}.`,
+        vis: e.cardIds.length ? fan(e.cardIds) : null,
+      });
+    } else if (e.type === 'justSayNo') {
+      out.push({ by: seatOf(e.playerId), text: `${Nm(e.playerId)} said no!`, vis: <Svg markup={GLYPHS.justSayNo!} size={34} strokeWidth={2.2} color="#D7262E" /> });
+    }
+  }
+  return out;
+}
+
+export function Notices({ notice, seatOf, players }: { notice: StoreNotice | null; seatOf: (id: PlayerId) => Seat; players: PlayerState[] }) {
+  const [items, setItems] = useState<Item[]>([]);
+  const next = useRef(0);
+  const seen = useRef<number | null>(null);
+
+  const dismiss = (id: number) => {
+    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, out: true } : x)));
+    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 300);
+  };
+
+  useEffect(() => {
+    if (!notice || seen.current === notice.id) return;
+    seen.current = notice.id;
+    const fresh = describeNotices(notice.events, seatOf, players).map((n) => ({ ...n, id: ++next.current }));
+    if (!fresh.length) return;
+    setItems((xs) => [...xs, ...fresh].slice(-3));
+    for (const f of fresh) setTimeout(() => dismiss(f.id), SHOW_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice]);
+
+  if (!items.length) return null;
+  return (
+    <div className="notices">
+      {items.map((n) => (
+        <div key={n.id} className={`notice${n.out ? ' out' : ''}`} onClick={() => dismiss(n.id)}>
+          <div className="pc">
+            <PieceIcon piece={n.by.piece} size={22} />
+          </div>
+          <div className="msg">{n.text}</div>
+          {n.vis}
+        </div>
+      ))}
+    </div>
+  );
+}
