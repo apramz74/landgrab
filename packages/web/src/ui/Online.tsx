@@ -45,34 +45,112 @@ function ActionCard({ title, sub, tint, icon }: { title: string; sub: string; ti
   );
 }
 
-/** Host and Join as two fanned cards: the front one is tappable, swipe (or tap the back one) to switch. */
+/** Host and Join as two fanned cards. Drag the front card: it follows your finger at half speed and tilts a little.
+ * A flick (or past 45px) sends it off to the side and behind, and the other card slides straight into front.
+ * Tapping the card behind does the same; tapping the front card goes. No pop or bounce (Adam). */
+const SIDE = [-1, 1] as const; // host leans left, join right
+const DAMP = 0.5;
+const EASE = 'cubic-bezier(.2,.8,.3,1)';
+type Pose = { x: number; y: number; r: number };
+const pose = (i: number, front: boolean): Pose => (front ? { x: SIDE[i]! * 18, y: 0, r: SIDE[i]! * 2 } : { x: SIDE[i]! * 54, y: 14, r: SIDE[i]! * 7 });
+const tf = (p: Pose) => `translateX(${p.x}px) translateY(${p.y}px) rotate(${p.r}deg)`;
+const dragged = (i: number, dx: number): Pose => {
+  const r = pose(i, true);
+  const m = dx * DAMP;
+  return { x: r.x + m, y: 0, r: r.r + m / 16 };
+};
+
 function CardPicker({ onHost, onJoin, busy }: { onHost: () => void; onJoin: () => void; busy: boolean }) {
   const [front, setFront] = useState<0 | 1>(0);
-  const start = useRef<number | null>(null);
+  const refs = [useRef<HTMLButtonElement>(null), useRef<HTMLButtonElement>(null)];
+  const anim = useRef(false);
+  const drag = useRef<{ x: number; t: number; dx: number; on: boolean; id: number } | null>(null);
   const cards = [
     { key: 'host', el: <ActionCard title={busy ? '…' : 'HOST'} sub="START A GAME" tint={billTint(5)} icon="crown" />, go: onHost },
     { key: 'join', el: <ActionCard title="JOIN" sub="GOT A CODE?" tint={billTint(4)} icon="users" />, go: onJoin },
   ];
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const fling = (dx: number) => {
+    const f = front;
+    const b = (1 - f) as 0 | 1;
+    const F = refs[f]!.current;
+    const B = refs[b]!.current;
+    if (!F || !B || reduced) return setFront(b);
+    anim.current = true;
+    const dir = Math.sign(dx) || SIDE[b]!;
+    const out: Pose = { x: dir * 150, y: 0, r: dir * 12 };
+    const a1 = F.animate(
+      [
+        { transform: tf(dragged(f, dx)), zIndex: 3 },
+        { transform: tf(out), zIndex: 3, offset: 0.4 },
+        { transform: tf(out), zIndex: 0, offset: 0.41 },
+        { transform: tf(pose(f, false)), zIndex: 0 },
+      ],
+      { duration: 360, easing: EASE, fill: 'forwards' },
+    );
+    const a2 = B.animate([{ transform: tf(pose(b, false)), zIndex: 2 }, { transform: tf(pose(b, true)), zIndex: 2 }], { duration: 360, easing: EASE, fill: 'forwards' });
+    Promise.all([a1.finished, a2.finished]).then(() => {
+      setFront(b);
+      // Let React apply the new resting transforms before dropping the animations, so nothing jumps.
+      requestAnimationFrame(() => {
+        a1.cancel();
+        a2.cancel();
+        anim.current = false;
+      });
+    });
+  };
+
+  const settleBack = (dx: number) => {
+    const F = refs[front]!.current;
+    if (!F) return;
+    F.style.transform = tf(pose(front, true));
+    if (!reduced) F.animate([{ transform: tf(dragged(front, dx)) }, { transform: tf(pose(front, true)) }], { duration: 200, easing: EASE });
+  };
+
   return (
-    <div
-      className="fan"
-      onTouchStart={(e) => (start.current = e.touches[0]!.clientX)}
-      onTouchEnd={(e) => {
-        const dx = e.changedTouches[0]!.clientX - (start.current ?? 0);
-        start.current = null;
-        if (Math.abs(dx) > 40) setFront((f) => (f ? 0 : 1));
-      }}
-    >
+    <div className="fan">
       {cards.map((c, i) => {
         const isFront = i === front;
-        const side = i === 0 ? -1 : 1; // host leans left, join right
         return (
           <button
             key={c.key}
+            ref={refs[i]}
             className={`fanCard${isFront ? ' front' : ''}`}
-            style={{ transform: isFront ? `translateX(${side * 18}px) rotate(${side * 2}deg)` : `translateX(${side * 54}px) translateY(14px) rotate(${side * 7}deg)` }}
-            onClick={() => (isFront ? c.go() : setFront(i as 0 | 1))}
+            style={{ transform: tf(pose(i, isFront)) }}
             aria-label={c.key === 'host' ? 'Host a game' : 'Join a game'}
+            onPointerDown={(e) => {
+              if (anim.current) return;
+              drag.current = { x: e.clientX, t: Date.now(), dx: 0, on: isFront, id: e.pointerId };
+              if (isFront) e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (!d || !d.on || d.id !== e.pointerId) return;
+              d.dx = e.clientX - d.x;
+              e.currentTarget.style.transform = tf(dragged(i, d.dx));
+              e.currentTarget.style.zIndex = '3';
+            }}
+            onPointerUp={(e) => {
+              const d = drag.current;
+              drag.current = null;
+              if (!d || anim.current) return;
+              const dx = e.clientX - d.x;
+              e.currentTarget.style.zIndex = '';
+              if (!isFront) {
+                if (Math.abs(dx) < 12) fling(SIDE[front]! * -40); // tapped the card behind
+                return;
+              }
+              const fast = Date.now() - d.t < 250;
+              if (Math.abs(dx) > 45 || (fast && Math.abs(dx) > 20)) return fling(dx);
+              settleBack(dx);
+              if (Math.abs(dx) < 12) c.go();
+            }}
+            onPointerCancel={() => {
+              const d = drag.current;
+              drag.current = null;
+              if (d?.on) settleBack(d.dx);
+            }}
           >
             {c.el}
           </button>
@@ -412,9 +490,6 @@ function Lobby({ room, you, code, send, onHome }: { room: RoomInfo; you: string;
       )}
       {shared && <div className="waitNote">{shared}</div>}
       <div>
-        <div className="label">
-          Players {room.seats.length}/{MAX_PLAYERS}
-        </div>
         <div className="seatGrid">
           {room.seats.map((s, i) => {
             const c = SEAT_COLORS[i % SEAT_COLORS.length]!;
