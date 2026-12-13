@@ -16,7 +16,7 @@ import { Notices } from './Notices';
 import { YOU, useGame, type Notice, type Seat, type Settings } from '../game/store';
 import type { Link } from '../game/online';
 import { PlayerRow, Dots, Rail, Spotlight } from './Board';
-import { CardPlay, SetButton } from './CardPlay';
+import { CardPlay, SetButton, popupControlsH } from './CardPlay';
 import { HandCard, Money, PieceIcon, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup, WinnerModal } from './Modals';
 import { Sheet } from './Sheet';
@@ -139,7 +139,9 @@ export function Game({ t }: { t: Table }) {
     if (box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) cur = view.players[view.players.length - 1]!.id;
     setInView(cur);
   };
-  const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((window.innerHeight - controlsH - 60) / 1.38)));
+  // Measure the app itself: on iPhone Safari window.innerHeight can be taller than the space the app gets.
+  const appH = () => boardRef.current?.closest<HTMLElement>('.app')?.clientHeight ?? window.innerHeight;
+  const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 72) / 1.4)));
 
   const act = (i: Intent) => {
     g.act(i);
@@ -357,10 +359,10 @@ export function Game({ t }: { t: Table }) {
     overlay = (
       <div className="popup">
         <div className="zoom">
-          <HandCard id={cardId} w={zoomW(choices.length > 2 ? 250 : 160)} />
+          <HandCard id={cardId} w={zoomW(popupControlsH(choices.length, true))} />
         </div>
         <div className="question">Place your new card</div>
-        <div className="btns">
+        <div className={`tiles${choices.length > 4 ? ' tight' : ''}`}>
           {choices.map(({ intent, set }) => (
             <SetButton key={`${intent.color}${intent.setId}`} color={intent.color} set={set} onClick={() => act(intent)} />
           ))}
@@ -392,15 +394,16 @@ export function Game({ t }: { t: Table }) {
   } else if (mode.kind === 'rearrange') {
     const moves = legal.filter((i): i is Extract<Intent, { type: 'rearrange' }> => i.type === 'rearrange' && i.cardId === mode.cardId);
     const set = me.sets.find((s) => s.cards.includes(mode.cardId));
+    const movesG = groupPlacements(moves, (id) => me.sets.find((s) => s.id === id));
     full = true;
     overlay = (
       <div className="popup" onClick={() => setMode({ kind: 'detail', playerId: YOU })}>
         <div className="zoom">
-          <HandCard id={mode.cardId} w={zoomW(moves.length > 2 ? 250 : 160)} asColor={set?.color} />
+          <HandCard id={mode.cardId} w={zoomW(popupControlsH(movesG.length, true))} asColor={set?.color} />
         </div>
         <div className="question">Move to which set?</div>
-        <div className="btns" onClick={(e) => e.stopPropagation()}>
-          {groupPlacements(moves, (id) => me.sets.find((s) => s.id === id)).map(({ intent, set: s }) => (
+        <div className={`tiles${movesG.length > 4 ? ' tight' : ''}`} onClick={(e) => e.stopPropagation()}>
+          {movesG.map(({ intent, set: s }) => (
             <SetButton key={`${intent.color}${intent.setId}`} color={intent.color} set={s} onClick={() => act(intent)} />
           ))}
         </div>
@@ -575,7 +578,7 @@ export function Game({ t }: { t: Table }) {
         ghost={mode.kind === 'card' || mode.kind === 'pick' ? mode.cardId : null}
         picker={picker}
       />
-      {full && <div className="dim" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
+      {full && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
       {overlay}
       <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
       {t.online && t.online.link !== 'open' && <div className="linkPill">Reconnecting…</div>}
