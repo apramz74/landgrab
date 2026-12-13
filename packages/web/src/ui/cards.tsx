@@ -165,7 +165,7 @@ function RentLadder({ color, fs, tight }: { color: Color; fs: number; tight?: bo
   const rent = COLOR_DEFS[color].rent;
   const u = tight ? fs * 1.05 : fs * 1.15;
   return (
-    <div style={{ flex: tight ? 1 : undefined, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: tight ? Math.max(1, fs * 0.15) : Math.max(2, fs * 0.45), padding: tight ? `${fs * 0.3}px ${fs * 0.45}px` : `${fs * 0.8}px ${fs * 0.8}px`, fontSize: fs, minWidth: 0 }}>
+    <div style={{ flex: tight ? 1 : undefined, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: tight ? Math.max(1, fs * 0.15) : Math.max(1, fs * (rent.length > 3 ? 0.15 : 0.45)), padding: tight ? `${fs * 0.3}px ${fs * 0.45}px` : `${fs * (rent.length > 3 ? 0.55 : 0.8)}px ${fs * 0.8}px`, fontSize: fs, minWidth: 0 }}>
       {rent.map((r, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: fs * 0.25 }}>
           <Fan n={i + 1} color={color} u={u} />
