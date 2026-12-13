@@ -300,6 +300,13 @@ const RAINBOW_RING = `conic-gradient(${['#7B3F2A', '#AEDBF0', '#C2187A', '#E8892
 
 /** Action and rent cards, after the real deck's layout: tinted by value, framed, "ACTION CARD",
  *  a big circle with the name, the effect underneath (on big cards), value in two corners. */
+/** Action cards are tinted like the bill of their value, except where the real deck differs (Adam's reference photo). */
+const TINT_OVERRIDE: Record<string, number> = { debtCollector: 5 };
+const actionTint = (id: CardId) => {
+  const c = card(id);
+  return billTint(c.kind === 'action' ? (TINT_OVERRIDE[c.action] ?? c.value) : c.value);
+};
+
 export function ActionFace({ id, w }: { id: CardId; w: number }) {
   const c = card(id);
   if (c.kind !== 'action' && c.kind !== 'rent') return null;
@@ -336,7 +343,7 @@ export function ActionFace({ id, w }: { id: CardId; w: number }) {
     effect = EFFECT[a] ?? '';
   }
   return (
-    <div style={{ position: 'absolute', inset: 0, background: billTint(c.value) }}>
+    <div style={{ position: 'absolute', inset: 0, background: actionTint(id) }}>
       <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: big ? 'flex-start' : 'center', paddingTop: big ? Math.round(w * 0.06) : 0 }}>
         {/* Small cards: the header sits on top and the circle is centered on the card. */}
         <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap', ...(big ? {} : { position: 'absolute', top: Math.round(w * 0.06) }) }}>ACTION CARD</div>
