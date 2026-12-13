@@ -359,7 +359,7 @@ button { font-family: inherit; color: inherit; }
 .logoCards span i { display: block; align-self: stretch; height: 13px; border-bottom: 1.5px solid #1A1A1A; margin-bottom: 7px; flex: none; }
 .home { gap: 14px; }
 .fan { position: relative; height: 360px; touch-action: pan-y; }
-.fanCard { position: absolute; left: 50%; top: 0; margin-left: -118px; padding: 0; border: 0; background: none; transition: transform .28s ease, z-index 0s .14s; z-index: 1; }
+.fanCard { position: absolute; left: 50%; top: 0; margin-left: -118px; padding: 0; border: 0; background: none; z-index: 1; touch-action: none; will-change: transform; }
 .fanCard.front { z-index: 2; }
 .actCard { position: relative; width: 236px; height: 330px; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 5px 5px 0 #1A1A1A; color: #1A1A1A; }
 .actCard .frame { position: absolute; inset: 8px; border: 1.2px solid #1A1A1A; border-radius: 5px; }
