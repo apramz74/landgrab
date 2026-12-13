@@ -26,9 +26,30 @@ describe('Just Say No', () => {
     s = run(s, ['a', { type: 'justSayNo', cardId: 'act-justSayNo-1' }]);
     // b has none left, so the chain closes with 2 Just Say No: the debt stands.
     expect(s.pending!.targets[0]!.stage).toBe('pay');
-    expect(s.playsLeft).toBe(2);
+    // Adam: a Just Say No on your own turn uses a play (the debt took one, the counter another).
+    expect(s.playsLeft).toBe(1);
     s = run(s, ['b', { type: 'pay', cardIds: ['money-5-1'] }]);
     expect(p(s, 'a').bank).toEqual(['money-5-1']);
+  });
+
+  it('on your own turn it needs a play left; with none you just accept', () => {
+    let s = table([{ hand: ['act-debtCollector-1', 'act-justSayNo-1'] }, { hand: ['act-justSayNo-2'], bank: ['money-5-1'] }]);
+    s = { ...s, playsLeft: 1 };
+    s = run(s, ['a', debt], ['b', { type: 'justSayNo', cardId: 'act-justSayNo-2' }]);
+    // a holds a Just Say No but has no play left, so a accepts automatically: cancelled.
+    expect(s.phase).toBe('play');
+    expect(p(s, 'a').hand).toEqual(['act-justSayNo-1']);
+    expect(p(s, 'b').bank).toEqual(['money-5-1']);
+  });
+
+  it('the old free rule stays available as a config flag', () => {
+    const s = run(
+      table([{ hand: ['act-debtCollector-1', 'act-justSayNo-1'] }, { hand: ['act-justSayNo-2'], bank: ['money-5-1'] }], { jsnUsesPlayOnOwnTurn: false }),
+      ['a', debt],
+      ['b', { type: 'justSayNo', cardId: 'act-justSayNo-2' }],
+      ['a', { type: 'justSayNo', cardId: 'act-justSayNo-1' }],
+    );
+    expect(s.playsLeft).toBe(2);
   });
 
   it('three in a chain cancel', () => {

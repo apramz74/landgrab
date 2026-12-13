@@ -26,7 +26,8 @@ export interface SheetProps {
   /** Cards that get a flip button (wilds you can move). */
   onFlip?: (cardId: CardId) => void;
   canFlip?: (cardId: CardId) => boolean;
-  /** Show each set as one overlapping stack (Deal Breaker: you take whole sets). */
+  /** Always show each set as one overlapping stack, tappable as a set (Deal Breaker: you take whole sets).
+   *  Otherwise sets start stacked too, and a tap spreads every card out (Adam). */
   stacked?: boolean;
 }
 
@@ -63,13 +64,17 @@ export function Sheet(props: SheetProps) {
   const pileH = Math.min(64, Math.round(pileW * 0.55));
   const rows = layoutRows(p.sets);
 
-  const slot = (id: CardId, asColor?: PropertySet['color'], style?: React.CSSProperties) => {
+  // Sets start stacked; a tap spreads them all out, and (when not picking cards) a tap stacks them again.
+  const [spread, setSpread] = useState(false);
+  const stackedNow = props.stacked || !spread;
+
+  const slot = (id: CardId, asColor?: PropertySet['color'], style?: React.CSSProperties, passive = false) => {
     const can = selectable ? selectable(id) : false;
     const locked = !!selectable && !can;
     return (
-      <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can ? () => props.onTap?.(id) : undefined}>
+      <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
         <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} showValue />
-        {props.onFlip && props.canFlip?.(id) && (
+        {!passive && props.onFlip && props.canFlip?.(id) && (
           <button
             className="flip"
             onClick={(e) => {
@@ -196,20 +201,26 @@ export function Sheet(props: SheetProps) {
               })}
             </div>
           )}
-          {props.stacked ? (
+          {stackedNow ? (
             <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
               {p.sets.map((set) => {
                 const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
                 const ch = Math.round((cw * 112) / 81);
+                const passive = !props.stacked;
                 return (
-                  <div key={set.id} className={`chunk stackCol${props.selectedSetId === set.id ? ' picked' : ''}`}>
-                    {ids.map((id, i) => slot(id, set.color, i ? { marginTop: headerH(cw) + 2 - ch } : undefined))}
+                  <div
+                    key={set.id}
+                    className={`chunk stackCol${props.selectedSetId === set.id ? ' picked' : ''}`}
+                    onClick={passive ? () => setSpread(true) : undefined}
+                    style={passive ? { cursor: 'pointer' } : undefined}
+                  >
+                    {ids.map((id, i) => slot(id, set.color, i ? { marginTop: headerH(cw) + 2 - ch } : undefined, passive))}
                   </div>
                 );
               })}
             </div>
           ) : (
-          <div className="setsGrid">
+          <div className="setsGrid" onClick={selectable ? undefined : () => setSpread(false)}>
             {rows.map((row, i) => {
               const chunks: { set: PropertySet; ids: CardId[] }[] = [];
               for (const it of row) {

@@ -11,7 +11,6 @@ interface Item {
   by: Seat;
   text: string;
   vis: ReactNode;
-  out?: boolean;
 }
 
 const SHOW_MS = 3200;
@@ -76,9 +75,31 @@ export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice 
   const next = useRef(0);
   const seen = useRef<number | null>(null);
 
+  const slots = useRef(new Map<number, HTMLDivElement>());
+  const leaving = useRef(new Set<number>());
+
+  // Leaving: the notice rises and fades, then its slot folds shut so the ones below glide up
+  // instead of jumping into the gap.
   const dismiss = (id: number) => {
-    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, out: true } : x)));
-    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 300);
+    if (leaving.current.has(id)) return;
+    leaving.current.add(id);
+    const remove = () => {
+      leaving.current.delete(id);
+      setItems((xs) => xs.filter((x) => x.id !== id));
+    };
+    const slot = slots.current.get(id);
+    const el = slot?.firstElementChild as HTMLElement | null | undefined;
+    if (!slot || !el || typeof slot.animate !== 'function') return remove();
+    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-30px)', opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' });
+    const h = slot.offsetHeight;
+    const fold = slot.animate(
+      [
+        { height: `${h}px`, marginBottom: '0px' },
+        { height: '0px', marginBottom: '-10px' }, // -10px swallows the list's gap too
+      ],
+      { duration: 320, delay: 180, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' },
+    );
+    fold.finished.then(remove, remove);
   };
 
   useEffect(() => {
@@ -95,12 +116,21 @@ export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice 
   return (
     <div className="notices">
       {items.map((n) => (
-        <div key={n.id} className={`notice${n.out ? ' out' : ''}`} onClick={() => dismiss(n.id)}>
-          <div className="pc">
-            <PieceIcon piece={n.by.piece} size={22} />
+        <div
+          key={n.id}
+          className="noticeSlot"
+          ref={(el) => {
+            if (el) slots.current.set(n.id, el);
+            else slots.current.delete(n.id);
+          }}
+        >
+          <div className="notice" onClick={() => dismiss(n.id)}>
+            <div className="pc">
+              <PieceIcon piece={n.by.piece} size={22} />
+            </div>
+            <div className="msg">{withMoney(n.text)}</div>
+            {n.vis}
           </div>
-          <div className="msg">{withMoney(n.text)}</div>
-          {n.vis}
         </div>
       ))}
     </div>

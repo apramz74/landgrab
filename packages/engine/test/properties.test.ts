@@ -58,11 +58,22 @@ describe('playing properties', () => {
 });
 
 describe('rearranging', () => {
-  it('flips a wild to its other color for free', () => {
+  it('flips a wild to its other color, using a play (Adam)', () => {
     let s = table([{ sets: [{ color: 'red', cards: ['wild-red-yellow-1'] }, { color: 'yellow', cards: ['prop-yellow-1'] }] }, {}]);
     s = run(s, ['a', { type: 'rearrange', cardId: 'wild-red-yellow-1', color: 'yellow', setId: 'set-2' }]);
     expect(p(s, 'a').sets).toHaveLength(1);
     expect(p(s, 'a').sets[0]!.cards).toEqual(['prop-yellow-1', 'wild-red-yellow-1']);
+    expect(s.playsLeft).toBe(2);
+  });
+
+  it('needs a play left', () => {
+    const s = { ...table([{ sets: [{ color: 'red', cards: ['wild-red-yellow-1'] }] }, {}]), playsLeft: 0 };
+    rejects(s, 'a', { type: 'rearrange', cardId: 'wild-red-yellow-1', color: 'yellow' }, 'no_plays');
+  });
+
+  it('is free with the old rule flag', () => {
+    let s = table([{ sets: [{ color: 'red', cards: ['wild-red-yellow-1'] }] }, {}], { rearrangeUsesPlay: false });
+    s = run(s, ['a', { type: 'rearrange', cardId: 'wild-red-yellow-1', color: 'yellow' }]);
     expect(s.playsLeft).toBe(3);
   });
 

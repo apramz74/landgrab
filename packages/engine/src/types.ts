@@ -62,6 +62,11 @@ export interface GameConfig {
   jsnCancelsOnlyDoubling: boolean;
   /** When true, a player asked to respond who holds no Just Say No accepts automatically. */
   autoAcceptWithoutJsn: boolean;
+  /** When true, a Just Say No played on your own turn uses one of your plays (and needs one left).
+   *  Off your turn it is always free. Missing (older saved games) means false. */
+  jsnUsesPlayOnOwnTurn?: boolean;
+  /** When true, moving or flipping a card already on the table uses a play. Missing means false. */
+  rearrangeUsesPlay?: boolean;
 }
 
 export interface PropertySet {

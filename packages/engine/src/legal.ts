@@ -4,7 +4,7 @@
 
 import { currentPlayer, findSet, isComplete, payableCards } from './board';
 import { COLOR_DEFS, card, cardValue, colorsOf, isAction } from './cards';
-import { apply } from './game';
+import { apply, canSayNo } from './game';
 import type { CardId, Color, GameState, Intent, PlayerId, PlayerState } from './types';
 
 export function legalIntents(state: GameState, playerId: PlayerId): Intent[] {
@@ -25,7 +25,7 @@ export function legalIntents(state: GameState, playerId: PlayerId): Intent[] {
       if (asked) {
         const targetId = t.playerId;
         candidates.push({ type: 'accept', targetId });
-        const jsn = player.hand.find((c) => isAction(c, 'justSayNo'));
+        const jsn = canSayNo(state, player) ? player.hand.find((c) => isAction(c, 'justSayNo')) : undefined;
         if (jsn) candidates.push({ type: 'justSayNo', cardId: jsn, targetId });
       }
       if (t.stage === 'pay' && t.playerId === playerId) {
