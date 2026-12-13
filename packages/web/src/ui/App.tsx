@@ -18,7 +18,8 @@ import type { Link } from '../game/online';
 import { PlayerRow, Dots, Rail, Spotlight } from './Board';
 import { CardPlay, SetButton, popupControlsH } from './CardPlay';
 import { HandCard, Money, PieceIcon, cardName } from './cards';
-import { MenuModal, SayNoModal, Setup, WinnerModal } from './Modals';
+import { MenuModal, SayNoModal, Setup } from './Modals';
+import { WinnerModal } from './Winner';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
 
@@ -290,6 +291,7 @@ export function Game({ t }: { t: Table }) {
       <WinnerModal
         seat={seatOf(winner)}
         you={winner === YOU}
+        sets={view.players.find((p) => p.id === winner)?.sets ?? []}
         onAgain={t.playAgain}
         waitingFor={t.online && !t.online.host ? t.online.hostName : null}
         onHome={t.online ? t.online.leave : goHome}

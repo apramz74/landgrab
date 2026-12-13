@@ -27,29 +27,6 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
   );
 }
 
-export function WinnerModal({ seat, you, onAgain, onHome, waitingFor, homeLabel = 'Change players' }: { seat: Seat; you: boolean; onAgain: (() => void) | null; onHome: () => void; waitingFor?: string | null; homeLabel?: string }) {
-  return (
-    <div className="modalWrap">
-      <div className="modal" style={{ gap: 12 }}>
-        <PieceIcon piece={seat.piece} size={54} strokeWidth={1.6} />
-        <div className="threat" style={{ fontSize: 28, fontWeight: 800, letterSpacing: '.08em', marginBottom: 4 }}>
-          {you ? 'YOU WIN' : `${seat.name.toUpperCase()} WINS`}
-        </div>
-        {onAgain ? (
-          <button className="hard black" style={{ width: '100%' }} onClick={onAgain}>
-            Play again
-          </button>
-        ) : (
-          waitingFor && <div className="waitNote">Waiting for {waitingFor} to start the next game</div>
-        )}
-        <button className="link dark" onClick={onHome}>
-          {homeLabel}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function MenuModal({ settings, online, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; online: { code: string } | null; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
   const speeds: [string, number][] = [
