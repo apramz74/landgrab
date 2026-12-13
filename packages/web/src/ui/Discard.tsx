@@ -28,8 +28,13 @@ export function DiscardSheet({ hand, need, onDiscard }: { hand: CardId[]; need: 
               {Array.from({ length: need }, (_, i) => {
                 const id = picked[i];
                 return id ? (
-                  <div key={id} style={{ transform: `rotate(${i % 2 ? 2 : -3}deg)`, cursor: 'pointer' }} onClick={() => setPicked(picked.filter((x) => x !== id))}>
+                  <div key={id} className="tossed" style={{ transform: `rotate(${i % 2 ? 2 : -3}deg)` }} onClick={() => setPicked(picked.filter((x) => x !== id))}>
                     <HandCard id={id} w={slotW} />
+                    <span className="unpick" aria-label="Put back">
+                      <svg width="10" height="10" viewBox="0 0 10 10" stroke="#fff" strokeWidth="1.8" strokeLinecap="round">
+                        <path d="M2 2l6 6M8 2l-6 6" />
+                      </svg>
+                    </span>
                   </div>
                 ) : (
                   <div key={`e${i}`} className="slotEmpty" style={{ width: slotW, height: slotH }} />

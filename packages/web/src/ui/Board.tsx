@@ -125,7 +125,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
         {p.toPlace.length > 0 && column('place', p.toPlace, undefined, true)}
         {p.looseBuildings.length > 0 && column('loose', p.looseBuildings, undefined, true)}
       </div>
-      {p.sets.length + p.toPlace.length + p.looseBuildings.length + p.bank.length === 0 && <FlatBroke />}
+      {p.sets.length + p.toPlace.length + p.looseBuildings.length + p.bank.length === 0 && <FlatBroke big />}
       {groups.length > 0 && (
         <div className="spotBank">
           {groups.map(([v, cs]) => (
@@ -142,10 +142,10 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
 }
 
 /** Empty state for a player with no properties and no cash (Adam picked "flat broke"). */
-export function FlatBroke() {
+export function FlatBroke({ big }: { big?: boolean } = {}) {
   return (
-    <div className="flatBroke">
-      <svg width="100" height="65" viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
+    <div className={big ? 'flatBroke big' : 'flatBroke'}>
+      <svg width={big ? 200 : 100} height={big ? 130 : 65} viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
         <rect x="50" y="70" width="160" height="84" rx="6" stroke="#8A8A84" strokeDasharray="6 5" />
         <rect x="60" y="80" width="140" height="64" rx="3" stroke="#B5B5AE" strokeDasharray="3 4" />
         <path d="M113 104V126H124 M108 112H119 M108 118H119" stroke="#B5B5AE" strokeWidth="3.4" strokeLinecap="square" />
