@@ -20,7 +20,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
           SAY NO
         </button>
         <button className="hard letGo" onClick={onLetGo}>
-          Let it go
+          That&apos;s fine
         </button>
       </div>
     </div>
