@@ -142,7 +142,7 @@ export function Game({ t }: { t: Table }) {
   };
   // Measure the app itself: on iPhone Safari window.innerHeight can be taller than the space the app gets.
   const appH = () => boardRef.current?.closest<HTMLElement>('.app')?.clientHeight ?? window.innerHeight;
-  const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 72) / 1.4)));
+  const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 78) / 1.4)));
 
   const act = (i: Intent) => {
     g.act(i);
