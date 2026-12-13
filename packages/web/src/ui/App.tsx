@@ -269,7 +269,8 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         modeBar={
           <>
             <PieceIcon piece={seatOf(pending!.actor).piece} size={15} color="#fff" fill="#1A1A1A" />
-            <b>{nameOf(pending!.actor)}</b> charges you {owe}M
+            <b>{nameOf(pending!.actor)}</b>
+            <span>charges you {owe}M</span>
           </>
         }
         selectable={(c) => payable.includes(c)}

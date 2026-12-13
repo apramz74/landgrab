@@ -1,5 +1,5 @@
 // The detail sheet: one player's assets, big enough to read. Also used to pay and to pick what to steal.
-import { type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { FlatBroke, bankGroups } from './Board';
@@ -56,7 +56,8 @@ export function Sheet(props: SheetProps) {
   const width = Math.min(window.innerWidth, 480);
   const cw = Math.floor((width - 32 - 20) / 3);
   const groups = bankGroups(p.bank);
-  const pileW = groups.length ? (width - 32 - 10 * (groups.length - 1)) / groups.length : 0;
+  // Bills share the width but never grow past a set size (Adam).
+  const pileW = groups.length ? Math.min(104, (width - 32 - 10 * (groups.length - 1)) / groups.length) : 0;
   const pileH = Math.min(64, Math.round(pileW * 0.55));
   const rows = layoutRows(p.sets);
 
@@ -95,11 +96,46 @@ export function Sheet(props: SheetProps) {
     );
   };
 
+  // Pull the sheet down by its head: it closes, or, when it can't close (you owe money), it tucks
+  // into a bar at the bottom so you can look at the board, and pulls back up from there.
+  const [collapsed, setCollapsed] = useState(false);
+  const [drag, setDrag] = useState(0);
+  const start = useRef<number | null>(null);
+  const onDown = (e: React.PointerEvent) => {
+    start.current = e.clientY;
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (start.current === null) return;
+    const dy = e.clientY - start.current;
+    // Only take over the pointer once it's clearly a drag, so taps on buttons in the head still work.
+    if (Math.abs(dy) > 6) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDrag(collapsed ? Math.min(0, dy) : Math.max(0, dy));
+  };
+  const onUp = () => {
+    if (start.current === null) return;
+    start.current = null;
+    if (!collapsed && drag > 80) {
+      if (props.onClose) props.onClose();
+      else setCollapsed(true);
+    } else if (collapsed && drag < -30) setCollapsed(false);
+    setDrag(0);
+  };
+  const grabbers = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp };
+
+  if (collapsed) {
+    return (
+      <div className="sheetTuck" style={{ transform: drag ? `translateY(${drag}px)` : undefined }} {...grabbers} onClick={() => drag === 0 && setCollapsed(false)}>
+        <div className="grab" />
+        {props.modeBar ? <div className="modeBar">{props.modeBar}</div> : <div className="sheetTitle">{seat.name}</div>}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="sheetBack" onClick={props.onClose} />
-      <div className="sheet">
-        <div className="sheetHead">
+      <div className="sheet" style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : 'transform .18s ease-out' }}>
+        <div className="sheetHead" {...grabbers} style={{ touchAction: 'none' }}>
           <div className="grab" />
           <div className="sheetTitle">
             <PieceIcon piece={seat.piece} size={20} />
@@ -126,7 +162,11 @@ export function Sheet(props: SheetProps) {
             </div>
           )}
         </div>
-        {props.modeBar && <div className="modeBar">{props.modeBar}</div>}
+        {props.modeBar && (
+          <div className="modeBar" {...grabbers} style={{ touchAction: 'none' }}>
+            {props.modeBar}
+          </div>
+        )}
         <div className="sheetBody">
           {groups.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke />}
           {groups.length > 0 && (

@@ -167,6 +167,9 @@ button { font-family: inherit; color: inherit; }
 }
 @keyframes up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 .sheetHead { padding: 8px 16px 10px; border-bottom: 1px solid #E2E4E2; }
+.sheetTuck { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 14px 14px 0 0; padding-top: 8px; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 0 #6B6B66; cursor: pointer; touch-action: none; animation: up .2s ease-out; }
+.sheetTuck .modeBar { margin-top: 2px; }
+.sheetTuck .sheetTitle { padding: 4px 16px 14px; }
 .grab { width: 36px; height: 4px; border-radius: 2px; background: #D2D6D8; margin: 0 auto 8px; }
 .sheetTitle { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .x { margin-left: auto; width: 30px; height: 30px; border-radius: 15px; background: #EEF0EE; border: 0; font-size: 16px; font-weight: 700; }
