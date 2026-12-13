@@ -149,9 +149,9 @@ export function Game({ t }: { t: Table }) {
 
   const myTurn = view.currentPlayer === YOU;
   useEffect(() => {
-    if (g.settings.detailed) jumpTo(view.currentPlayer);
+    if (!g.settings.summary) jumpTo(view.currentPlayer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.currentPlayer, g.settings.detailed]);
+  }, [view.currentPlayer, !g.settings.summary]);
   const pending = view.pending;
   const me = view.players.find((p) => p.id === YOU)!;
   const myTarget = pending?.targets.find((t) => t.playerId === YOU);
@@ -533,8 +533,8 @@ export function Game({ t }: { t: Table }) {
   return (
     <div className="app">
       <div className="boardWrap" ref={boardRef}>
-        <div className="board" ref={scrollRef} onScroll={g.settings.detailed ? onBoardScroll : undefined}>
-          {g.settings.detailed ? (
+        <div className="board" ref={scrollRef} onScroll={!g.settings.summary ? onBoardScroll : undefined}>
+          {!g.settings.summary ? (
             <>
               <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={inView ?? view.players[0]!.id} deciding={deciding} onSelect={(id) => jumpTo(id)} />
               {view.players.map((p, i) => (
@@ -584,7 +584,7 @@ export function Game({ t }: { t: Table }) {
           settings={g.settings}
           online={t.online ? { code: t.online.code } : null}
           onSpeed={(ms) => g.setSettings({ ...g.settings, speed: ms })}
-          onDetailed={(on) => g.setSettings({ ...g.settings, detailed: on })}
+          onDetailed={(on) => g.setSettings({ ...g.settings, summary: !on })}
           onNew={
             t.newGame &&
             (() => {

@@ -82,10 +82,10 @@ export function MenuModal({ settings, online, onSpeed, onDetailed, onNew, onHome
           Board view
         </div>
         <div className="seg">
-          <button className={!settings.detailed ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(false)}>
+          <button className={settings.summary ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(false)}>
             Summary
           </button>
-          <button className={settings.detailed ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(true)}>
+          <button className={!settings.summary ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(true)}>
             Detailed
           </button>
         </div>

@@ -72,8 +72,8 @@ button { font-family: inherit; color: inherit; }
 @keyframes blink { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
 
 .menuBtn {
-  position: absolute; right: 12px; top: calc(env(safe-area-inset-top) + 10px);
-  z-index: 2; width: 34px; height: 26px; border-radius: 5px;
+  position: absolute; right: 12px; top: calc(env(safe-area-inset-top) + 12px); /* centered on the 30px rail tabs */
+  z-index: 4; /* above the sticky rail (3), below the dim (5) */ width: 34px; height: 26px; border-radius: 5px;
   border: 1.5px solid #1A1A1A; background: #fff;
   display: flex; align-items: center; justify-content: center; gap: 3px;
 }
@@ -277,7 +277,7 @@ button { font-family: inherit; color: inherit; }
 .rail { display: flex; gap: 6px; padding: calc(env(safe-area-inset-top) + 10px) 42px 10px 0; margin-top: calc(-1 * (env(safe-area-inset-top) + 10px)); position: sticky; top: calc(-1 * (env(safe-area-inset-top) + 10px)); z-index: 3; background: #E4ECEF; }
 .spotSection { scroll-margin-top: 50px; padding-bottom: 14px; border-bottom: 1px solid #C9D3D7; }
 .spotSection:last-child { border-bottom: none; }
-.railTab { flex: 1 1 0; min-width: 0; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; padding: 7px 4px; display: flex; align-items: center; justify-content: center; color: #1A1A1A; }
+.railTab { flex: 1 1 0; min-width: 0; height: 30px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; padding: 7px 4px; display: flex; align-items: center; justify-content: center; color: #1A1A1A; }
 .railTab .rn { display: flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; max-width: 100%; }
 .railTab .rn svg { flex-shrink: 0; }
 .railTab .rs { display: flex; gap: 2px; flex-wrap: wrap; min-height: 9px; align-items: center; }

@@ -29,8 +29,9 @@ export interface Settings {
   piece: Piece;
   /** Milliseconds between CPU moves. */
   speed: number;
-  /** Board rows show property names, counts and rent instead of the compact summary. */
-  detailed?: boolean;
+  /** Board shows the compact summary rows instead of the detailed view (detailed is the default).
+   *  A new key, so an old saved `detailed: false` doesn't keep anyone on summary. */
+  summary?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = { opponents: 3, piece: 'boat', speed: 900 };
