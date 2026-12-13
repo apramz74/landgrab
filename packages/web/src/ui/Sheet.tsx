@@ -170,7 +170,7 @@ export function Sheet(props: SheetProps) {
           </div>
         )}
         <div className="sheetBody">
-          {groups.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke />}
+          {groups.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke big />}
           {groups.length > 0 && (
             <div className="piles">
               {groups.map(([v, ids]) => {

@@ -125,7 +125,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
         {p.toPlace.length > 0 && column('place', p.toPlace, undefined, true)}
         {p.looseBuildings.length > 0 && column('loose', p.looseBuildings, undefined, true)}
       </div>
-      {p.sets.length + p.toPlace.length + p.looseBuildings.length + p.bank.length === 0 && <FlatBroke big />}
+      {p.sets.length + p.toPlace.length + p.looseBuildings.length + p.bank.length === 0 && <FlatBroke />}
       {groups.length > 0 && (
         <div className="spotBank">
           {groups.map(([v, cs]) => (
@@ -145,11 +145,11 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
 export function FlatBroke({ big }: { big?: boolean } = {}) {
   return (
     <div className={big ? 'flatBroke big' : 'flatBroke'}>
-      <svg width={big ? 200 : 100} height={big ? 130 : 65} viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
+      <svg width={big ? 200 : 100} height={big ? 140 : 70} viewBox="30 10 200 150" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
         <rect x="50" y="70" width="160" height="84" rx="6" stroke="#8A8A84" strokeDasharray="6 5" />
         <rect x="60" y="80" width="140" height="64" rx="3" stroke="#B5B5AE" strokeDasharray="3 4" />
-        <path d="M113 104V126H124 M108 112H119 M108 118H119" stroke="#B5B5AE" strokeWidth="3.4" strokeLinecap="square" />
-        <text x="140" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
+        <path d="M106 104V126H117 M101 112H112 M101 118H112" stroke="#B5B5AE" strokeWidth="3.4" strokeLinecap="square" />
+        <text x="143" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
           0<tspan fontSize="20">M</tspan>
         </text>
         <path d="M150 72 C160 55 170 50 178 38" stroke="#8A8A84" strokeDasharray="2 4" />
