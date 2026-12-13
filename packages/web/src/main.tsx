@@ -8,11 +8,11 @@ import '@fontsource/jost/latin-800.css';
 import './styles.css';
 import { isCode, normalizeCode } from '@landgrab/server';
 import { LocalApp } from './ui/App';
-import { Home, OnlineApp } from './ui/Online';
+import { Home, JoinCode, OnlineApp } from './ui/Online';
 
 // Routes: / home, /ABCD an online game (the invite link), /cpu a game against CPUs on this phone.
 // The single-file test build has no server, so it opens straight into the CPU game.
-type Route = { kind: 'home' } | { kind: 'local' } | { kind: 'room'; code: string };
+type Route = { kind: 'home' } | { kind: 'local' } | { kind: 'code' } | { kind: 'room'; code: string; host?: boolean };
 
 const SINGLE = import.meta.env.MODE === 'single';
 // The multiplayer preview runs inside an artifact frame: no address bar to change, so routes stay in memory.
@@ -23,12 +23,13 @@ function parse(): Route {
   if (DEMO) return { kind: 'home' };
   const seg = location.pathname.split('/').filter(Boolean).pop() ?? '';
   if (seg === 'cpu') return { kind: 'local' };
+  if (seg === 'join') return { kind: 'code' };
   const code = normalizeCode(seg);
   if (isCode(code) && seg.length === code.length) return { kind: 'room', code };
   return { kind: 'home' };
 }
 
-const pathOf = (r: Route) => (r.kind === 'room' ? `/${r.code}` : r.kind === 'local' ? '/cpu' : '/');
+const pathOf = (r: Route) => (r.kind === 'room' ? `/${r.code}` : r.kind === 'local' ? '/cpu' : r.kind === 'code' ? '/join' : '/');
 
 function Root() {
   const [route, setRoute] = useState<Route>(parse);
@@ -44,10 +45,21 @@ function Root() {
   const home = useCallback(() => go({ kind: 'home' }), [go]);
 
   if (route.kind === 'local') return <LocalApp onExit={SINGLE ? undefined : home} />;
-  if (route.kind === 'room') return <OnlineApp key={route.code} code={route.code} onHome={home} />;
+  if (route.kind === 'room') return <OnlineApp key={route.code} code={route.code} onHome={home} autoJoin={route.host} />;
+  if (route.kind === 'code')
+    return (
+      <div className="app">
+        <JoinCode onCode={(code) => go({ kind: 'room', code })} onBack={home} />
+      </div>
+    );
   return (
     <div className="app">
-      <Home onRoom={(code) => go({ kind: 'room', code })} onLocal={() => go({ kind: 'local' })} />
+      <Home
+        onHost={(code) => go({ kind: 'room', code, host: true })}
+        onJoinCode={() => go({ kind: 'code' })}
+        onRoom={(code) => go({ kind: 'room', code })}
+        onLocal={() => go({ kind: 'local' })}
+      />
     </div>
   );
 }

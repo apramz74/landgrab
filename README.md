@@ -48,7 +48,10 @@ For working on the app with hot reload, also run `npm run dev -w @landgrab/web`;
 
 The CPU players now live in the engine (`packages/engine/src/cpu.ts`) so the server can run CPU seats too.
 
-Deploying needs a Cloudflare account: `npx wrangler login`, then `npm run deploy -w @landgrab/server`.
+Deploys run on Cloudflare (Workers Builds, connected to this repo) on every push to `main`. Build settings:
+root directory blank (repo root), build command `npm run build -w @landgrab/web`, deploy command
+`npx wrangler deploy --config packages/server/wrangler.jsonc`. The Worker's name in Cloudflare must match `name` in that file (`landgrab`).
+By hand: `npx wrangler login`, then `npm run deploy -w @landgrab/server`.
 
 ## Play it (phase 2: you against 1 to 4 CPUs)
 
