@@ -248,12 +248,11 @@ button { font-family: inherit; color: inherit; }
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 70px;
   animation: drop .28s ease-out;
 }
-.notice.out { animation: rise .3s ease-in forwards; }
+.noticeSlot { flex-shrink: 0; }
 .notice .pc { width: 42px; height: 42px; border-radius: 21px; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .notice .msg { flex: 1; font-size: 17px; font-weight: 700; line-height: 1.2; }
 .notice .vis { display: flex; flex-shrink: 0; }
 @keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes rise { to { transform: translateY(-40px); opacity: 0; } }
 .payBar { display: flex; align-items: center; gap: 16px; }
 .payBar .subtotal { font-size: 26px; font-weight: 800; min-width: 52px; }
 .payBar .wide { flex: 1; width: auto; }
