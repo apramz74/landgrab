@@ -2,6 +2,7 @@
 // Home: LANDGRAB as letter cards, Host/Join as fanned action cards you swipe between.
 // Join: a code pad, then the invitation (name, piece, join). Host: invite card + seated player cards.
 
+import { flushSync } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
@@ -80,24 +81,24 @@ function CardPicker({ onHost, onJoin, busy }: { onHost: () => void; onJoin: () =
     anim.current = true;
     const dir = Math.sign(dx) || SIDE[b]!;
     const out: Pose = { x: dir * 150, y: 0, r: dir * 12 };
+    const from = dragged(f, dx);
+    // Commit the swap first, so each card's own style is already its resting pose, then play the
+    // motion over it with no fill. When the motion ends nothing is handed back: no swap, no jump.
+    flushSync(() => setFront(b));
+    F.style.zIndex = '';
+    const opts = { duration: 360, easing: EASE };
     const a1 = F.animate(
       [
-        { transform: tf(dragged(f, dx)), zIndex: 3 },
+        { transform: tf(from), zIndex: 3 },
         { transform: tf(out), zIndex: 3, offset: 0.4 },
         { transform: tf(out), zIndex: 0, offset: 0.41 },
         { transform: tf(pose(f, false)), zIndex: 0 },
       ],
-      { duration: 360, easing: EASE, fill: 'forwards' },
+      opts,
     );
-    const a2 = B.animate([{ transform: tf(pose(b, false)), zIndex: 2 }, { transform: tf(pose(b, true)), zIndex: 2 }], { duration: 360, easing: EASE, fill: 'forwards' });
-    Promise.all([a1.finished, a2.finished]).then(() => {
-      setFront(b);
-      // Let React apply the new resting transforms before dropping the animations, so nothing jumps.
-      requestAnimationFrame(() => {
-        a1.cancel();
-        a2.cancel();
-        anim.current = false;
-      });
+    const a2 = B.animate([{ transform: tf(pose(b, false)), zIndex: 2 }, { transform: tf(pose(b, true)), zIndex: 2 }], opts);
+    Promise.all([a1.finished, a2.finished]).finally(() => {
+      anim.current = false;
     });
   };
 
