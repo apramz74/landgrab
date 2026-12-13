@@ -1,10 +1,10 @@
 // "What just happened" notices: a short card drops in at the top whenever something changes hands
 // (or someone says no), then slides away after a few seconds. Tap to dismiss early.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { card, isPropertyCard, type GameEvent, type PlayerId, type PlayerState } from '@landgrab/engine';
+import { card, colorsOf, isPropertyCard, type GameEvent, type PlayerId, type PlayerState } from '@landgrab/engine';
 import { YOU, type Notice as StoreNotice, type Seat } from '../game/store';
 import { COLOR_LABEL } from '../theme';
-import { Bill, HandCard, Ph, PieceIcon, cardName, withMoney } from './cards';
+import { Bill, MiniCard, Ph, PieceIcon, cardName, withMoney } from './cards';
 
 interface Item {
   id: number;
@@ -20,8 +20,9 @@ function fan(ids: string[]) {
   return (
     <div className="vis" style={{ marginRight: 4 }}>
       {ids.slice(0, 5).map((id, i) => (
-        <div key={id} style={{ marginLeft: i ? -18 : 0, transform: `rotate(${(i - 1) * 5}deg)` }}>
-          {isPropertyCard(id) ? <HandCard id={id} w={30} showRent={false} /> : <Bill v={card(id).value} w={36} h={22} fs={10} />}
+        // Toasts are small, so cards show as the board's mini cards (color bands only), which are made for this size.
+        <div key={id} style={{ marginLeft: i ? -16 : 0, transform: `rotate(${(i - 1) * 5}deg)` }}>
+          {isPropertyCard(id) ? <MiniCard id={id} color={colorsOf(id)[0]!} /> : <Bill v={card(id).value} w={40} h={24} fs={11} />}
         </div>
       ))}
     </div>
