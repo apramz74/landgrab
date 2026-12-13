@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { FlatBroke, bankGroups } from './Board';
+import { FlatBroke, Sideways, bankGroups, bankedCards } from './Board';
 import { Bill, HandCard, PieceIcon, headerH } from './cards';
 
 export interface SheetProps {
@@ -27,29 +27,8 @@ export interface SheetProps {
   onFlip?: (cardId: CardId) => void;
   canFlip?: (cardId: CardId) => boolean;
   /** Always show each set as one overlapping stack, tappable as a set (Deal Breaker: you take whole sets).
-   *  Otherwise sets start stacked too, and a tap spreads every card out (Adam). */
+   *  Otherwise sets start stacked too, and tapping a set fans it out (Adam). */
   stacked?: boolean;
-}
-
-function layoutRows(sets: PropertySet[]): { id: CardId; set: PropertySet; first: boolean }[][] {
-  const rows: { id: CardId; set: PropertySet; first: boolean }[][] = [];
-  let row: { id: CardId; set: PropertySet; first: boolean }[] = [];
-  for (const s of sets) {
-    const items = [...s.cards, ...(s.house ? [s.house] : []), ...(s.hotel ? [s.hotel] : [])];
-    if (row.length > 0 && (items.length > 3 - row.length || items.length > 3)) {
-      rows.push(row);
-      row = [];
-    }
-    items.forEach((id, i) => {
-      if (row.length === 3) {
-        rows.push(row);
-        row = [];
-      }
-      row.push({ id, set: s, first: i === 0 });
-    });
-  }
-  if (row.length) rows.push(row);
-  return rows;
 }
 
 export function Sheet(props: SheetProps) {
@@ -62,18 +41,24 @@ export function Sheet(props: SheetProps) {
   // Bills share the width but never grow past a set size (Adam).
   const pileW = groups.length ? Math.min(104, (width - 32 - 10 * (groups.length - 1)) / groups.length) : 0;
   const pileH = Math.min(64, Math.round(pileW * 0.55));
-  const rows = layoutRows(p.sets);
 
-  // Sets start stacked; a tap spreads them all out, and (when not picking cards) a tap stacks them again.
-  const [spread, setSpread] = useState(false);
-  const stackedNow = props.stacked || !spread;
+  // Sets start stacked. Tapping a set fans just that set out, in place; tapping it again (when not
+  // picking cards) stacks it back. Margins animate (CSS), so it opens rather than re-rendering.
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggleOpen = (id: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   const slot = (id: CardId, asColor?: PropertySet['color'], style?: React.CSSProperties, passive = false) => {
     const can = selectable ? selectable(id) : false;
     const locked = !!selectable && !can;
     return (
       <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
-        <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} showValue />
+        <HandCard id={id} w={cw} selected={selected?.has(id)} faded={locked} asColor={asColor} showValue />
         {!passive && props.onFlip && props.canFlip?.(id) && (
           <button
             className="flip"
@@ -167,8 +152,44 @@ export function Sheet(props: SheetProps) {
           </div>
         )}
         <div className="sheetBody">
-          {groups.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke big />}
-          {groups.length > 0 && (
+          {p.bank.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke big />}
+          <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
+            {p.sets.map((set) => {
+              const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
+              const ch = Math.round((cw * 112) / 81);
+              // Deal Breaker picks whole sets, so its stacks never open.
+              const isOpen = !props.stacked && open.has(set.id);
+              const passive = !props.stacked && !isOpen;
+              const onCol = props.stacked ? undefined : !isOpen ? () => toggleOpen(set.id) : selectable ? undefined : () => toggleOpen(set.id);
+              return (
+                <div
+                  key={set.id}
+                  className={`chunk stackCol${isOpen ? ' open' : ''}${props.selectedSetId === set.id ? ' picked' : ''}`}
+                  onClick={onCol}
+                  style={onCol ? { cursor: 'pointer' } : undefined}
+                >
+                  {ids.map((id, i) => slot(id, set.color, i ? { marginTop: isOpen ? 8 : headerH(cw) + 2 - ch } : undefined, passive))}
+                </div>
+              );
+            })}
+          </div>
+          {p.toPlace.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 16 }}>
+                Waiting to be placed
+              </div>
+              <div className="setRow">{p.toPlace.map((id) => slot(id))}</div>
+            </>
+          )}
+          {p.looseBuildings.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 16 }}>
+                Buildings without a set
+              </div>
+              <div className="setRow">{p.looseBuildings.map((id) => slot(id))}</div>
+            </>
+          )}
+          {p.bank.length > 0 && (
             <div className="piles">
               {groups.map(([v, ids]) => {
                 const picked = ids.filter((id) => selected?.has(id)).length;
@@ -199,62 +220,13 @@ export function Sheet(props: SheetProps) {
                   </div>
                 );
               })}
-            </div>
-          )}
-          {stackedNow ? (
-            <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
-              {p.sets.map((set) => {
-                const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
-                const ch = Math.round((cw * 112) / 81);
-                const passive = !props.stacked;
+              {bankedCards(p.bank).map((id) => {
+                const can = selectable ? selectable(id) : false;
                 return (
-                  <div
-                    key={set.id}
-                    className={`chunk stackCol${props.selectedSetId === set.id ? ' picked' : ''}`}
-                    onClick={passive ? () => setSpread(true) : undefined}
-                    style={passive ? { cursor: 'pointer' } : undefined}
-                  >
-                    {ids.map((id, i) => slot(id, set.color, i ? { marginTop: headerH(cw) + 2 - ch } : undefined, passive))}
-                  </div>
+                  <Sideways key={id} id={id} h={cw} selected={selected?.has(id)} faded={!!selectable && !can} onClick={can ? () => props.onTap?.(id) : undefined} />
                 );
               })}
             </div>
-          ) : (
-          <div className="setsGrid" onClick={selectable ? undefined : () => setSpread(false)}>
-            {rows.map((row, i) => {
-              const chunks: { set: PropertySet; ids: CardId[] }[] = [];
-              for (const it of row) {
-                const last = chunks[chunks.length - 1];
-                if (last && last.set.id === it.set.id) last.ids.push(it.id);
-                else chunks.push({ set: it.set, ids: [it.id] });
-              }
-              return (
-                <div className="setRow" key={i}>
-                  {chunks.map((ch) => (
-                    <div key={ch.ids[0]} className={`chunk${props.selectedSetId === ch.set.id ? ' picked' : ''}`}>
-                      {ch.ids.map((id) => slot(id, ch.set.color))}
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-          )}
-          {p.toPlace.length > 0 && (
-            <>
-              <div className="label" style={{ marginTop: 16 }}>
-                Waiting to be placed
-              </div>
-              <div className="setRow">{p.toPlace.map((id) => slot(id))}</div>
-            </>
-          )}
-          {p.looseBuildings.length > 0 && (
-            <>
-              <div className="label" style={{ marginTop: 16 }}>
-                Buildings without a set
-              </div>
-              <div className="setRow">{p.looseBuildings.map((id) => slot(id))}</div>
-            </>
           )}
         </div>
         {props.footer && <div className="sheetFoot">{props.footer}</div>}

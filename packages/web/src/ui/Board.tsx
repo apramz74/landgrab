@@ -2,14 +2,32 @@ import { card, colorsOf, type CardId, type PublicPlayer } from '@landgrab/engine
 import type { Seat } from '../game/store';
 import { Bill, HandCard, MiniCard, Ph, PieceIcon, headerH } from './cards';
 
-/** Bank cards grouped by value, biggest first: [value, count]. */
+/** Money in the bank grouped by value, biggest first: [value, ids]. Banked action cards are not here (see bankedCards). */
 export function bankGroups(bank: CardId[]): [number, CardId[]][] {
   const by = new Map<number, CardId[]>();
   for (const c of bank) {
+    if (card(c).kind !== 'money') continue;
     const v = card(c).value;
     by.set(v, [...(by.get(v) ?? []), c]);
   }
   return [...by.entries()].sort((a, b) => b[0] - a[0]);
+}
+
+/** Action and rent cards played as money: they stay themselves in the bank, shown sideways (Adam). */
+export function bankedCards(bank: CardId[]): CardId[] {
+  return bank.filter((c) => card(c).kind !== 'money');
+}
+
+/** A card turned sideways, like a card banked on a real table. `h` is its height on screen (the card's width). */
+export function Sideways({ id, h, selected, faded, onClick, style }: { id: CardId; h: number; selected?: boolean; faded?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
+  const w = Math.round((h * 112) / 81);
+  return (
+    <div onClick={onClick} style={{ position: 'relative', width: w, height: h, flex: 'none', cursor: onClick ? 'pointer' : undefined, ...style }}>
+      <div style={{ position: 'absolute', left: (w - h) / 2, top: (h - w) / 2, transform: 'rotate(-90deg)' }}>
+        <HandCard id={id} w={h} selected={selected} faded={faded} />
+      </div>
+    </div>
+  );
 }
 
 export function Dots() {
@@ -70,7 +88,10 @@ export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer;
           )}
         </div>
         <div className="bankCol">
-          {groups.length === 0 ? <div className="emptyBill" /> : groups.map(([v, cs]) => <Pile key={v} v={v} n={cs.length} />)}
+          {p.bank.length === 0 ? <div className="emptyBill" /> : groups.map(([v, cs]) => <Pile key={v} v={v} n={cs.length} />)}
+          {bankedCards(p.bank).map((c) => (
+            <Sideways key={c} id={c} h={34} />
+          ))}
         </div>
       </div>
     </div>
@@ -128,7 +149,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
         {p.looseBuildings.length > 0 && column('loose', p.looseBuildings, undefined, true)}
       </div>
       {p.sets.length + p.toPlace.length + p.looseBuildings.length + p.bank.length === 0 && <FlatBroke />}
-      {groups.length > 0 && (
+      {p.bank.length > 0 && (
         <div className="spotBank">
           {groups.map(([v, cs]) => (
             <div key={v} style={{ position: 'relative', width: billW, height: 44 + 6 * (cs.length - 1) }}>
@@ -136,6 +157,9 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
                 <Bill key={c} v={v} w={billW} h={44} fs={18} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }} />
               ))}
             </div>
+          ))}
+          {bankedCards(p.bank).map((c) => (
+            <Sideways key={c} id={c} h={cw} />
           ))}
         </div>
       )}
