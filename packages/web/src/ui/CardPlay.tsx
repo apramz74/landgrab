@@ -149,7 +149,7 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
   }
   const bankTile = showBank ? (
     <button key="bank" className="hard tile" onClick={bank}>
-      Bank it
+      Play as cash
     </button>
   ) : null;
   // Stacked full-width bars (Adam picked A): the play choices first, Bank it always last.
