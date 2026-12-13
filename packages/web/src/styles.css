@@ -253,3 +253,17 @@ button { font-family: inherit; color: inherit; }
 .payBar .subtotal { font-size: 26px; font-weight: 800; min-width: 52px; }
 .payBar .wide { flex: 1; width: auto; }
 .bankCol .emptyBill { margin: auto 0; }
+
+/* ---------- detailed board view ---------- */
+.tableau.detailed { gap: 8px 6px; }
+.nameStack { display: flex; flex-direction: column; gap: 3px; }
+.nameStack.unplaced { opacity: .5; }
+.nameCard { position: absolute; left: 0; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 4px; overflow: hidden; }
+.nameCard .nb { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; border-bottom: 1.5px solid #1A1A1A; font-size: 7px; font-weight: 800; letter-spacing: 0; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.nameCard .nb span { overflow: hidden; text-overflow: ellipsis; }
+.nameCard .nb .pill { background: #fff; color: #1A1A1A; border-radius: 6px; padding: 0 4px; }
+.nameCard .nb svg { flex-shrink: 0; }
+.nameCard .nbOther { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-top: 1.5px solid #1A1A1A; }
+.ledger { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 0 2px; color: #55554F; }
+.ledger .full { color: #1A1A1A; font-weight: 800; }
+.ledger small { font-size: .7em; margin-left: .03em; }

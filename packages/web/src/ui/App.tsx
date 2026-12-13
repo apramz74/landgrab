@@ -446,6 +446,8 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
               key={p.id}
               p={p}
               seat={seatOf(p.id)}
+              detailed={g.settings.detailed}
+              config={view.config}
               turn={p.id === view.currentPlayer}
               deciding={deciding.has(p.id)}
               onTap={() => setMode({ kind: 'detail', playerId: p.id })}
@@ -478,6 +480,7 @@ function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
         <MenuModal
           settings={g.settings}
           onSpeed={(ms) => g.setSettings({ ...g.settings, speed: ms })}
+          onDetailed={(on) => g.setSettings({ ...g.settings, detailed: on })}
           onNew={() => {
             setMenu(false);
             g.start(g.settings);

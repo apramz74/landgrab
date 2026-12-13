@@ -46,7 +46,7 @@ export function WinnerModal({ seat, you, onAgain, onHome }: { seat: Seat; you: b
   );
 }
 
-export function MenuModal({ settings, onSpeed, onNew, onHome, onClose }: { settings: Settings; onSpeed: (ms: number) => void; onNew: () => void; onHome: () => void; onClose: () => void }) {
+export function MenuModal({ settings, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: () => void; onHome: () => void; onClose: () => void }) {
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
@@ -64,6 +64,17 @@ export function MenuModal({ settings, onSpeed, onNew, onHome, onClose }: { setti
               {l}
             </button>
           ))}
+        </div>
+        <div className="label" style={{ textAlign: 'left' }}>
+          Board view
+        </div>
+        <div className="seg">
+          <button className={!settings.detailed ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(false)}>
+            Summary
+          </button>
+          <button className={settings.detailed ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(true)}>
+            Detailed
+          </button>
         </div>
         <button className="hard" onClick={onNew}>
           New game

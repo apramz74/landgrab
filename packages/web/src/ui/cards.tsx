@@ -44,7 +44,7 @@ export function PieceIcon({ piece, size = 15, color = INK }: { piece: Piece | st
   return <Ph name={pieceOf(piece)} size={size} color={color} />;
 }
 
-const textOn = (c: Color) => (DARK_COLORS.has(c) ? '#fff' : INK);
+export const textOn = (c: Color) => (DARK_COLORS.has(c) ? '#fff' : INK);
 
 /** The display name of any card. */
 export function cardName(id: CardId): string {

@@ -27,6 +27,8 @@ export interface Settings {
   piece: Piece;
   /** Milliseconds between CPU moves. */
   speed: number;
+  /** Board rows show property names, counts and rent instead of the compact summary. */
+  detailed?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = { opponents: 3, piece: 'boat', speed: 900 };
