@@ -9,7 +9,8 @@ export function SetButton({ color, set, label, disabled, onClick }: { color: Col
   const have = set?.cards.length ?? 0;
   return (
     <button className="hard tile setBtn" disabled={disabled} onClick={onClick}>
-      <div className="bandTop" style={{ background: COLOR_HEX[color] }} />
+      <div className="bandSide" style={{ background: COLOR_HEX[color] }} />
+      <div className="lbl">{label ?? colorLabel(color).toUpperCase()}</div>
       <div className="preview">
         {Array.from({ length: Math.max(size, have) }, (_, i) =>
           i < have ? (
@@ -21,9 +22,14 @@ export function SetButton({ color, set, label, disabled, onClick }: { color: Col
           ),
         )}
       </div>
-      <div className="lbl">{label ?? colorLabel(color).toUpperCase()}</div>
     </button>
   );
+}
+
+/** Height the popup needs below the zoomed card: question, stacked bars, Cancel. */
+export function popupControlsH(rows: number, question: boolean) {
+  const rowH = rows > 4 ? 44 : 52;
+  return (question ? 44 : 0) + rows * (rowH + 12) + 56;
 }
 
 export interface CardPlayProps {
@@ -97,8 +103,8 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     if (maxDoubles > 0) {
       extra = (
         <button className={`hard tile dblTile${doubles ? ' on' : ''}`} onClick={() => setDoubles((d) => (d + 1) % (maxDoubles + 1))}>
+          <span className="lbl">{doubles === 0 ? 'Double the rent' : `Rent ×${2 ** doubles}`}</span>
           <span className="switch"><i /></span>
-          <span className="lbl">{doubles === 0 ? 'Double' : `Rent ×${2 ** doubles}`}</span>
         </button>
       );
     }
@@ -142,19 +148,19 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     extra = null;
     question = null;
   }
-  const isAction = c.kind === 'action' && !['house', 'hotel'].includes(c.action);
   const bankTile = showBank ? (
     <button key="bank" className="hard tile" onClick={bank}>
       Bank it
     </button>
   ) : null;
+  // Stacked full-width bars (Adam picked A): the play choices first, Bank it always last.
   const tiles: ReactNode[] = [
-    ...(isAction && bankTile ? [bankTile] : []),
     ...(Array.isArray(choices) ? choices : choices ? [choices] : []),
     ...(extra ? [<span key="dbl" style={{ display: 'contents' }}>{extra}</span>] : []),
-    ...(!isAction && bankTile ? [bankTile] : []),
+    ...(bankTile ? [bankTile] : []),
   ];
-  const controlsH = 50 + (question ? 40 : 0) + Math.ceil(tiles.length / 3) * 96;
+  const tight = tiles.length > 4;
+  const controlsH = popupControlsH(tiles.length, !!question);
 
   return (
     <div className="popup" onClick={close}>
@@ -163,7 +169,7 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
       </div>
       {question && <div className="question">{question}</div>}
       {tiles.length > 0 && (
-        <div className="tiles" onClick={(e) => e.stopPropagation()}>
+        <div className={`tiles${tight ? ' tight' : ''}`} onClick={(e) => e.stopPropagation()}>
           {tiles}
         </div>
       )}

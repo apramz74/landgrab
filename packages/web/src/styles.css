@@ -34,6 +34,8 @@ button { font-family: inherit; color: inherit; }
 }
 .dim { position: absolute; inset: 0; background: rgba(26,26,26,.72); z-index: 5; }
 .dim.light { background: rgba(26,26,26,.2); pointer-events: none; }
+/* Under a full-screen card popup the banner goes blank, so the popup's question and Cancel never sit on top of its text. */
+.app:has(> .dim.full) .banner > * { visibility: hidden; }
 
 .row { display: flex; flex-direction: column; cursor: pointer; }
 .tab {
@@ -137,21 +139,22 @@ button { font-family: inherit; color: inherit; }
 .hard.yellow { background: #F5E12E; }
 .hard.black { background: #1A1A1A; color: #fff; }
 .hard:disabled { opacity: .45; box-shadow: none; }
-.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 336px; }
-.hard.tile { flex: 0 0 100px; width: 100px; min-width: 0; height: 84px; padding: 0 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; letter-spacing: .1em; line-height: 1.2; }
-.dblTile { flex-direction: column; gap: 8px; }
-.dblTile .switch { width: 38px; height: 22px; border-radius: 11px; border: 1.5px solid #1A1A1A; background: #fff; position: relative; transition: background .15s; }
+/* Stacked full-width bars (design A). */
+.tiles { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
+.hard.tile { flex: none; width: 100%; min-width: 0; height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 15px; letter-spacing: .12em; line-height: 1.2; }
+.tiles.tight .hard.tile { height: 44px; }
+.dblTile { gap: 12px; }
+.dblTile .lbl { flex: 1; text-align: left; }
+.dblTile .switch { flex: none; width: 38px; height: 22px; border-radius: 11px; border: 1.5px solid #1A1A1A; background: #fff; position: relative; transition: background .15s; }
 .dblTile .switch i { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #1A1A1A; transition: left .15s; }
 .dblTile.on { background: #F5E12E; }
 .dblTile.on .switch i { left: 18px; }
-.dblTile .lbl { font-size: 11px; }
-.setBtn { padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
-.setBtn .bandTop { height: 8px; width: 100%; border-bottom: 1.5px solid #1A1A1A; }
-.hard.tile.setBtn { padding: 0; justify-content: flex-start; }
-.setBtn .preview { display: flex; gap: 3px; padding: 10px 0 6px; min-height: 36px; align-items: center; flex: 1; }
+.hard.tile.setBtn { padding: 0 14px 0 0; justify-content: flex-start; gap: 12px; overflow: hidden; }
+.setBtn .bandSide { align-self: stretch; width: 14px; flex: none; border-right: 1.5px solid #1A1A1A; }
+.setBtn .lbl { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setBtn .preview { display: flex; gap: 3px; align-items: center; flex: none; }
 .setBtn .preview i { width: 14px; height: 19px; border: 1.5px solid #1A1A1A; border-radius: 2px; display: block; background: #fff; position: relative; overflow: hidden; }
 .setBtn .preview i.empty { border-style: dashed; border-color: #8A8A84; }
-.setBtn .lbl { font-size: 11px; white-space: nowrap; padding-bottom: 10px; letter-spacing: .1em; }
 .toggle { background: none; border: 1.5px dashed #fff; color: #fff; border-radius: 6px; font-weight: 800; letter-spacing: .1em; font-size: 12px; padding: 8px 12px; text-transform: uppercase; }
 .toggle.on { background: #F5E12E; color: #1A1A1A; border: 1.5px solid #1A1A1A; }
 .link { background: none; border: 0; color: #fff; font-weight: 800; letter-spacing: .14em; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; padding: 8px; text-transform: uppercase; }
@@ -398,3 +401,25 @@ button { font-family: inherit; color: inherit; }
 .lobbyFoot { position: sticky; bottom: 0; margin: 0 -22px; padding: 16px 22px calc(env(safe-area-inset-bottom) + 24px); background: linear-gradient(rgba(228,236,239,0), #E4ECEF 28%); display: flex; flex-direction: column; }
 .lobbyFoot .hard { flex: none; }
 .invite { gap: 20px; }
+
+/* ---------- win screen (Victory lap) ---------- */
+.winWrap { position: absolute; inset: 0; z-index: 30; background: rgba(26,26,26,.95); overflow: hidden; }
+.winBody { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 20px calc(env(safe-area-inset-bottom) + 24px); box-sizing: border-box; }
+.winBadge { width: 84px; height: 84px; border-radius: 42px; background: #F5E12E; border: 2px solid #1A1A1A; box-shadow: 4px 4px 0 #000; display: flex; align-items: center; justify-content: center; animation: winPop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.winTitle { color: #fff; font-weight: 900; letter-spacing: .03em; line-height: 1; text-transform: uppercase; white-space: nowrap; animation: winPop .5s .12s cubic-bezier(.3,1.6,.5,1) both; }
+.winSets { display: flex; gap: 8px; align-items: flex-start; justify-content: center; margin-top: 6px; }
+.winSet { transform: translateY(var(--lift)) rotate(var(--tilt)); animation: winDeal .55s cubic-bezier(.2,.9,.3,1.15) both; }
+.winBtns { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; animation: winFade .4s .8s both; }
+.winBtns .hard { width: 100%; flex: none; height: 52px; }
+.confetti { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.confetti .bit { position: absolute; top: -40px; animation: winFall linear infinite; }
+.confetti .mini { width: 14px; height: 19px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 2px; overflow: hidden; }
+.confetti .mini i { display: block; height: 5px; border-bottom: 1px solid #1A1A1A; }
+@keyframes winFall { from { transform: translateY(0) rotate(var(--r0)); } to { transform: translateY(110vh) rotate(calc(var(--r0) + var(--spin))); } }
+@keyframes winPop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes winDeal { from { transform: translateY(160px) rotate(0deg); opacity: 0; } to { transform: translateY(var(--lift)) rotate(var(--tilt)); opacity: 1; } }
+@keyframes winFade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .winBadge, .winTitle, .winSet, .winBtns { animation: none; }
+  .confetti { display: none; }
+}
