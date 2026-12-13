@@ -2,7 +2,7 @@
 import { type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { bankGroups } from './Board';
+import { FlatBroke, bankGroups } from './Board';
 import { Bill, HandCard, PieceIcon } from './cards';
 
 export interface SheetProps {
@@ -128,6 +128,7 @@ export function Sheet(props: SheetProps) {
         </div>
         {props.modeBar && <div className="modeBar">{props.modeBar}</div>}
         <div className="sheetBody">
+          {groups.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke />}
           {groups.length > 0 && (
             <div className="piles">
               {groups.map(([v, ids]) => {

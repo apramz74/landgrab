@@ -125,7 +125,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
         {p.toPlace.length > 0 && column('place', p.toPlace, undefined, true)}
         {p.looseBuildings.length > 0 && column('loose', p.looseBuildings, undefined, true)}
       </div>
-      {p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <div className="spotEmpty">No properties yet</div>}
+      {p.sets.length + p.toPlace.length + p.looseBuildings.length + p.bank.length === 0 && <FlatBroke />}
       {groups.length > 0 && (
         <div className="spotBank">
           {groups.map(([v, cs]) => (
@@ -137,6 +137,27 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Empty state for a player with no properties and no cash (Adam picked "flat broke"). */
+export function FlatBroke() {
+  return (
+    <div className="flatBroke">
+      <svg width="200" height="130" viewBox="30 20 200 140" fill="none" stroke="#1A1A1A" strokeWidth="1.5" strokeLinecap="round">
+        <rect x="50" y="70" width="160" height="84" rx="6" stroke="#8A8A84" strokeDasharray="6 5" />
+        <rect x="60" y="80" width="140" height="64" rx="3" stroke="#B5B5AE" strokeDasharray="3 4" />
+        <text x="130" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
+          0<tspan fontSize="20">M</tspan>
+        </text>
+        <path d="M150 72 C160 55 170 50 178 38" stroke="#8A8A84" strokeDasharray="2 4" />
+        <g transform="translate(186 30) rotate(-20)">
+          <ellipse rx="3" ry="8" fill="#1A1A1A" />
+          <path d="M-2 -4 C-16 -16 -20 2 -3 2 M2 -4 C16 -16 20 2 3 2" fill="#fff" />
+        </g>
+      </svg>
+      <b>Flat broke</b>
     </div>
   );
 }
