@@ -125,19 +125,17 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
         {p.looseBuildings.length > 0 && column('loose', p.looseBuildings, undefined, true)}
       </div>
       {p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <div className="spotEmpty">No properties yet</div>}
-      <div className="spotBank">
-        {groups.length === 0 ? (
-          <div className="emptyBill" style={{ width: cw, height: 40 }} />
-        ) : (
-          groups.map(([v, cs]) => (
+      {groups.length > 0 && (
+        <div className="spotBank">
+          {groups.map(([v, cs]) => (
             <div key={v} style={{ position: 'relative', width: Math.min(billW, 2 * cw), height: 44 + 6 * (cs.length - 1) }}>
               {cs.map((c, i) => (
                 <Bill key={c} v={v} w={Math.min(billW, 2 * cw)} h={44} fs={18} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }} />
               ))}
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
