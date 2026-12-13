@@ -290,7 +290,7 @@ button { font-family: inherit; color: inherit; }
 .spotEmpty { color: #8A8A84; font-size: 14px; letter-spacing: .06em; text-align: center; padding: 30px 0; }
 .spotBank { display: flex; gap: 8px; align-items: flex-start; }
 .spotBank .emptyBill { border: 1.5px dashed #8A8A84; border-radius: 4px; }
-/* Stacked cards in the detailed view: loose on the table, with a narrow hard ink shadow (Adam). */
-.spotCol > div { box-shadow: 2px 2px 0 #1A1A1A; }
-.spotCol > div:nth-child(odd) { transform: rotate(-1.6deg); }
-.spotCol > div:nth-child(even) { transform: rotate(1.4deg); }
+/* Detailed view stacks (Adam): first card straight, cards on top slightly askew; narrow dark grey hard shadow. */
+.spotCol > div { box-shadow: 2px 2px 0 #6B6B66; }
+.spotCol > div + div:nth-child(even) { transform: rotate(1deg); }
+.spotCol > div + div:nth-child(odd) { transform: rotate(-0.9deg); }
