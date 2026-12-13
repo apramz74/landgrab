@@ -27,29 +27,8 @@ export interface SheetProps {
   onFlip?: (cardId: CardId) => void;
   canFlip?: (cardId: CardId) => boolean;
   /** Always show each set as one overlapping stack, tappable as a set (Deal Breaker: you take whole sets).
-   *  Otherwise sets start stacked too, and a tap spreads every card out (Adam). */
+   *  Otherwise sets start stacked too, and tapping a set fans it out (Adam). */
   stacked?: boolean;
-}
-
-function layoutRows(sets: PropertySet[]): { id: CardId; set: PropertySet; first: boolean }[][] {
-  const rows: { id: CardId; set: PropertySet; first: boolean }[][] = [];
-  let row: { id: CardId; set: PropertySet; first: boolean }[] = [];
-  for (const s of sets) {
-    const items = [...s.cards, ...(s.house ? [s.house] : []), ...(s.hotel ? [s.hotel] : [])];
-    if (row.length > 0 && (items.length > 3 - row.length || items.length > 3)) {
-      rows.push(row);
-      row = [];
-    }
-    items.forEach((id, i) => {
-      if (row.length === 3) {
-        rows.push(row);
-        row = [];
-      }
-      row.push({ id, set: s, first: i === 0 });
-    });
-  }
-  if (row.length) rows.push(row);
-  return rows;
 }
 
 export function Sheet(props: SheetProps) {
@@ -62,11 +41,17 @@ export function Sheet(props: SheetProps) {
   // Bills share the width but never grow past a set size (Adam).
   const pileW = groups.length ? Math.min(104, (width - 32 - 10 * (groups.length - 1)) / groups.length) : 0;
   const pileH = Math.min(64, Math.round(pileW * 0.55));
-  const rows = layoutRows(p.sets);
 
-  // Sets start stacked; a tap spreads them all out, and (when not picking cards) a tap stacks them again.
-  const [spread, setSpread] = useState(false);
-  const stackedNow = props.stacked || !spread;
+  // Sets start stacked. Tapping a set fans just that set out, in place; tapping it again (when not
+  // picking cards) stacks it back. Margins animate (CSS), so it opens rather than re-rendering.
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggleOpen = (id: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   const slot = (id: CardId, asColor?: PropertySet['color'], style?: React.CSSProperties, passive = false) => {
     const can = selectable ? selectable(id) : false;
@@ -207,45 +192,26 @@ export function Sheet(props: SheetProps) {
               })}
             </div>
           )}
-          {stackedNow ? (
-            <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
-              {p.sets.map((set) => {
-                const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
-                const ch = Math.round((cw * 112) / 81);
-                const passive = !props.stacked;
-                return (
-                  <div
-                    key={set.id}
-                    className={`chunk stackCol${props.selectedSetId === set.id ? ' picked' : ''}`}
-                    onClick={passive ? () => setSpread(true) : undefined}
-                    style={passive ? { cursor: 'pointer' } : undefined}
-                  >
-                    {ids.map((id, i) => slot(id, set.color, i ? { marginTop: headerH(cw) + 2 - ch } : undefined, passive))}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-          <div className="setsGrid" onClick={selectable ? undefined : () => setSpread(false)}>
-            {rows.map((row, i) => {
-              const chunks: { set: PropertySet; ids: CardId[] }[] = [];
-              for (const it of row) {
-                const last = chunks[chunks.length - 1];
-                if (last && last.set.id === it.set.id) last.ids.push(it.id);
-                else chunks.push({ set: it.set, ids: [it.id] });
-              }
+          <div className="stackGrid" style={{ gridTemplateColumns: `repeat(3, ${cw}px)` }}>
+            {p.sets.map((set) => {
+              const ids = [...set.cards, ...(set.house ? [set.house] : []), ...(set.hotel ? [set.hotel] : [])];
+              const ch = Math.round((cw * 112) / 81);
+              // Deal Breaker picks whole sets, so its stacks never open.
+              const isOpen = !props.stacked && open.has(set.id);
+              const passive = !props.stacked && !isOpen;
+              const onCol = props.stacked ? undefined : !isOpen ? () => toggleOpen(set.id) : selectable ? undefined : () => toggleOpen(set.id);
               return (
-                <div className="setRow" key={i}>
-                  {chunks.map((ch) => (
-                    <div key={ch.ids[0]} className={`chunk${props.selectedSetId === ch.set.id ? ' picked' : ''}`}>
-                      {ch.ids.map((id) => slot(id, ch.set.color))}
-                    </div>
-                  ))}
+                <div
+                  key={set.id}
+                  className={`chunk stackCol${isOpen ? ' open' : ''}${props.selectedSetId === set.id ? ' picked' : ''}`}
+                  onClick={onCol}
+                  style={onCol ? { cursor: 'pointer' } : undefined}
+                >
+                  {ids.map((id, i) => slot(id, set.color, i ? { marginTop: isOpen ? 8 : headerH(cw) + 2 - ch } : undefined, passive))}
                 </div>
               );
             })}
           </div>
-          )}
           {p.toPlace.length > 0 && (
             <>
               <div className="label" style={{ marginTop: 16 }}>

@@ -309,6 +309,10 @@ button { font-family: inherit; color: inherit; }
 .stackCol .slot:first-child > div:first-child { box-shadow: 2px 2px 0 #6B6B66; }
 .stackCol .slot:nth-child(even):not(:first-child) { transform: rotate(1deg); }
 .stackCol .slot:nth-child(odd):not(:first-child) { transform: rotate(-0.9deg); }
+/* Opening a stack: cards slide down from under each other and straighten (Adam: an animation, not a reload). */
+.stackCol .slot { transition: margin-top .34s cubic-bezier(.2,.8,.3,1), transform .34s cubic-bezier(.2,.8,.3,1); }
+.stackCol.open .slot.slot:not(:first-child) { transform: none; }
+@media (prefers-reduced-motion: reduce) { .stackCol .slot { transition: none; } }
 
 /* ---------- online: home, join, lobby ---------- */
 .logo.small { font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }
