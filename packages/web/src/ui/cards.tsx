@@ -113,11 +113,11 @@ function Band({ bg, color, h, fs, children, flip, style }: { bg: string; color: 
         fontWeight: 800,
         letterSpacing: '.04em',
         textTransform: 'uppercase',
-        transform: flip ? 'rotate(180deg)' : undefined,
         ...style,
       }}
     >
-      {children}
+      {/* Flip only the label, never the band: a rotated band left hairline seams at its edges on iPhone. */}
+      {flip ? <span style={{ display: 'block', transform: 'rotate(180deg)' }}>{children}</span> : children}
     </div>
   );
 }
@@ -301,7 +301,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
           <Band bg={COLOR_HEX[a!]} color={textOn(a!)} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }}>
             {label}
           </Band>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden', background: '#fff' }}>
             {ladder && (
               <>
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', transform: 'rotate(180deg)' }}>
@@ -313,7 +313,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
               </>
             )}
           </div>
-          <Band bg={COLOR_HEX[b!]} color={textOn(b!)} h={headerH(w)} fs={lfs} flip style={{ borderBottom: `1.5px solid ${INK}` }}>
+          <Band bg={COLOR_HEX[b!]} color={textOn(b!)} h={headerH(w)} fs={lfs} flip style={{ borderTop: `1.5px solid ${INK}` }}>
             {label}
           </Band>
         </>
@@ -321,8 +321,17 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     }
   }
   const propValue = showValue && (c.kind === 'property' || c.kind === 'wild') && c.value > 0;
+  // Two-color wilds: paint the card's own background in the band colors, so the rounded corners'
+  // antialiased edge blends into the bands instead of showing a white halo.
+  const bg =
+    c.kind === 'wild' && c.colors !== 'any'
+      ? (() => {
+          const [a, b] = asColor && c.colors[1] === asColor ? [c.colors[1], c.colors[0]] : [c.colors[0], c.colors[1]];
+          return `linear-gradient(to bottom, ${COLOR_HEX[a!]} 50%, ${COLOR_HEX[b!]} 50%)`;
+        })()
+      : frame.background;
   return (
-    <div onClick={onClick} style={frame}>
+    <div onClick={onClick} style={{ ...frame, background: bg }}>
       {body}
       {propValue && <ValueBadge v={c.value} w={w} />}
       {wash}
