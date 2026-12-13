@@ -1,0 +1,542 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  card,
+  legalIntents,
+  payableCards,
+  viewFor,
+  type CardId,
+  type Intent,
+  type PlayerId,
+  type SetId,
+} from '@landgrab/engine';
+import { describeEvents, threatLine } from '../game/describe';
+import { YOU, useGame, type Saved, type Seat } from '../game/store';
+import { PlayerRow, Dots } from './Board';
+import { CardPlay, SetButton } from './CardPlay';
+import { HandCard, PieceIcon, cardName } from './cards';
+import { MenuModal, SayNoModal, Setup, WinnerModal } from './Modals';
+import { Sheet } from './Sheet';
+import { Pips, Tray } from './Tray';
+
+type Mode =
+  | { kind: 'idle' }
+  | { kind: 'card'; cardId: CardId }
+  | { kind: 'pick'; cardId: CardId; rent?: { setId: SetId; doubles: CardId[] } }
+  | { kind: 'steal'; cardId: CardId; targetId: PlayerId; step: 'take' | 'give'; takeId?: CardId }
+  | { kind: 'detail'; playerId: PlayerId }
+  | { kind: 'rearrange'; cardId: CardId };
+
+const IDLE: Mode = { kind: 'idle' };
+
+export function App() {
+  const g = useGame();
+  const [home, setHome] = useState(!g.game);
+  if (home || !g.game) {
+    return (
+      <div className="app">
+        <Setup
+          settings={g.settings}
+          canResume={!!g.game && g.game.state.phase !== 'gameOver'}
+          onResume={() => setHome(false)}
+          onStart={(s) => {
+            g.start(s);
+            setHome(false);
+          }}
+        />
+      </div>
+    );
+  }
+  return <Game g={g} game={g.game} goHome={() => setHome(true)} />;
+}
+
+type G = ReturnType<typeof useGame>;
+
+function Game({ g, game, goHome }: { g: G; game: Saved; goHome: () => void }) {
+  const { state, seats } = game;
+  const view = useMemo(() => viewFor(state, YOU), [state]);
+  const legal = useMemo(() => legalIntents(state, YOU), [state]);
+  const seatOf = (id: PlayerId): Seat => seats.find((s) => s.id === id)!;
+  const nameOf = (id: PlayerId) => seatOf(id).name;
+
+  const [mode, setMode] = useState<Mode>(IDLE);
+  const [expanded, setExpanded] = useState(false);
+  const [sel, setSel] = useState<Set<CardId>>(new Set());
+  const [menu, setMenu] = useState(false);
+  const [laterPlace, setLaterPlace] = useState<Set<CardId>>(new Set());
+  // The zoomed card shrinks on short screens so the popup's buttons always fit above the tray.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [boardH, setBoardH] = useState(500);
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoardH(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const zoomW = (controlsH: number) => Math.max(84, Math.min(168, Math.floor((boardH - controlsH - 40) / 1.38)));
+
+  const act = (i: Intent) => {
+    g.act(i);
+    setMode(IDLE);
+    setSel(new Set());
+    setExpanded(false);
+  };
+
+  const myTurn = view.currentPlayer === YOU;
+  const pending = view.pending;
+  const me = state.players.find((p) => p.id === YOU)!;
+  const myTarget = pending?.targets.find((t) => t.playerId === YOU);
+  const owe = myTarget?.stage === 'pay' ? myTarget.amount : null;
+  const askAccept = legal.find((i): i is Extract<Intent, { type: 'accept' }> => i.type === 'accept');
+  const askJsn = legal.find((i): i is Extract<Intent, { type: 'justSayNo' }> => i.type === 'justSayNo');
+  const places = legal.filter((i): i is Extract<Intent, { type: 'placeReceived' }> => i.type === 'placeReceived');
+  const discarding = view.phase === 'discard' && myTurn;
+  const discardNeed = discarding ? view.hand.length - (view.config.handLimit ?? view.hand.length) : 0;
+  const canPlayCards = myTurn && view.phase === 'play' && !pending;
+
+  // Whoever the game is waiting on gets dots on their name tab.
+  const deciding = new Set<PlayerId>();
+  if (pending) {
+    for (const t of pending.targets) {
+      if (t.stage === 'respond') deciding.add(t.waitingOn === 'target' ? t.playerId : pending.actor);
+      if (t.stage === 'pay') deciding.add(t.playerId);
+    }
+  }
+
+  useEffect(() => {
+    if (discarding) setExpanded(true);
+  }, [discarding]);
+
+  // Drop a stale popup if its card left your hand.
+  useEffect(() => {
+    if ((mode.kind === 'card' || mode.kind === 'pick') && !view.hand.includes(mode.cardId)) setMode(IDLE);
+  }, [view.hand, mode]);
+
+  // ---------- toast ----------
+  const lines = g.notice ? describeEvents(g.notice.events, nameOf) : [];
+  const toast = g.error ? (
+    <div key={`e${g.notice?.id}`} className="toast error">
+      {g.error}
+    </div>
+  ) : lines.length ? (
+    <div key={g.notice!.id} className="toast">
+      {lines.join(' · ')}
+    </div>
+  ) : null;
+
+  // ---------- banner ----------
+  let white = false;
+  let title: React.ReactNode;
+  let right: React.ReactNode = null;
+  const plays = (
+    <>
+      <Pips used={view.config.playsPerTurn - view.playsLeft} total={view.config.playsPerTurn} />
+      <span>
+        {view.config.playsPerTurn - view.playsLeft}/{view.config.playsPerTurn}
+      </span>
+    </>
+  );
+  if (discarding) {
+    title = `Discard ${discardNeed}`;
+    right = (
+      <button className="bannerBtn" disabled={sel.size !== discardNeed} onClick={() => act({ type: 'discard', cardIds: [...sel] })}>
+        Done
+      </button>
+    );
+  } else if (mode.kind === 'pick') {
+    title = cardName(mode.cardId);
+    right = (
+      <button className="bannerBtn ghost" onClick={() => setMode(IDLE)} aria-label="Cancel">
+        ✕
+      </button>
+    );
+  } else if (pending && pending.actor === YOU) {
+    title = 'Waiting';
+    right = (
+      <span className="chips">
+        {pending.targets.map((t) => (
+          <span key={t.playerId} className={`chip${t.stage === 'done' ? ' done' : ''}`}>
+            <PieceIcon piece={seatOf(t.playerId).piece} size={13} color="#fff" fill="#1A1A1A" />
+            {t.stage === 'done' ? '✓' : <Dots />}
+          </span>
+        ))}
+      </span>
+    );
+  } else if (myTurn) {
+    title = 'Your turn';
+    right = (
+      <>
+        {plays}
+        <button className="bannerBtn" onClick={() => act({ type: 'endTurn' })} disabled={!legal.some((i) => i.type === 'endTurn')}>
+          End turn
+        </button>
+      </>
+    );
+  } else {
+    white = true;
+    const cur = seatOf(view.currentPlayer);
+    title = (
+      <>
+        <PieceIcon piece={cur.piece} size={17} />
+        {cur.name}'s turn
+      </>
+    );
+    right = plays;
+  }
+
+  // ---------- picker ----------
+  let picker: Parameters<typeof Tray>[0]['picker'] = null;
+  const pickTargets = (m: Extract<Mode, { kind: 'pick' }>): Set<PlayerId> => {
+    const out = new Set<PlayerId>();
+    const owner = (cardId: CardId) => state.players.find((p) => p.sets.some((s) => s.cards.includes(cardId)))?.id;
+    const setOwner = (setId: SetId) => state.players.find((p) => p.sets.some((s) => s.id === setId))?.id;
+    for (const i of legal) {
+      if (!('cardId' in i) || i.cardId !== m.cardId) continue;
+      if (i.type === 'slyDeal' || i.type === 'forcedDeal') out.add(owner(i.takeCardId)!);
+      if (i.type === 'dealBreaker') out.add(setOwner(i.setId)!);
+      if (i.type === 'debtCollector') out.add(i.targetId);
+      if (i.type === 'playRent' && i.targetId && m.rent && i.setId === m.rent.setId && (i.doubleRentIds?.length ?? 0) === m.rent.doubles.length) out.add(i.targetId);
+    }
+    return out;
+  };
+  if (mode.kind === 'pick') {
+    const ok = pickTargets(mode);
+    const action = card(mode.cardId);
+    picker = {
+      seats: seats.filter((s) => s.id !== YOU).map((seat) => ({ seat, ok: ok.has(seat.id) })),
+      onPick: (targetId) => {
+        if (action.kind === 'rent' && mode.rent) {
+          act({ type: 'playRent', cardId: mode.cardId, setId: mode.rent.setId, targetId, doubleRentIds: mode.rent.doubles });
+        } else if (action.kind === 'action' && action.action === 'debtCollector') {
+          act({ type: 'debtCollector', cardId: mode.cardId, targetId });
+        } else {
+          setSel(new Set());
+          setMode({ kind: 'steal', cardId: mode.cardId, targetId, step: 'take' });
+        }
+      },
+    };
+  }
+
+  // ---------- overlays, most urgent first ----------
+  let overlay: React.ReactNode = null;
+  let dim: 'none' | 'light' | 'dark' = 'none';
+  let inBoard = false;
+  const winner = view.winner;
+  const showPlace = places.length > 0 && !owe && !askAccept && (myTurn || !places.every((p) => laterPlace.has(p.cardId)));
+
+  if (winner) {
+    overlay = <WinnerModal seat={seatOf(winner)} you={winner === YOU} onAgain={() => g.start(g.settings)} onHome={goHome} />;
+  } else if (askAccept) {
+    const iAmActor = pending!.actor === YOU;
+    const other = iAmActor ? seatOf(askAccept.targetId ?? pending!.targets.find((t) => t.waitingOn === 'actor')!.playerId) : seatOf(pending!.actor);
+    overlay = (
+      <SayNoModal
+        seat={other}
+        line={iAmActor ? 'said no.' : threatLine(pending!, view.players)}
+        onNo={() => askJsn && act(askJsn)}
+        onLetGo={() => act(askAccept)}
+      />
+    );
+  } else if (owe !== null) {
+    const payable = payableCards(me);
+    const total = [...sel].reduce((n, c) => n + card(c).value, 0);
+    const enough = total >= owe || (sel.size === payable.length && payable.length > 0);
+    overlay = (
+      <Sheet
+        view={view}
+        seats={seats}
+        playerId={YOU}
+        modeBar={
+          <>
+            <PieceIcon piece={seatOf(pending!.actor).piece} size={15} color="#fff" fill="#1A1A1A" />
+            <b>{nameOf(pending!.actor)}</b> charges you {owe}
+          </>
+        }
+        selectable={(c) => payable.includes(c)}
+        selected={sel}
+        onTap={(c) => setSel((s) => toggle(s, c))}
+        onPileTap={(ids) =>
+          setSel((s) => {
+            const picked = ids.filter((id) => s.has(id));
+            const next = new Set(s);
+            if (picked.length === ids.length) ids.forEach((id) => next.delete(id));
+            else next.add(ids.find((id) => !s.has(id))!);
+            return next;
+          })
+        }
+        footer={
+          <button className="wide" disabled={!enough} onClick={() => act({ type: 'pay', cardIds: [...sel] })}>
+            Pay
+          </button>
+        }
+      />
+    );
+  } else if (showPlace) {
+    const cardId = places[0]!.cardId;
+    const mine = places.filter((p) => p.cardId === cardId);
+    const choices = groupPlacements(mine, (id) => me.sets.find((s) => s.id === id));
+    dim = 'dark';
+    inBoard = true;
+    overlay = (
+      <div className="popup">
+        <div className="zoom">
+          <HandCard id={cardId} w={zoomW(choices.length > 2 ? 250 : 160)} />
+        </div>
+        <div className="question">Place your new card</div>
+        <div className="btns">
+          {choices.map(({ intent, set }) => (
+            <SetButton key={`${intent.color}${intent.setId}`} color={intent.color} set={set} onClick={() => act(intent)} />
+          ))}
+        </div>
+        {!myTurn && (
+          <button className="link" onClick={() => setLaterPlace((s) => new Set([...s, cardId]))}>
+            Later
+          </button>
+        )}
+      </div>
+    );
+  } else if (mode.kind === 'card') {
+    dim = 'dark';
+    inBoard = true;
+    overlay = (
+      <CardPlay
+        cardId={mode.cardId}
+        view={view}
+        zoomW={zoomW}
+        legal={canPlayCards ? legal : []}
+        act={act}
+        pick={(rent) => {
+          setExpanded(false);
+          setMode({ kind: 'pick', cardId: mode.cardId, rent });
+        }}
+        close={() => setMode(IDLE)}
+      />
+    );
+  } else if (mode.kind === 'pick') {
+    dim = 'light';
+  } else if (mode.kind === 'rearrange') {
+    const moves = legal.filter((i): i is Extract<Intent, { type: 'rearrange' }> => i.type === 'rearrange' && i.cardId === mode.cardId);
+    const set = me.sets.find((s) => s.cards.includes(mode.cardId));
+    dim = 'dark';
+    inBoard = true;
+    overlay = (
+      <div className="popup" onClick={() => setMode({ kind: 'detail', playerId: YOU })}>
+        <div className="zoom">
+          <HandCard id={mode.cardId} w={zoomW(moves.length > 2 ? 250 : 160)} asColor={set?.color} />
+        </div>
+        <div className="question">Move to which set?</div>
+        <div className="btns" onClick={(e) => e.stopPropagation()}>
+          {groupPlacements(moves, (id) => me.sets.find((s) => s.id === id)).map(({ intent, set: s }) => (
+            <SetButton key={`${intent.color}${intent.setId}`} color={intent.color} set={s} onClick={() => act(intent)} />
+          ))}
+        </div>
+        <button className="link">Cancel</button>
+      </div>
+    );
+  } else if (mode.kind === 'detail') {
+    overlay = (
+      <Sheet
+        view={view}
+        seats={seats}
+        playerId={mode.playerId}
+        onSwitch={(id) => setMode({ kind: 'detail', playerId: id })}
+        onClose={() => setMode(IDLE)}
+        onFlip={(id) => setMode({ kind: 'rearrange', cardId: id })}
+        canFlip={(id) => mode.playerId === YOU && legal.some((i) => i.type === 'rearrange' && i.cardId === id)}
+      />
+    );
+  } else if (mode.kind === 'steal') {
+    overlay = stealSheet(mode);
+  }
+
+  function stealSheet(m: Extract<Mode, { kind: 'steal' }>) {
+    const action = card(m.cardId);
+    const kind = action.kind === 'action' ? action.action : '';
+    const mine = legal.filter((i) => 'cardId' in i && i.cardId === m.cardId);
+    const eligible = pickTargets({ kind: 'pick', cardId: m.cardId });
+    const cancel = () => setMode(IDLE);
+    if (kind === 'forcedDeal' && m.step === 'give') {
+      const gives = new Set(mine.flatMap((i) => (i.type === 'forcedDeal' && i.takeCardId === m.takeId ? [i.giveCardId] : [])));
+      return (
+        <Sheet
+          view={view}
+          seats={seats}
+          playerId={YOU}
+          onClose={cancel}
+          modeBar={<b>Forced deal</b>}
+          selectable={(c) => gives.has(c)}
+          selected={sel}
+          onTap={(c) => setSel(new Set([c]))}
+          footer={
+            <button className="wide" disabled={sel.size !== 1} onClick={() => act({ type: 'forcedDeal', cardId: m.cardId, takeCardId: m.takeId!, giveCardId: [...sel][0]! })}>
+              Swap
+            </button>
+          }
+        />
+      );
+    }
+    const target = state.players.find((p) => p.id === m.targetId)!;
+    let selectable: (c: CardId) => boolean;
+    let onTap: (c: CardId) => void = (c) => setSel(new Set([c]));
+    let footer: React.ReactNode;
+    if (kind === 'dealBreaker') {
+      const sets = new Set(mine.flatMap((i) => (i.type === 'dealBreaker' ? [i.setId] : [])));
+      const setOf = (c: CardId) => target.sets.find((s) => s.cards.includes(c) || s.house === c || s.hotel === c);
+      selectable = (c) => sets.has(setOf(c)?.id ?? '');
+      onTap = (c) => {
+        const s = setOf(c)!;
+        setSel(new Set([...s.cards, ...(s.house ? [s.house] : []), ...(s.hotel ? [s.hotel] : [])]));
+      };
+      const chosen = [...sel].map(setOf)[0];
+      footer = (
+        <button className="wide" disabled={!chosen} onClick={() => act({ type: 'dealBreaker', cardId: m.cardId, setId: chosen!.id })}>
+          Take
+        </button>
+      );
+    } else {
+      const takes = new Set(mine.flatMap((i) => (i.type === 'slyDeal' || i.type === 'forcedDeal' ? [i.takeCardId] : [])));
+      selectable = (c) => takes.has(c);
+      const takeId = [...sel][0];
+      footer =
+        kind === 'forcedDeal' ? (
+          <button
+            className="wide"
+            disabled={!takeId}
+            onClick={() => {
+              setSel(new Set());
+              setMode({ ...m, step: 'give', takeId });
+            }}
+          >
+            Next
+          </button>
+        ) : (
+          <button className="wide" disabled={!takeId} onClick={() => act({ type: 'slyDeal', cardId: m.cardId, takeCardId: takeId! })}>
+            Take
+          </button>
+        );
+    }
+    return (
+      <Sheet
+        view={view}
+        seats={seats}
+        playerId={m.targetId}
+        onSwitch={(id) => {
+          setSel(new Set());
+          setMode({ ...m, targetId: id });
+        }}
+        canSwitchTo={(id) => eligible.has(id)}
+        onClose={cancel}
+        modeBar={<b>{cardName(m.cardId)}</b>}
+        selectable={selectable}
+        selected={sel}
+        onTap={onTap}
+        footer={footer}
+      />
+    );
+  }
+
+  const onCard = (id: CardId) => {
+    if (discarding) {
+      setSel((s) => toggle(s, id));
+      return;
+    }
+    setExpanded(false);
+    const c = card(id);
+    // Money and plain properties skip the popup (design proposal): one tap plays them.
+    if (canPlayCards && view.playsLeft > 0) {
+      if (c.kind === 'money') return act({ type: 'bank', cardId: id });
+      if (c.kind === 'property') return act({ type: 'playProperty', cardId: id, color: c.color });
+    }
+    setMode({ kind: 'card', cardId: id });
+  };
+
+  const waitingOnOthers = !!pending && pending.actor === YOU;
+
+  return (
+    <div className="app">
+      <div className="boardWrap" ref={boardRef}>
+        <div className="board">
+          {view.players.map((p) => (
+            <PlayerRow
+              key={p.id}
+              p={p}
+              seat={seatOf(p.id)}
+              turn={p.id === view.currentPlayer}
+              deciding={deciding.has(p.id)}
+              onTap={() => setMode({ kind: 'detail', playerId: p.id })}
+            />
+          ))}
+        </div>
+        <button className="menuBtn" onClick={() => setMenu(true)} aria-label="Menu">
+          <i />
+          <i />
+          <i />
+        </button>
+        {(dim !== 'none' || expanded) && (
+          <div className={`dim${dim === 'light' ? ' light' : ''}`} onClick={() => (expanded ? setExpanded(false) : mode.kind === 'card' ? setMode(IDLE) : undefined)} />
+        )}
+        {inBoard && overlay}
+      </div>
+      <Tray
+        white={white}
+        title={title}
+        right={right}
+        hand={view.hand}
+        expanded={expanded}
+        onToggle={() => setExpanded((e) => !e)}
+        onCard={onCard}
+        selected={discarding ? sel : undefined}
+        fadedAll={waitingOnOthers}
+        ghost={mode.kind === 'card' || mode.kind === 'pick' ? mode.cardId : null}
+        picker={picker}
+        toast={toast}
+      />
+      {!inBoard && overlay}
+      {menu && (
+        <MenuModal
+          settings={g.settings}
+          onSpeed={(ms) => g.setSettings({ ...g.settings, speed: ms })}
+          onNew={() => {
+            setMenu(false);
+            g.start(g.settings);
+          }}
+          onHome={() => {
+            setMenu(false);
+            goHome();
+          }}
+          onClose={() => setMenu(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function toggle(s: Set<CardId>, c: CardId): Set<CardId> {
+  const n = new Set(s);
+  if (n.has(c)) n.delete(c);
+  else n.add(c);
+  return n;
+}
+
+/** One button per color: the fullest existing set with room, else a new set. */
+function groupPlacements<T extends { color: import('@landgrab/engine').Color; setId?: SetId | 'new' }>(
+  intents: T[],
+  setById: (id: SetId) => import('@landgrab/engine').PropertySet | undefined,
+): { intent: T; set?: import('@landgrab/engine').PropertySet }[] {
+  const out: { intent: T; set?: import('@landgrab/engine').PropertySet }[] = [];
+  const colors = [...new Set(intents.map((i) => i.color))];
+  for (const color of colors) {
+    const forColor = intents.filter((i) => i.color === color);
+    const existing = forColor
+      .filter((i) => i.setId && i.setId !== 'new')
+      .map((i) => ({ intent: i, set: setById(i.setId as SetId) }))
+      .sort((a, b) => (b.set?.cards.length ?? 0) - (a.set?.cards.length ?? 0));
+    if (existing.length) out.push(...existing);
+    else {
+      const fresh = forColor.find((i) => i.setId === 'new');
+      if (fresh) out.push({ intent: fresh });
+    }
+  }
+  return out;
+}
+

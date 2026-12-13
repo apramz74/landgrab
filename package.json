@@ -1,8 +1,12 @@
 {
   "name": "landgrab",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
+    "dev": "npm run dev -w @landgrab/web",
+    "build": "npm run build -w @landgrab/web",
     "test": "npm run test --workspaces",
     "typecheck": "npm run typecheck --workspaces"
   }
