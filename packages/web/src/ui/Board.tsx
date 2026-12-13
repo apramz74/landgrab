@@ -1,4 +1,5 @@
-import { card, colorsOf, type CardId, type PublicPlayer } from '@landgrab/engine';
+import { useState } from 'react';
+import { card, colorsOf, type CardId, type PropertySet, type PublicPlayer } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { Bill, HandCard, MiniCard, Ph, PieceIcon, headerH } from './cards';
 
@@ -124,21 +125,89 @@ export function Rail({ players, seatOf, current, selected, deciding, onSelect }:
   );
 }
 
-export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat; cw: number; onTap: () => void }) {
+/** Round button on a wild you can move to another set. */
+export function FlipButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="flip"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      aria-label="Move this wild"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" />
+        <path d="M4 3.5V8h4.5" />
+        <path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" />
+        <path d="M20 20.5V16h-4.5" />
+      </svg>
+    </button>
+  );
+}
+
+/** One player's table in the detailed board. Sets start stacked; tapping a set fans it out in place
+ * (and back), like the detailed asset view (Adam). Your own movable wilds get a flip button when open. */
+export function Spotlight({
+  p, seat, cw, canFlip, onFlip, onView,
+}: {
+  p: PublicPlayer; seat: Seat; cw: number; canFlip?: (id: CardId) => boolean; onFlip?: (id: CardId) => void;
+  /** Zoom one card up to read it. */
+  onView?: (id: CardId, color?: PropertySet['color']) => void;
+}) {
   const ch = Math.round((cw * 112) / 81);
   const reveal = headerH(cw) + 2;
   const groups = bankGroups(p.bank);
-  const column = (key: string, ids: CardId[], color?: Parameters<typeof HandCard>[0]['asColor'], faded?: boolean) => (
-    <div key={key} className="spotCol">
-      {ids.map((c, i) => (
-        <HandCard key={c} id={c} w={cw} asColor={color} faded={faded} style={i ? { marginTop: reveal - ch } : undefined} />
-      ))}
-    </div>
-  );
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (key: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+  // Stacked set: tap spreads it. Spread set (or a lone card): tap a card to zoom it; the STACK tab folds it back.
+  const column = (key: string, ids: CardId[], color?: PropertySet['color'], faded?: boolean) => {
+    const stackable = ids.length > 1;
+    const isOpen = open.has(key);
+    return (
+      <div key={key} className={`spotCol stackCol${isOpen ? ' open' : ''}`} onClick={stackable && !isOpen ? () => toggle(key) : undefined} style={{ cursor: 'pointer' }}>
+        {ids.map((c, i) => (
+          <div
+            key={c}
+            className="slot"
+            style={i ? { marginTop: isOpen ? 8 : reveal - ch } : undefined}
+            onClick={
+              !stackable || isOpen
+                ? (e) => {
+                    e.stopPropagation();
+                    onView?.(c, color);
+                  }
+                : undefined
+            }
+          >
+            <HandCard id={c} w={cw} asColor={color} faded={faded} />
+            {(isOpen || !stackable) && canFlip?.(c) && onFlip && <FlipButton onClick={() => onFlip(c)} />}
+          </div>
+        ))}
+        {stackable && isOpen && (
+          <button
+            className="stackTab"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggle(key);
+            }}
+          >
+            Stack
+          </button>
+        )}
+      </div>
+    );
+  };
   // Bills share the width but never grow past a set size.
   const billW = Math.min(104, Math.floor((cw * 4 + 24 - 8 * Math.max(0, groups.length - 1)) / Math.max(1, groups.length)));
   return (
-    <div className="spot" onClick={onTap}>
+    <div className="spot">
       <div className="spotHead">
         <PieceIcon piece={seat.piece} size={18} />
         {seat.name}
@@ -159,7 +228,7 @@ export function Spotlight({ p, seat, cw, onTap }: { p: PublicPlayer; seat: Seat;
             </div>
           ))}
           {bankedCards(p.bank).map((c) => (
-            <Sideways key={c} id={c} h={cw} />
+            <Sideways key={c} id={c} h={cw} onClick={onView ? () => onView(c) : undefined} />
           ))}
         </div>
       )}

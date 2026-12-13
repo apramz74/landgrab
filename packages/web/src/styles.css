@@ -293,17 +293,16 @@ button { font-family: inherit; color: inherit; }
 .railTab { opacity: .5; }
 .railTab.sel { opacity: 1; box-shadow: 2px 2px 0 #6B6B66; outline: 2.5px solid #1A1A1A; outline-offset: -1px; }
 .railTab.turn.sel { box-shadow: 2px 2px 0 #6B6B66; }
-.spot { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; cursor: pointer; }
+.spot { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
 .spotHead { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .spotGrid { display: grid; justify-content: space-between; row-gap: 12px; }
 .spotCol { display: flex; flex-direction: column; }
 .spotEmpty { color: #8A8A84; font-size: 14px; letter-spacing: .06em; text-align: center; padding: 30px 0; }
 .spotBank { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .spotBank .emptyBill { border: 1.5px dashed #8A8A84; border-radius: 4px; }
-/* Detailed view stacks (Adam): first card straight, cards on top slightly askew; narrow dark grey hard shadow. */
-.spotCol > div { box-shadow: 2px 2px 0 #6B6B66; }
-.spotCol > div + div:nth-child(even) { transform: rotate(1deg); }
-.spotCol > div + div:nth-child(odd) { transform: rotate(-0.9deg); }
+/* Folds a spread set back into a stack. */
+.stackTab { margin-top: 8px; align-self: center; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 12px; padding: 3px 10px; font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+/* Detailed view stacks use the .stackCol look (first card straight, others askew, grey hard shadow) and open in place. */
 .flatBroke { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; }
 .flatBroke b { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .flatBroke.big { gap: 8px; padding: 18px 0 14px; }
