@@ -69,14 +69,6 @@ export function Sheet(props: SheetProps) {
     return (
       <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can ? () => props.onTap?.(id) : undefined}>
         <HandCard id={id} w={cw} selected={selected?.has(id)} asColor={asColor} showValue />
-        {locked && (
-          <span className="lock" style={{ top: Math.round(((cw * 112) / 81) * 0.27) + 8 }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round">
-              <rect x="5" y="11" width="14" height="10" rx="2" fill="#fff" />
-              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-            </svg>
-          </span>
-        )}
         {props.onFlip && props.canFlip?.(id) && (
           <button
             className="flip"
