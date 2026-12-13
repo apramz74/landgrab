@@ -72,16 +72,19 @@ function CardPicker({ onHost, onJoin, busy }: { onHost: () => void; onJoin: () =
   ];
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const fling = (dx: number) => {
+  /** dx: how far the front card was dragged, or null for a tap on the card behind. */
+  const fling = (dx: number | null) => {
     const f = front;
     const b = (1 - f) as 0 | 1;
     const F = refs[f]!.current;
     const B = refs[b]!.current;
     if (!F || !B || reduced) return setFront(b);
     anim.current = true;
-    const dir = Math.sign(dx) || SIDE[b]!;
-    const out: Pose = { x: dir * 150, y: 0, r: dir * 12 };
-    const from = dragged(f, dx);
+    // A flick throws the card the way it was flicked. A tap on the card behind starts from rest and
+    // sends the front card out on its own side, the side it lands on, so it never swings across.
+    const dir = dx === null ? SIDE[f]! : Math.sign(dx) || SIDE[b]!;
+    const out: Pose = dx === null ? { x: dir * 110, y: 0, r: dir * 9 } : { x: dir * 150, y: 0, r: dir * 12 };
+    const from = dx === null ? pose(f, true) : dragged(f, dx);
     // Commit the swap first, so each card's own style is already its resting pose, then play the
     // motion over it with no fill. When the motion ends nothing is handed back: no swap, no jump.
     flushSync(() => setFront(b));
@@ -139,7 +142,7 @@ function CardPicker({ onHost, onJoin, busy }: { onHost: () => void; onJoin: () =
               const dx = e.clientX - d.x;
               e.currentTarget.style.zIndex = '';
               if (!isFront) {
-                if (Math.abs(dx) < 12) fling(SIDE[front]! * -40); // tapped the card behind
+                if (Math.abs(dx) < 12) fling(null); // tapped the card behind
                 return;
               }
               const fast = Date.now() - d.t < 250;
