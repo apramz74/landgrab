@@ -35,11 +35,25 @@ describe('playing properties', () => {
     expect(p(s, 'a').sets).toHaveLength(2);
   });
 
-  it('a multicolor wild alone never completes a set or earns rent', () => {
-    const s = table([{ sets: [{ color: 'brown', cards: ['wild-any-1', 'wild-any-2'] }] }, {}]);
-    const set = p(s, 'a').sets[0]!;
-    expect(isComplete(set)).toBe(false);
-    expect(rentFor(set, s.config)).toBe(0);
+  it('a multicolor wild needs a real property to anchor it', () => {
+    const s = table([{ hand: ['wild-any-1'], sets: [{ color: 'red', cards: ['prop-red-1'] }, { color: 'green', cards: ['wild-green-railroad-1'] }] }, {}]);
+    rejects(s, 'a', { type: 'playProperty', cardId: 'wild-any-1', color: 'brown' }, 'needs_anchor');
+    rejects(s, 'a', { type: 'playProperty', cardId: 'wild-any-1', color: 'red', setId: 'new' }, 'needs_anchor');
+    // A two-color wild is a real property: it anchors a multicolor wild.
+    run(s, ['a', { type: 'playProperty', cardId: 'wild-any-1', color: 'green' }]);
+    const r = run(s, ['a', { type: 'playProperty', cardId: 'wild-any-1', color: 'red' }]);
+    expect(p(r, 'a').sets[0]!.cards).toEqual(['prop-red-1', 'wild-any-1']);
+  });
+
+  it('with no anchor at all, a multicolor wild stays in hand', () => {
+    const s = table([{ hand: ['wild-any-1'] }, {}]);
+    rejects(s, 'a', { type: 'playProperty', cardId: 'wild-any-1', color: 'red' }, 'needs_anchor');
+    rejects(s, 'a', { type: 'bank', cardId: 'wild-any-1' }, 'cannot_bank');
+  });
+
+  it('rent counts the wild once anchored', () => {
+    const s = table([{ sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] }, {}]);
+    expect(rentFor(p(s, 'a').sets[0]!, s.config)).toBe(3);
   });
 });
 
@@ -50,6 +64,11 @@ describe('rearranging', () => {
     expect(p(s, 'a').sets).toHaveLength(1);
     expect(p(s, 'a').sets[0]!.cards).toEqual(['prop-yellow-1', 'wild-red-yellow-1']);
     expect(s.playsLeft).toBe(3);
+  });
+
+  it('cannot leave a multicolor wild on its own', () => {
+    const s = table([{ sets: [{ color: 'red', cards: ['wild-red-yellow-1', 'wild-any-1'] }] }, {}]);
+    rejects(s, 'a', { type: 'rearrange', cardId: 'wild-red-yellow-1', color: 'yellow' }, 'needs_anchor');
   });
 
   it('is only allowed on your own turn', () => {

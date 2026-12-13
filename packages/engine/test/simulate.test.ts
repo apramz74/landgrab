@@ -2,7 +2,7 @@
 // A failing seed can be replayed exactly.
 
 import { describe, expect, it } from 'vitest';
-import { CARD_LIST, COLOR_DEFS, apply, card, createGame, isComplete, legalIntents, viewFor } from '../src';
+import { CARD_LIST, COLOR_DEFS, apply, card, createGame, isAnyWild, isComplete, legalIntents, viewFor } from '../src';
 import type { GameState, Intent, PlayerId } from '../src';
 import { nextRandom } from '../src/rng';
 import { everyCard } from './helpers';
@@ -15,6 +15,7 @@ function checkInvariants(s: GameState): void {
   for (const p of s.players) {
     for (const set of p.sets) {
       expect(set.cards.length).toBeGreaterThan(0);
+      expect(set.cards.some((c) => !isAnyWild(c)), 'every set has a real property').toBe(true);
       expect(set.cards.length).toBeLessThanOrEqual(COLOR_DEFS[set.color].setSize);
       for (const c of set.cards) expect(['property', 'wild']).toContain(card(c).kind);
       if (set.house || set.hotel) {

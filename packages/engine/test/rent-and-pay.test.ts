@@ -17,13 +17,9 @@ describe('rent', () => {
     ]);
   });
 
-  it('rejects a set the card does not cover, and a multicolor wild alone', () => {
-    const s = table([
-      { hand: ['rent-red-yellow-1', 'rent-any-1'], sets: [{ color: 'green', cards: ['prop-green-1'] }, { color: 'red', cards: ['wild-any-1'] }] },
-      {},
-    ]);
+  it('rejects a set the card does not cover, and an any-color rent with no target', () => {
+    const s = table([{ hand: ['rent-red-yellow-1', 'rent-any-1'], sets: [{ color: 'green', cards: ['prop-green-1'] }] }, {}]);
     rejects(s, 'a', { type: 'playRent', cardId: 'rent-red-yellow-1', setId: 'set-1' }, 'wrong_color');
-    rejects(s, 'a', { type: 'playRent', cardId: 'rent-any-1', setId: 'set-2', targetId: 'b' }, 'no_rent');
     rejects(s, 'a', { type: 'playRent', cardId: 'rent-any-1', setId: 'set-1' }, 'bad_target');
   });
 
@@ -116,6 +112,21 @@ describe('paying', () => {
     rejects(s, 'b', { type: 'pay', cardIds: ['money-5-1'] }, 'not_payable');
     rejects(s, 'b', { type: 'pay', cardIds: ['wild-any-1'] }, 'not_payable');
     run(s, ['b', { type: 'pay', cardIds: ['money-1-1', 'prop-red-1'] }]);
+  });
+
+  it('paying away the anchor leaves the multicolor wild unplaced until a new anchor', () => {
+    let s = owe5({ bank: ['money-5-1'], sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] });
+    s = run(s, ['b', { type: 'pay', cardIds: ['prop-red-1', 'money-5-1'] }]);
+    expect(p(s, 'b').sets).toEqual([]);
+    expect(p(s, 'b').toPlace).toEqual(['wild-any-1']);
+    s = run(s, ['a', { type: 'endTurn' }]);
+    // b has nowhere to put it, so it does not block the turn.
+    s.players[1]!.hand.push('prop-green-1');
+    s.drawPile = s.drawPile.filter((c) => c !== 'prop-green-1');
+    s = run(s, ['b', { type: 'playProperty', cardId: 'prop-green-1', color: 'green' }]);
+    rejects(s, 'b', { type: 'endTurn' }, 'place_first');
+    s = run(s, ['b', { type: 'placeReceived', cardId: 'wild-any-1', color: 'green' }]);
+    expect(p(s, 'b').sets[0]!.cards).toEqual(['prop-green-1', 'wild-any-1']);
   });
 
   it('a paid wild waits for its receiver to place it', () => {

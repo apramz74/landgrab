@@ -147,14 +147,24 @@ describe('Sly Deal', () => {
     rejects(s, 'a', { type: 'slyDeal', cardId: 'act-slyDeal-1', takeCardId: 'prop-red-3' }, 'bad_target');
   });
 
-  it('can take a multicolor wild, which its new owner places', () => {
+  it('can take a multicolor wild, which its new owner places on one of their sets', () => {
     let s = run(
-      table([{ hand: ['act-slyDeal-1'] }, { sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] }]),
+      table([{ hand: ['act-slyDeal-1'], sets: [{ color: 'green', cards: ['prop-green-1'] }] }, { sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] }]),
       ['a', { type: 'slyDeal', cardId: 'act-slyDeal-1', takeCardId: 'wild-any-1' }],
     );
     expect(p(s, 'a').toPlace).toEqual(['wild-any-1']);
+    rejects(s, 'a', { type: 'placeReceived', cardId: 'wild-any-1', color: 'red', setId: 'new' }, 'needs_anchor');
     s = run(s, ['a', { type: 'placeReceived', cardId: 'wild-any-1', color: 'green' }]);
-    expect(p(s, 'a').sets[0]).toMatchObject({ color: 'green', cards: ['wild-any-1'] });
+    expect(p(s, 'a').sets[0]).toMatchObject({ color: 'green', cards: ['prop-green-1', 'wild-any-1'] });
+  });
+
+  it('taking the anchor unplaces the multicolor wild left behind', () => {
+    const s = run(
+      table([{ hand: ['act-slyDeal-1'] }, { sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] }]),
+      ['a', { type: 'slyDeal', cardId: 'act-slyDeal-1', takeCardId: 'prop-red-1' }],
+    );
+    expect(p(s, 'b').sets).toEqual([]);
+    expect(p(s, 'b').toPlace).toEqual(['wild-any-1']);
   });
 });
 

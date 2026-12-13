@@ -52,9 +52,12 @@ from the table, never the hand; houses and hotels go with a Deal Breaker.
 
 Calls the spec left open, made here (easy to change):
 
-- A set made only of multicolor wilds is never complete and cannot be charged rent.
+- A multicolor wild can only go into a set that already has a real property (Adam's ruling). If that set
+  loses its last real property (paid away or stolen), the wild goes back to `toPlace` and waits until its
+  owner has a set to put it in. Rearranging can't leave a multicolor wild on its own.
 - A received plain property is placed automatically (it fits one color only). A received wild waits in
-  `toPlace` until its new owner places it; on their own turn they must place it before playing on.
+  `toPlace` until its new owner places it; on their own turn they must place it before playing on,
+  if it has anywhere to go.
 - A house or hotel received as payment goes to the receiver's bank.
 - When a set with buildings breaks, they sit aside (`looseBuildings`), can be paid away, and go onto
   the next set of a color that allows buildings when it completes.

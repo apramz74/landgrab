@@ -2,6 +2,7 @@
 
 import {
   RuleViolation,
+  canPlace,
   clone,
   check,
   currentPlayer,
@@ -140,7 +141,9 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
       const from = player.sets.find((x) => x.cards.includes(intent.cardId));
       check(from, 'not_on_table', 'That card is not in your property area');
       check(intent.setId !== from.id, 'same_set', 'The card is already in that set');
+      const unplaced = player.toPlace.length;
       removeProperty(player, intent.cardId);
+      check(player.toPlace.length === unplaced, 'needs_anchor', 'Moving that card would leave a multicolor wild on its own');
       const setId = placeProperty(s, player, intent.cardId, intent.color, intent.setId);
       ev.push({ type: 'rearranged', playerId, cardId: intent.cardId, setId });
       return;
@@ -339,7 +342,7 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
 function requireTurn(s: GameState, player: PlayerState): void {
   check(s.phase !== 'respond', 'waiting', 'Waiting for other players to respond');
   check(s.phase === 'play' && currentPlayer(s).id === player.id, 'not_your_turn', 'It is not your turn');
-  check(player.toPlace.length === 0, 'place_first', 'Place the properties you received first');
+  check(!player.toPlace.some((c) => canPlace(player, c)), 'place_first', 'Place your unplaced properties first');
 }
 
 function requirePlay(s: GameState, player: PlayerState): void {

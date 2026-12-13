@@ -80,7 +80,11 @@ export interface PlayerState {
   sets: PropertySet[];
   /** Houses and hotels whose set broke up; they go on the next set this player completes. */
   looseBuildings: CardId[];
-  /** Wild cards received (payment or a deal) that this player still has to place. */
+  /**
+   * Wilds this player owns but has not placed: received by payment or a deal, or multicolor wilds
+   * whose set lost its last real property. A multicolor wild can only be placed in a set with a
+   * real property, so it may wait here until one exists. Unplaced cards don't count toward sets.
+   */
   toPlace: CardId[];
 }
 

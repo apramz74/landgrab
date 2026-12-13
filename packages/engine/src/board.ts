@@ -108,6 +108,8 @@ export function placeProperty(
 ): SetId {
   check(COLOR_DEFS[color], 'bad_color', `Unknown color ${color}`);
   check(canBeColor(cardId, color), 'wrong_color', `${cardId} cannot be ${color}`);
+  const anchorNeeded = isAnyWild(cardId);
+  check(!(anchorNeeded && target === 'new'), 'needs_anchor', 'A multicolor wild must join a set that has a real property');
   let set: PropertySet | undefined;
   if (target === 'new') {
     set = undefined;
@@ -116,18 +118,26 @@ export function placeProperty(
     check(set, 'unknown_set', `You have no set ${target}`);
     check(set.color === color, 'wrong_color', `Set ${target} is ${set.color}, not ${color}`);
     check(set.cards.length < setSize(color), 'set_full', `Set ${target} is already full`);
+    check(!anchorNeeded || hasRealProperty(set), 'needs_anchor', 'A multicolor wild must join a set that has a real property');
   } else {
     set = player.sets
-      .filter((s) => s.color === color && s.cards.length < setSize(color))
+      .filter((s) => s.color === color && s.cards.length < setSize(color) && (!anchorNeeded || hasRealProperty(s)))
       .sort((a, b) => b.cards.length - a.cards.length)[0];
   }
   if (!set) {
+    check(!anchorNeeded, 'needs_anchor', `You have no ${color} set with room for a multicolor wild`);
     set = { id: newSetId(state), color, cards: [], house: null, hotel: null };
     player.sets.push(set);
   }
   set.cards.push(cardId);
   tidyBuildings(player);
   return set.id;
+}
+
+/** Whether a property card has somewhere legal to go in this player's area right now. */
+export function canPlace(player: PlayerState, cardId: CardId): boolean {
+  if (!isAnyWild(cardId)) return true;
+  return player.sets.some((s) => hasRealProperty(s) && s.cards.length < setSize(s.color));
 }
 
 /** Takes a property card out of whichever of the player's sets holds it. */
@@ -139,12 +149,20 @@ export function removeProperty(player: PlayerState, cardId: CardId): void {
 }
 
 /**
- * Keeps buildings legal after any change to a player's sets:
+ * Keeps sets legal after any change to a player's sets: multicolor wilds left alone are unplaced,
  * a broken or emptied set drops its buildings aside, a hotel without a house drops too,
  * and buildings set aside go onto the next complete set that can take them.
  * Empty sets are removed.
  */
 export function tidyBuildings(player: PlayerState): void {
+  // A multicolor wild needs a real property in its set. If the last one leaves, the wilds
+  // go back to their owner to place again (see canPlace) and the set is gone.
+  for (const set of player.sets) {
+    if (set.cards.length > 0 && !hasRealProperty(set)) {
+      player.toPlace.push(...set.cards);
+      set.cards = [];
+    }
+  }
   for (const set of player.sets) {
     const ok = isComplete(set) && COLOR_DEFS[set.color].allowsBuildings;
     if (!ok || !set.house) {
