@@ -102,7 +102,7 @@ The win check runs after every intent, so a third set ends the game even on anot
 ### Rulings the engine uses
 
 From the spec: house plus hotel is +7; Just Say No cancels only for the player who plays it, and
-cancels a whole doubled rent; any number of Just Say No can chain (odd cancels); Just Say No never uses a play;
+cancels a whole doubled rent; any number of Just Say No can chain (odd cancels); a Just Say No is free off your turn but uses a play on your own turn (Adam; config `jsnUsesPlayOnOwnTurn`); moving or flipping a card on your table uses a play (Adam; config `rearrangeUsesPlay`);
 win = 3 complete sets of different colors; no change on overpayment; a short payer pays everything; pay only
 from the table, never the hand; houses and hotels go with a Deal Breaker.
 

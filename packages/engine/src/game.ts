@@ -137,7 +137,8 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
       return;
     }
     case 'rearrange': {
-      requireTurn(s, player);
+      if (s.config.rearrangeUsesPlay) requirePlay(s, player);
+      else requireTurn(s, player);
       const from = player.sets.find((x) => x.cards.includes(intent.cardId));
       check(from, 'not_on_table', 'That card is not in your property area');
       check(intent.setId !== from.id, 'same_set', 'The card is already in that set');
@@ -145,6 +146,7 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
       removeProperty(player, intent.cardId);
       check(player.toPlace.length === unplaced, 'needs_anchor', 'Moving that card would leave a multicolor wild on its own');
       const setId = placeProperty(s, player, intent.cardId, intent.color, intent.setId);
+      if (s.config.rearrangeUsesPlay) usePlays(s, 1);
       ev.push({ type: 'rearranged', playerId, cardId: intent.cardId, setId });
       return;
     }
@@ -286,7 +288,10 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
     case 'justSayNo': {
       const { pending, target, side } = chainFor(s, playerId, intent.targetId);
       requireAction(intent.cardId, 'justSayNo');
+      const costsPlay = jsnCostsPlay(s, playerId);
+      if (costsPlay) check(s.playsLeft > 0, 'no_plays', 'You have used all your plays this turn');
       takeFromHand(player, intent.cardId);
+      if (costsPlay) usePlays(s, 1);
       s.discardPile.push(intent.cardId);
       target.jsnCount++;
       target.waitingOn = side === 'target' ? 'actor' : 'target';
@@ -348,6 +353,17 @@ function requireTurn(s: GameState, player: PlayerState): void {
 function requirePlay(s: GameState, player: PlayerState): void {
   requireTurn(s, player);
   check(s.playsLeft > 0, 'no_plays', 'You have used all your plays this turn');
+}
+
+/** On your own turn a Just Say No uses a play (config `jsnUsesPlayOnOwnTurn`); off your turn it is free. */
+function jsnCostsPlay(s: GameState, playerId: PlayerId): boolean {
+  return !!s.config.jsnUsesPlayOnOwnTurn && playerId === currentPlayer(s).id;
+}
+
+/** Holds a Just Say No and may play it now. */
+export function canSayNo(s: GameState, player: PlayerState): boolean {
+  if (!player.hand.some((c) => isAction(c, 'justSayNo'))) return false;
+  return !jsnCostsPlay(s, player.id) || s.playsLeft > 0;
 }
 
 function usePlays(s: GameState, n: number): void {
@@ -533,7 +549,7 @@ function settle(s: GameState, pending: PendingAction, ev: GameEvent[]): void {
       if (t.stage === 'respond' && s.config.autoAcceptWithoutJsn) {
         const askedId = t.waitingOn === 'target' ? t.playerId : pending.actor;
         const asked = getPlayer(s, askedId);
-        if (!asked.hand.some((c) => isAction(c, 'justSayNo'))) {
+        if (!canSayNo(s, asked)) {
           closeChain(s, pending, t, askedId, ev);
           changed = true;
         }

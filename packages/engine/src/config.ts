@@ -15,4 +15,6 @@ export const DEFAULT_CONFIG: GameConfig = {
   hotelReplacesHouse: data.rules.hotelReplacesHouse,
   jsnCancelsOnlyDoubling: !data.rules.jsnCancelsWholeRent,
   autoAcceptWithoutJsn: true,
+  jsnUsesPlayOnOwnTurn: true, // Adam, 2026-12-13
+  rearrangeUsesPlay: true, // Adam, 2026-12-13: flipping a two-color wild is an action
 };

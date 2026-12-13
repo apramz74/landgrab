@@ -233,15 +233,17 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     flexDirection: 'column',
     position: 'relative',
     flexShrink: 0,
-    opacity: faded ? 0.45 : 1,
     cursor: onClick ? 'pointer' : undefined,
     ...style,
   };
+  // Faded = an opaque card under a white wash (not opacity), so stacked faded cards never show through each other.
+  const wash = faded ? <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,.58)', pointerEvents: 'none', zIndex: 5 }} /> : null;
   let body: ReactNode = null;
   if (c.kind === 'action' || c.kind === 'rent') {
     return (
       <div onClick={onClick} style={frame}>
         <ActionFace id={id} w={w} />
+        {wash}
       </div>
     );
   }
@@ -251,11 +253,12 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     return (
       <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value] }}>
         <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * 0.3), fontWeight: 800 }}>
+          <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * (c.value >= 10 ? 0.22 : 0.3)), fontWeight: 800 }}>
             <Money v={c.value} m="0.55em" />
           </div>
         </div>
         <Corners v={c.value} w={w} inset={inset} />
+        {wash}
       </div>
     );
   }
@@ -322,6 +325,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     <div onClick={onClick} style={frame}>
       {body}
       {propValue && <ValueBadge v={c.value} w={w} />}
+      {wash}
     </div>
   );
 }
