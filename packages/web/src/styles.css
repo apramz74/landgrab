@@ -32,7 +32,7 @@ button { font-family: inherit; color: inherit; }
   padding: calc(env(safe-area-inset-top) + 10px) 12px 14px;
   display: flex; flex-direction: column; gap: 10px;
 }
-.dim { position: absolute; inset: 0; background: rgba(26,26,26,.45); z-index: 5; }
+.dim { position: absolute; inset: 0; background: rgba(26,26,26,.72); z-index: 5; }
 .dim.light { background: rgba(26,26,26,.2); pointer-events: none; }
 
 .row { display: flex; flex-direction: column; cursor: pointer; }
@@ -149,7 +149,7 @@ button { font-family: inherit; color: inherit; }
 .link.dark { color: #1A1A1A; }
 
 /* ---------- sheet ---------- */
-.sheetBack { position: absolute; inset: 0; background: rgba(26,26,26,.45); z-index: 20; }
+.sheetBack { position: absolute; inset: 0; background: rgba(26,26,26,.62); z-index: 20; }
 .sheet {
   position: absolute; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top) + 28px);
   z-index: 21; background: #fff; border-radius: 14px 14px 0 0;
@@ -181,7 +181,7 @@ button { font-family: inherit; color: inherit; }
 .wide:disabled { background: #D9DAD6; color: #8A8A84; }
 
 /* ---------- modal ---------- */
-.modalWrap { position: absolute; inset: 0; z-index: 30; background: rgba(26,26,26,.5); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.modalWrap { position: absolute; inset: 0; z-index: 30; background: rgba(26,26,26,.68); display: flex; align-items: center; justify-content: center; padding: 18px; }
 .modal { width: 100%; max-width: 360px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 6px 6px 0 #1A1A1A; padding: 22px 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .who { display: flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .1em; font-size: 14px; text-transform: uppercase; }
 .threat { font-size: 21px; font-weight: 700; line-height: 1.2; margin-bottom: 10px; }

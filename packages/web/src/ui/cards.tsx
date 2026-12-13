@@ -7,15 +7,15 @@ import {
   COLOR_LABEL,
   CREAM,
   DARK_COLORS,
-  GLYPHS,
   HOTEL_SVG,
   HOUSE_SVG,
   INK,
-  PIECES,
   RAINBOW,
   billTint,
+  pieceOf,
   type Piece,
 } from '../theme';
+import { PH } from '../icons';
 
 export function Svg({ markup, size, color = INK, fill = '#fff', strokeWidth = 2 }: { markup: string; size: number; color?: string; fill?: string; strokeWidth?: number }) {
   return (
@@ -34,8 +34,14 @@ export function Svg({ markup, size, color = INK, fill = '#fff', strokeWidth = 2 
   );
 }
 
-export function PieceIcon({ piece, size = 15, color = INK, fill = '#fff', strokeWidth = 2 }: { piece: Piece; size?: number; color?: string; fill?: string; strokeWidth?: number }) {
-  return <Svg markup={PIECES[piece]} size={size} color={color} fill={fill} strokeWidth={strokeWidth} />;
+/** A Phosphor (fill) icon. */
+export function Ph({ name, size, color = INK }: { name: string; size: number; color?: string }) {
+  return <svg width={size} height={size} viewBox="0 0 256 256" fill={color} style={{ flexShrink: 0, display: 'block' }} dangerouslySetInnerHTML={{ __html: PH[name] ?? '' }} />;
+}
+
+// fill and strokeWidth are kept for callers; Phosphor fill icons use one color.
+export function PieceIcon({ piece, size = 15, color = INK }: { piece: Piece | string; size?: number; color?: string; fill?: string; strokeWidth?: number }) {
+  return <Ph name={pieceOf(piece)} size={size} color={color} />;
 }
 
 const textOn = (c: Color) => (DARK_COLORS.has(c) ? '#fff' : INK);
@@ -82,10 +88,10 @@ function Band({ bg, color, h, fs, children, flip, style }: { bg: string; color: 
   );
 }
 
-function RentLadder({ color, fs }: { color: Color; fs: number }) {
+function RentLadder({ color, fs, tight }: { color: Color; fs: number; tight?: boolean }) {
   const rent = COLOR_DEFS[color].rent;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: Math.max(1, fs * 0.25), padding: `${fs * 0.7}px ${fs * 0.8}px`, fontSize: fs, fontWeight: 500, color: '#55554F' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: tight ? 0 : Math.max(1, fs * 0.25), padding: tight ? `${fs * 0.3}px ${fs * 0.8}px` : `${fs * 0.7}px ${fs * 0.8}px`, fontSize: fs, fontWeight: 500, color: '#55554F' }}>
       {rent.map((r, i) => (
         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ display: 'flex', gap: Math.max(1, fs * 0.2) }}>
@@ -100,14 +106,12 @@ function RentLadder({ color, fs }: { color: Color; fs: number }) {
   );
 }
 
-function ValueBadge({ v, w }: { v: number; w: number }) {
+function ValueBadge({ v, w, inline }: { v: number; w: number; inline?: boolean }) {
   const d = Math.round(w * 0.2);
   return (
     <div
       style={{
-        position: 'absolute',
-        left: Math.round(w * 0.06),
-        bottom: Math.round(w * 0.06),
+        ...(inline ? {} : { position: 'absolute' as const, left: Math.round(w * 0.06), bottom: Math.round(w * 0.06) }),
         minWidth: d,
         height: d,
         padding: `0 ${Math.round(d * 0.18)}px`,
@@ -164,13 +168,25 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     ...style,
   };
   let body: ReactNode = null;
-  if (c.kind === 'money') {
+  if (c.kind === 'action' || c.kind === 'rent') {
     return (
-      <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value], padding: Math.round(w * 0.06) }}>
-        <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * 0.42), fontWeight: 800 }}>
-          {c.value}
-          <span style={{ fontSize: '0.62em', marginLeft: '0.03em' }}>M</span>
+      <div onClick={onClick} style={frame}>
+        <ActionFace id={id} w={w} />
+      </div>
+    );
+  }
+  if (c.kind === 'money') {
+    const inset = Math.max(3, Math.round(w * 0.05));
+    const d = Math.round(w * 0.66);
+    return (
+      <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value] }}>
+        <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * 0.3), fontWeight: 800 }}>
+            {c.value}
+            <span style={{ fontSize: '0.55em', marginLeft: '0.03em' }}>M</span>
+          </div>
         </div>
+        <Corners v={c.value} w={w} inset={inset} />
       </div>
     );
   }
@@ -184,76 +200,140 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
       </>
     );
   } else if (c.kind === 'wild') {
+    const lfs = Math.max(6, Math.round(w * 0.085));
+    const label = (
+      <span style={{ textAlign: 'center', width: '100%', lineHeight: 1.05 }}>Property<br />wild card</span>
+    );
     if (c.colors === 'any') {
       body = (
         <>
-          <div style={{ height: band * 0.9, background: RAINBOW, borderBottom: `1.5px solid ${INK}` }} />
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fs * 1.15, fontWeight: 800, letterSpacing: '.08em' }}>WILD</div>
-          <div style={{ height: band * 0.9, background: RAINBOW, borderTop: `1.5px solid ${INK}` }} />
+          <Band bg={RAINBOW} color={INK} h={Math.round(band * 0.55)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }} />
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: fs * 0.4, padding: '0 6px', textAlign: 'center' }}>
+            <div style={{ fontSize: fs, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', lineHeight: 1.1 }}>Property<br />wild card</div>
+            {w >= 110 && <div style={{ fontSize: Math.round(w * 0.075), color: '#55554F', lineHeight: 1.25 }}>Counts as any color. Joins a set that already has a property.</div>}
+          </div>
+          <Band bg={RAINBOW} color={INK} h={Math.round(band * 0.55)} fs={lfs} style={{ borderTop: `1.5px solid ${INK}` }} />
         </>
       );
     } else {
       const [a, b] = asColor && c.colors[1] === asColor ? [c.colors[1], c.colors[0]] : [c.colors[0], c.colors[1]];
+      const ladder = showRent && w >= 78;
+      const half = (col: Color, flip: boolean) => (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', transform: flip ? 'rotate(180deg)' : undefined, borderTop: flip ? `1.5px solid ${INK}` : undefined, minHeight: 0, overflow: 'hidden' }}>
+          <Band bg={COLOR_HEX[col]} color={textOn(col)} h={Math.round(band * (ladder ? 0.6 : 0.75))} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}`, alignItems: 'center', padding: '0 3px' }}>
+            {label}
+          </Band>
+          {ladder && <RentLadder color={col} fs={Math.max(7, Math.round(w * 0.07))} tight />}
+        </div>
+      );
       body = (
         <>
-          <Band bg={COLOR_HEX[a!]} color={textOn(a!)} h={band} fs={fs} style={{ borderBottom: `1.5px solid ${INK}` }}>
-            Wild
-          </Band>
-          <div style={{ flex: 1 }} />
-          <Band bg={COLOR_HEX[b!]} color={textOn(b!)} h={band} fs={fs} flip style={{ borderBottom: `1.5px solid ${INK}` }}>
-            Wild
-          </Band>
+          {half(a!, false)}
+          {half(b!, true)}
         </>
       );
     }
-  } else if (c.kind === 'rent') {
-    const d = Math.round(w * 0.3);
-    const dots =
-      c.colors === 'any' ? (
-        <div style={{ width: d * 1.2, height: d * 1.2, borderRadius: d, background: `conic-gradient(${['#7B3F2A', '#AEDBF0', '#C2187A', '#E8892B', '#D7262E', '#F5E12E', '#1F9A4C', '#1E4C9A', '#1A1A1A', '#C6E3BE', '#7B3F2A'].join(',')})`, border: `1.5px solid ${INK}` }} />
-      ) : (
-        <div style={{ display: 'flex' }}>
-          {c.colors.map((col, i) => (
-            <div key={col} style={{ width: d, height: d, borderRadius: d, background: COLOR_HEX[col], border: `1.5px solid ${INK}`, marginLeft: i ? -d * 0.3 : 0 }} />
-          ))}
-        </div>
-      );
-    body = (
-      <>
-        <Band bg={INK} color="#fff" h={band} fs={fs}>
-          Rent
-        </Band>
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{dots}</div>
-        <ValueBadge v={c.value} w={w} />
-      </>
-    );
-  } else if (c.kind === 'action') {
-    const building = c.action === 'house' || c.action === 'hotel';
-    const icon =
-      c.action === 'house' ? (
-        <span dangerouslySetInnerHTML={{ __html: HOUSE_SVG(glyph * 1.2) }} />
-      ) : c.action === 'hotel' ? (
-        <span dangerouslySetInnerHTML={{ __html: HOTEL_SVG(glyph * 1.2) }} />
-      ) : c.action === 'doubleRent' ? (
-        <span style={{ fontSize: glyph * 0.95, fontWeight: 800 }}>×2</span>
-      ) : (
-        <Svg markup={GLYPHS[c.action] ?? ''} size={glyph} strokeWidth={1.8} />
-      );
-    body = (
-      <>
-        <Band bg={building ? CREAM : INK} color={building ? INK : '#fff'} h={band} fs={fs} style={building ? { borderBottom: `1.5px solid ${INK}` } : undefined}>
-          {c.referenceName}
-        </Band>
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: building ? CREAM : '#fff', paddingBottom: w * 0.08 }}>{icon}</div>
-        <ValueBadge v={c.value} w={w} />
-      </>
-    );
   }
   const propValue = showValue && (c.kind === 'property' || c.kind === 'wild') && c.value > 0;
   return (
     <div onClick={onClick} style={frame}>
       {body}
       {propValue && <ValueBadge v={c.value} w={w} />}
+    </div>
+  );
+}
+
+function Corners({ v, w, inset }: { v: number; w: number; inset: number }) {
+  const o = inset - Math.round(w * 0.03);
+  return (
+    <>
+      <div style={{ position: 'absolute', left: o, top: o, transform: 'scale(0.8)', transformOrigin: 'top left' }}>
+        <ValueBadge v={v} w={w} inline />
+      </div>
+      <div style={{ position: 'absolute', right: o, bottom: o, transform: 'rotate(180deg) scale(0.8)', transformOrigin: 'bottom right', translate: '-100% -100%' }}>
+        <ValueBadge v={v} w={w} inline />
+      </div>
+    </>
+  );
+}
+
+const CIRCLE_NAME: Record<string, string> = {
+  passGo: 'PASS GO',
+  dealBreaker: 'DEAL BREAKER',
+  justSayNo: 'JUST SAY NO!',
+  slyDeal: 'SLY DEAL',
+  forcedDeal: 'FORCED DEAL',
+  debtCollector: 'DEBT COLLECTOR',
+  birthday: "IT'S MY BIRTHDAY",
+  doubleRent: 'DOUBLE THE RENT!',
+  house: 'HOUSE',
+  hotel: 'HOTEL',
+};
+
+const EFFECT: Record<string, string> = {
+  passGo: 'Draw 2 extra cards.',
+  dealBreaker: 'Steal a full set of properties, buildings and all.',
+  justSayNo: 'Cancel an action played against you.',
+  slyDeal: "Steal a property that isn't part of a full set.",
+  forcedDeal: "Swap a property with another player's. Not from a full set.",
+  debtCollector: 'Make one player pay you 5M.',
+  birthday: 'Every player pays you 2M.',
+  doubleRent: 'Play with a rent card to double it.',
+  house: 'Add to a full set: +3M rent. Not rail or utility.',
+  hotel: 'Add to a full set with a house: +4M rent. Not rail or utility.',
+};
+
+const RAINBOW_RING = `conic-gradient(${['#7B3F2A', '#AEDBF0', '#C2187A', '#E8892B', '#D7262E', '#F5E12E', '#1F9A4C', '#1E4C9A', '#1A1A1A', '#C6E3BE']
+  .map((c, i) => `${c} ${i * 36}deg ${(i + 1) * 36}deg`)
+  .join(',')})`;
+
+/** Action and rent cards, after the real deck's layout: tinted by value, framed, "ACTION CARD",
+ *  a big circle with the name, the effect underneath (on big cards), value in two corners. */
+export function ActionFace({ id, w }: { id: CardId; w: number }) {
+  const c = card(id);
+  if (c.kind !== 'action' && c.kind !== 'rent') return null;
+  const inset = Math.max(3, Math.round(w * 0.05));
+  const d = Math.round(w * 0.7);
+  const big = w >= 120;
+  const ring = Math.max(5, Math.round(d * 0.17));
+  let circle: ReactNode;
+  let effect: string;
+  if (c.kind === 'rent') {
+    const bg = c.colors === 'any' ? RAINBOW_RING : `linear-gradient(180deg, ${COLOR_HEX[c.colors[0]!]} 50%, ${COLOR_HEX[c.colors[1]!]} 50%)`;
+    circle = (
+      <div style={{ width: d, height: d, borderRadius: d, background: bg, border: `${big ? 3 : 1.5}px solid ${INK}`, padding: ring, display: 'flex' }}>
+        <div style={{ flex: 1, borderRadius: d, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(d * 0.2), fontWeight: 800, letterSpacing: '.02em' }}>RENT</div>
+      </div>
+    );
+    effect = c.colors === 'any' ? 'One player pays you rent for one of your sets.' : 'Everyone pays you rent for one of your sets in these colors.';
+  } else {
+    const a = c.action;
+    const name = CIRCLE_NAME[a] ?? c.referenceName.toUpperCase();
+    const icon =
+      a === 'house' || a === 'hotel' ? (
+        <span style={{ display: 'flex' }} dangerouslySetInnerHTML={{ __html: (a === 'house' ? HOUSE_SVG : HOTEL_SVG)(Math.round(d * 0.4)) }} />
+      ) : a === 'passGo' || a === 'birthday' ? (
+        <Ph name={a} size={Math.round(d * 0.3)} color={a === 'passGo' ? '#D7262E' : INK} />
+      ) : null;
+    const long = name.length > 10;
+    circle = (
+      <div style={{ width: d, height: d, borderRadius: d, background: '#fff', border: `${big ? 3 : 1.5}px solid ${INK}`, display: 'flex', flexDirection: icon && a === 'passGo' ? 'column-reverse' : 'column', alignItems: 'center', justifyContent: 'center', gap: Math.round(d * 0.03), padding: Math.round(d * 0.1), textAlign: 'center' }}>
+        {icon}
+        <span style={{ fontSize: Math.round(d * (icon ? (long ? 0.12 : 0.17) : long ? 0.15 : 0.2)), fontWeight: 800, lineHeight: 1.02, letterSpacing: '.01em' }}>{name}</span>
+      </div>
+    );
+    effect = EFFECT[a] ?? '';
+  }
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: billTint(c.value) }}>
+      <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: Math.round(w * 0.06) }}>
+        <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap' }}>ACTION CARD</div>
+        {circle}
+        {big && (
+          <div style={{ fontSize: Math.round(w * 0.058), fontWeight: 500, textAlign: 'center', lineHeight: 1.2, padding: `${Math.round(w * 0.04)}px ${Math.round(w * 0.2)}px 0` }}>{effect}</div>
+        )}
+      </div>
+      <Corners v={c.value} w={w} inset={inset} />
     </div>
   );
 }

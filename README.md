@@ -39,6 +39,8 @@ the game). The `•••` button top right has New game, Change players and CPU
 
 `npm run build:single -w @landgrab/web` makes one self-contained HTML file (fonts inlined) for sharing a test build.
 
+Icons are [Phosphor Icons](https://phosphoricons.com) (fill weight, MIT license), copied into `src/icons.ts`.
+
 ## How the engine works
 
 ```ts

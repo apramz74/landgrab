@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { card, isPropertyCard, type GameEvent, type PlayerId, type PlayerState } from '@landgrab/engine';
 import { YOU, type Notice as StoreNotice, type Seat } from '../game/store';
-import { COLOR_LABEL, GLYPHS } from '../theme';
-import { Bill, HandCard, PieceIcon, Svg, cardName } from './cards';
+import { COLOR_LABEL } from '../theme';
+import { Bill, HandCard, Ph, PieceIcon, cardName } from './cards';
 
 interface Item {
   id: number;
@@ -64,7 +64,7 @@ export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => S
         vis: e.cardIds.length ? fan(e.cardIds) : null,
       });
     } else if (e.type === 'justSayNo') {
-      out.push({ by: seatOf(e.playerId), text: `${Nm(e.playerId)} said no!`, vis: <Svg markup={GLYPHS.justSayNo!} size={34} strokeWidth={2.2} color="#D7262E" /> });
+      out.push({ by: seatOf(e.playerId), text: `${Nm(e.playerId)} said no!`, vis: <Ph name="justSayNo" size={34} color="#D7262E" /> });
     }
   }
   return out;

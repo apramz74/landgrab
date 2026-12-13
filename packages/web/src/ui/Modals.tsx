@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { GLYPHS, PIECE_LIST, type Piece } from '../theme';
+import { PIECE_LIST, type Piece } from '../theme';
 import type { Seat, Settings } from '../game/store';
-import { PieceIcon, Svg } from './cards';
+import { PieceIcon, Ph } from './cards';
 
 /** Just Say No prompt, design D: one big red button, letting it go is a quiet link. */
 export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: string; onNo: () => void; onLetGo: () => void }) {
@@ -14,7 +14,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
         </div>
         <div className="threat">{line}</div>
         <button className="redBtn" onClick={onNo}>
-          <Svg markup={GLYPHS.justSayNo!} size={50} color="#fff" strokeWidth={2.4} />
+          <Ph name="justSayNo" size={54} color="#fff" />
           SAY NO
         </button>
         <button className="link dark" onClick={onLetGo}>

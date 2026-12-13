@@ -49,29 +49,15 @@ export const billTint = (v: number) => BILL_TINT[v] ?? '#EEE';
 
 export const CREAM = '#EDEAC4';
 
-/** Player pieces: classic game-token shapes, drawn as original 24x24 line icons. */
-export const PIECES = {
-  hat: '<path d="M3 18.5h18"/><path d="M7 18.5V5.5h10v13"/><path d="M7 14.5h10"/>',
-  car: '<path d="M3 15.5h18v-3l-3-1.2-3-4.3H8.5l-3.2 4.3L3 12.5z"/><circle cx="7.5" cy="16.5" r="2" fill="currentFill"/><circle cx="16.5" cy="16.5" r="2" fill="currentFill"/>',
-  dog: '<path d="M6.5 5.5 3 11l3.5 1.5M17.5 5.5 21 11l-3.5 1.5"/><path d="M6.5 5.5h11V13a5.5 5.5 0 0 1-11 0z"/><circle cx="10" cy="10" r=".6"/><circle cx="14" cy="10" r=".6"/><path d="M11 14h2l-1 1.2z"/>',
-  boot: '<path d="M7 3h6v9l5 2a3 3 0 0 1 2 3v3H7z"/><path d="M7 16.5h13"/>',
-  boat: '<path d="M3 15h18l-3 5H6z"/><path d="M12 3v12"/><path d="M12 4.5 18 13h-6"/>',
-} as const;
-export type Piece = keyof typeof PIECES;
-export const PIECE_LIST = Object.keys(PIECES) as Piece[];
+import { PH } from './icons';
 
-/** Action card glyphs (24x24 line icons). */
-export const GLYPHS: Record<string, string> = {
-  slyDeal: '<path d="M4 12h12M12 7l5 5-5 5"/><path d="M20 5v14"/>',
-  passGo: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-  justSayNo: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
-  forcedDeal: '<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>',
-  dealBreaker: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M13 5l-3 6 4 2-2 6"/>',
-  debtCollector: '<rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
-  birthday: '<path d="M4.5 20h15v-8h-15z"/><path d="M4.5 15.5c2.5 1.6 5 1.6 7.5 0s5-1.6 7.5 0"/><path d="M12 12V8.5"/><path d="M12 4c1.2 1.1 1.2 2.3 0 3.2-1.2-.9-1.2-2.1 0-3.2z"/>',
-};
+/** Player pieces: classic game-token shapes, from Phosphor (fill). The top hat has no Phosphor icon, so a horse stands in. */
+export const PIECE_LIST = ['car', 'dog', 'boot', 'boat', 'horse'] as const;
+export type Piece = (typeof PIECE_LIST)[number];
+export const pieceOf = (p: string): Piece => ((PIECE_LIST as readonly string[]).includes(p) ? (p as Piece) : 'horse');
 
-export const HOUSE_SVG = (size: number) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 22"><path d="M12 1.5L22.5 10H19.5V20.5H4.5V10H1.5Z" fill="#1F9A4C" stroke="#1A1A1A" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
-export const HOTEL_SVG = (size: number) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 22"><path d="M3 20.5V7.5L8 4h8l5 3.5v13H14v-5h-4v5z" fill="#D7262E" stroke="#1A1A1A" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+/** A Phosphor icon as an SVG string, for places that set innerHTML. */
+export const phSvg = (name: string, size: number, color: string) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 256 256" fill="${color}" style="display:block">${PH[name] ?? ''}</svg>`;
+export const HOUSE_SVG = (size: number) => phSvg('house', size, '#1F9A4C');
+export const HOTEL_SVG = (size: number) => phSvg('hotel', size, '#D7262E');
