@@ -292,7 +292,7 @@ button { font-family: inherit; color: inherit; }
 .spotGrid { display: grid; justify-content: space-between; row-gap: 12px; }
 .spotCol { display: flex; flex-direction: column; }
 .spotEmpty { color: #8A8A84; font-size: 14px; letter-spacing: .06em; text-align: center; padding: 30px 0; }
-.spotBank { display: flex; gap: 8px; align-items: flex-start; }
+.spotBank { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .spotBank .emptyBill { border: 1.5px dashed #8A8A84; border-radius: 4px; }
 /* Detailed view stacks (Adam): first card straight, cards on top slightly askew; narrow dark grey hard shadow. */
 .spotCol > div { box-shadow: 2px 2px 0 #6B6B66; }

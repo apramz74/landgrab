@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { FlatBroke, bankGroups } from './Board';
+import { FlatBroke, Sideways, bankGroups, bankedCards } from './Board';
 import { Bill, HandCard, PieceIcon, headerH } from './cards';
 
 export interface SheetProps {
@@ -60,7 +60,10 @@ export function Sheet(props: SheetProps) {
   const cw = Math.floor((width - 32 - 20) / 3);
   const groups = bankGroups(p.bank);
   // Bills share the width but never grow past a set size (Adam).
-  const pileW = groups.length ? Math.min(104, (width - 32 - 10 * (groups.length - 1)) / groups.length) : 0;
+  // Banked action cards lie sideways at the piles' height, so each takes about 0.76 of a pile's width.
+  const nBanked = bankedCards(p.bank).length;
+  const nItems = groups.length + nBanked;
+  const pileW = nItems ? Math.min(104, (width - 32 - 10 * (nItems - 1)) / (groups.length + nBanked * 0.76)) : 0;
   const pileH = Math.min(64, Math.round(pileW * 0.55));
   const rows = layoutRows(p.sets);
 
@@ -167,8 +170,8 @@ export function Sheet(props: SheetProps) {
           </div>
         )}
         <div className="sheetBody">
-          {groups.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke big />}
-          {groups.length > 0 && (
+          {p.bank.length === 0 && p.sets.length + p.toPlace.length + p.looseBuildings.length === 0 && <FlatBroke big />}
+          {p.bank.length > 0 && (
             <div className="piles">
               {groups.map(([v, ids]) => {
                 const picked = ids.filter((id) => selected?.has(id)).length;
@@ -197,6 +200,19 @@ export function Sheet(props: SheetProps) {
                       );
                     })}
                   </div>
+                );
+              })}
+              {bankedCards(p.bank).map((id) => {
+                const can = selectable ? selectable(id) : false;
+                return (
+                  <Sideways
+                    key={id}
+                    id={id}
+                    h={pileH}
+                    selected={selected?.has(id)}
+                    onClick={can ? () => props.onTap?.(id) : undefined}
+                    style={{ opacity: selectable && !can ? 0.4 : 1 }}
+                  />
                 );
               })}
             </div>
