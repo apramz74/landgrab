@@ -122,18 +122,55 @@ function Band({ bg, color, h, fs, children, flip, style }: { bg: string; color: 
   );
 }
 
+/** A fan of n tiny property cards (color band on top, count on the front card), like the real rent tables. */
+function Fan({ n, color, u }: { n: number; color: Color; u: number }) {
+  const h = Math.round(u * 1.38);
+  const step = u * 0.36;
+  const wTot = u + (n - 1) * step + (n > 1 ? u * 0.12 : 0);
+  return (
+    <span style={{ position: 'relative', display: 'inline-block', width: wTot, height: h + 2, flexShrink: 0 }}>
+      {Array.from({ length: n }, (_, k) => {
+        const back = n - 1 - k; // 0 = front card
+        return (
+          <span
+            key={k}
+            style={{
+              position: 'absolute',
+              left: wTot - u - back * step,
+              top: 1,
+              width: u,
+              height: h,
+              border: `1px solid ${INK}`,
+              borderRadius: Math.max(1.5, u * 0.18),
+              background: '#fff',
+              overflow: 'hidden',
+              transform: back ? `rotate(${-9 * back}deg)` : undefined,
+              transformOrigin: '50% 100%',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <span style={{ height: Math.round(h * 0.28), background: COLOR_HEX[color], borderBottom: `1px solid ${INK}`, flexShrink: 0 }} />
+            {!back && (
+              <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.max(5, u * 0.62), fontWeight: 700, color: INK, lineHeight: 1 }}>{n}</span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function RentLadder({ color, fs, tight }: { color: Color; fs: number; tight?: boolean }) {
   const rent = COLOR_DEFS[color].rent;
+  const u = tight ? fs * 1.05 : fs * 1.15;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: tight ? 0 : Math.max(1, fs * 0.25), padding: tight ? `${fs * 0.3}px ${fs * 0.8}px` : `${fs * 0.7}px ${fs * 0.8}px`, fontSize: fs, fontWeight: 500, color: '#55554F', lineHeight: tight ? 1.15 : undefined }}>
+    <div style={{ flex: tight ? 1 : undefined, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: tight ? Math.max(1, fs * 0.15) : Math.max(2, fs * 0.45), padding: tight ? `${fs * 0.3}px ${fs * 0.45}px` : `${fs * 0.8}px ${fs * 0.8}px`, fontSize: fs, minWidth: 0 }}>
       {rent.map((r, i) => (
-        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ display: 'flex', gap: Math.max(1, fs * 0.2) }}>
-            {Array.from({ length: i + 1 }, (_, k) => (
-              <span key={k} style={{ width: fs * 0.5, height: fs * 0.7, border: `1px solid #8A8A84`, borderRadius: 1, display: 'inline-block' }} />
-            ))}
-          </span>
-          <span style={{ fontWeight: 700, color: INK }}><Money v={r} /></span>
+        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: fs * 0.25 }}>
+          <Fan n={i + 1} color={color} u={u} />
+          <span style={{ flex: 1, minWidth: fs * 0.6, borderBottom: '1.5px dotted #8A8A84', alignSelf: 'center', height: 0 }} />
+          <span style={{ fontWeight: 700, color: INK, lineHeight: 1 }}><Money v={r} /></span>
         </div>
       ))}
     </div>
@@ -254,18 +291,28 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     } else {
       const [a, b] = asColor && c.colors[1] === asColor ? [c.colors[1], c.colors[0]] : [c.colors[0], c.colors[1]];
       const ladder = showRent && w >= 78;
-      const half = (col: Color, flip: boolean) => (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', transform: flip ? 'rotate(180deg)' : undefined, borderTop: flip ? `1.5px solid ${INK}` : undefined, minHeight: 0, overflow: 'hidden' }}>
-          <Band bg={COLOR_HEX[col]} color={textOn(col)} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }}>
-            {label}
-          </Band>
-          {ladder && <RentLadder color={col} fs={Math.max(6.5, w * 0.07)} tight />}
-        </div>
-      );
+      const lfs2 = Math.max(6.5, w * 0.08);
+      // Like the real card: top band, the two rent tables side by side (the second one upside down), bottom band flipped.
       body = (
         <>
-          {half(a!, false)}
-          {half(b!, true)}
+          <Band bg={COLOR_HEX[a!]} color={textOn(a!)} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }}>
+            {label}
+          </Band>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+            {ladder && (
+              <>
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', transform: 'rotate(180deg)' }}>
+                  <RentLadder color={b!} fs={lfs2} tight />
+                </div>
+                <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
+                  <RentLadder color={a!} fs={lfs2} tight />
+                </div>
+              </>
+            )}
+          </div>
+          <Band bg={COLOR_HEX[b!]} color={textOn(b!)} h={headerH(w)} fs={lfs} flip style={{ borderBottom: `1.5px solid ${INK}` }}>
+            {label}
+          </Band>
         </>
       );
     }
