@@ -7,7 +7,7 @@ Original property names and art; no official branding.
 
 | Package | What it is | Phase |
 | --- | --- | --- |
-| `packages/engine` | The rules engine: pure TypeScript, no UI or network code | 1 (this) |
+| `packages/engine` | The rules engine: pure TypeScript, no UI or network code | 1 |
 | `packages/web` | The iPhone web app, played against CPU opponents | 2 |
 | `packages/server` | Game rooms, invites and realtime play | 3 |
 
@@ -18,6 +18,28 @@ npm install
 npm test          # Vitest: rule tests plus 40 seeded random games
 npm run typecheck
 ```
+
+## Play it (phase 2: you against 1 to 4 CPUs)
+
+```sh
+npm install
+npm run dev       # http://localhost:5173, and on your phone at the Network address it prints
+npm run build     # static site in packages/web/dist (no server needed)
+```
+
+Everything runs in the browser: the engine, the CPU players and the save (localStorage, so a reload keeps
+the game). The `•••` button top right has New game, Change players and CPU speed.
+
+`packages/web` is React + Vite. Where things live:
+
+- `src/game/cpu.ts`: CPU players. They pick one move at a time from `legalIntents()` with simple scoring.
+  `test/cpu.test.ts` plays whole CPU-only games to check they always finish.
+- `src/game/store.ts`: runs a game, plays CPU moves on a timer, saves to localStorage.
+- `src/ui/`: board rows, hand tray, card-play popup, player picker, detail sheet (view, pay, steal), Just Say No prompt.
+
+`npm run build:single -w @landgrab/web` makes one self-contained HTML file (fonts inlined) for sharing a test build.
+
+Icons are [Phosphor Icons](https://phosphoricons.com) (fill weight, MIT license), copied into `src/icons.ts`.
 
 ## How the engine works
 

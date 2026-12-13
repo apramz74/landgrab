@@ -1,0 +1,143 @@
+// Runs a game in the browser: holds the engine state, applies your intents, and plays the CPUs
+// on a timer so you can watch each move. The game is saved to localStorage, so a reload keeps it.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
+import { PIECE_LIST, type Piece } from '../theme';
+import { cpuIntent, nextActor, playersWithPlacements } from './cpu';
+
+export const YOU = 'you';
+const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica'];
+const SAVE_KEY = 'landgrab.v1';
+
+export interface Seat {
+  id: PlayerId;
+  name: string;
+  piece: Piece;
+  cpu: boolean;
+}
+
+export interface Saved {
+  state: GameState;
+  seats: Seat[];
+}
+
+export interface Settings {
+  opponents: number;
+  piece: Piece;
+  /** Milliseconds between CPU moves. */
+  speed: number;
+  /** Board rows show property names, counts and rent instead of the compact summary. */
+  detailed?: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = { opponents: 3, piece: 'boat', speed: 900 };
+
+export function newGame(settings: Settings, seed = Math.floor(Math.random() * 2 ** 31)): Saved {
+  const otherPieces = PIECE_LIST.filter((p) => p !== settings.piece);
+  const seats: Seat[] = [
+    ...CPU_NAMES.slice(0, settings.opponents).map((name, i) => ({
+      id: `cpu${i + 1}`,
+      name,
+      piece: otherPieces[i]!,
+      cpu: true,
+    })),
+    { id: YOU, name: 'You', piece: settings.piece, cpu: false },
+  ];
+  // You sit last so your row is the bottom one; who starts is still random.
+  const state = createGame({ players: seats.map((s) => ({ id: s.id, name: s.name })), seed });
+  return { state, seats };
+}
+
+function load<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode or full: the game just won't survive a reload */
+  }
+}
+
+export interface Notice {
+  id: number;
+  events: GameEvent[];
+  by: PlayerId;
+}
+
+export function useGame() {
+  const [settings, setSettingsState] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Settings>(`${SAVE_KEY}.settings`) }));
+  const [game, setGame] = useState<Saved | null>(() => load<Saved>(`${SAVE_KEY}.game`));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const noticeId = useRef(0);
+
+  useEffect(() => {
+    if (game) save(`${SAVE_KEY}.game`, game);
+    else localStorage.removeItem(`${SAVE_KEY}.game`);
+  }, [game]);
+
+  const setSettings = useCallback((s: Settings) => {
+    setSettingsState(s);
+    save(`${SAVE_KEY}.settings`, s);
+  }, []);
+
+  const gameRef = useRef(game);
+  gameRef.current = game;
+
+  const run = useCallback((by: PlayerId, intent: Intent): boolean => {
+    const g = gameRef.current;
+    if (!g) return false;
+    const r = apply(g.state, by, intent);
+    if (!r.ok) {
+      console.warn('Rejected', by, intent, r.error);
+      if (by === YOU) setError(r.error.message);
+      return false;
+    }
+    const next = { ...g, state: r.state };
+    gameRef.current = next;
+    setGame(next);
+    setNotice({ id: ++noticeId.current, events: r.events, by });
+    return true;
+  }, []);
+
+  /** Your own move. */
+  const act = useCallback((intent: Intent) => {
+    setError(null);
+    run(YOU, intent);
+  }, [run]);
+
+  // CPU loop: whenever a CPU has to act, wait a beat, then let it move.
+  const state = game?.state;
+  const seats = game?.seats;
+  useEffect(() => {
+    if (!state || !seats || state.phase === 'gameOver') return;
+    const isCpu = (id: PlayerId) => seats.find((s) => s.id === id)?.cpu;
+    const placing = playersWithPlacements(state).find(isCpu);
+    const who = placing ?? nextActor(state);
+    if (!who || !isCpu(who)) return;
+    const t = setTimeout(() => {
+      const intent = cpuIntent(state, who);
+      if (intent) run(who, intent);
+      else console.warn('CPU stuck', who, state);
+    }, settings.speed);
+    return () => clearTimeout(t);
+  }, [state, seats, run, settings.speed]);
+
+  const start = useCallback((s: Settings) => {
+    setSettings(s);
+    setNotice(null);
+    setGame(newGame(s));
+  }, [setSettings]);
+
+  const quit = useCallback(() => setGame(null), []);
+
+  return { game, settings, setSettings, act, start, quit, notice, error, clearError: () => setError(null) };
+}
