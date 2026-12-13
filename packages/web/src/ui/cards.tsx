@@ -53,7 +53,7 @@ export function cardName(id: CardId): string {
     case 'property':
       return c.name;
     case 'wild':
-      return c.colors === 'any' ? 'Any-color wild' : `${COLOR_LABEL[c.colors[0]]}/${COLOR_LABEL[c.colors[1]]} wild`;
+      return c.colors === 'any' ? 'Any-color wild' : `${COLOR_LABEL[c.colors[0]!]}/${COLOR_LABEL[c.colors[1]!]} wild`;
     case 'action':
       return c.referenceName;
     case 'rent':
