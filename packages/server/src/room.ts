@@ -16,7 +16,7 @@ import {
   type PlayerId,
 } from '@landgrab/engine';
 import { isDeviceId, type StatEvent } from './stats';
-import { NAME_MAX, PIECES, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
+import { NAME_MAX, PIECES, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -57,7 +57,8 @@ function cleanName(name: unknown, fallback: string): string {
 }
 
 function freePiece(room: RoomData, want: unknown, exceptId?: PlayerId): string {
-  const taken = new Set(room.seats.filter((s) => s.id !== exceptId).map((s) => s.piece));
+  const taken = new Set(room.seats.filter((s) => s.id !== exceptId).map((s) => renamedPiece(s.piece)));
+  if (typeof want === 'string') want = renamedPiece(want);
   if (typeof want === 'string' && (PIECES as readonly string[]).includes(want) && !taken.has(want)) return want;
   return PIECES.find((p) => !taken.has(p)) ?? PIECES[0];
 }

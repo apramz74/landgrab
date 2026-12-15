@@ -327,7 +327,7 @@ function names(list: string[]): string {
 
 /** Joining from a link or a typed code: the invitation card, then your name and piece. */
 function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }: { room: RoomInfo; code: string; profile: Profile; setProfile: (p: Profile) => void; canJoin: boolean; onJoin: (p: Profile) => void; onBack: () => void }) {
-  const taken = new Set(room.seats.map((s) => s.piece));
+  const taken = new Set(room.seats.map((s) => pieceOf(s.piece)));
   const piece = taken.has(profile.piece) ? PIECE_LIST.find((p) => !taken.has(p))! : profile.piece;
   const host = room.seats.find((s) => s.id === room.hostId);
   const fresh = room.seats.length === 0; // you're the host of a brand-new game

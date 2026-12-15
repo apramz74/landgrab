@@ -52,9 +52,11 @@ export const CREAM = '#EDEAC4';
 import { PH } from './icons';
 
 /** Player pieces: simple classic game-token shapes, from Phosphor (fill). The first five are the originals; Adam picked the rest (2026-12-14). */
-export const PIECE_LIST = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'lighthouse', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
+export const PIECE_LIST = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'avocado', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
 export type Piece = (typeof PIECE_LIST)[number];
-export const pieceOf = (p: string): Piece => ((PIECE_LIST as readonly string[]).includes(p) ? (p as Piece) : 'horse');
+/** Old piece names that were replaced, so saved profiles and running rooms still show a piece. */
+const RENAMED: Record<string, Piece> = { lighthouse: 'avocado' };
+export const pieceOf = (p: string): Piece => RENAMED[p] ?? ((PIECE_LIST as readonly string[]).includes(p) ? (p as Piece) : 'horse');
 
 /** A Phosphor icon as an SVG string, for places that set innerHTML. */
 export const phSvg = (name: string, size: number, color: string) =>
