@@ -20,10 +20,10 @@ export function bankedCards(bank: CardId[]): CardId[] {
 }
 
 /** A card turned sideways, like a card banked on a real table. `h` is its height on screen (the card's width). */
-export function Sideways({ id, h, selected, faded, onClick, style, 'data-table': dt }: { id: CardId; h: number; selected?: boolean; faded?: boolean; onClick?: () => void; style?: React.CSSProperties; 'data-table'?: string }) {
+export function Sideways({ id, h, selected, faded, onClick, style }: { id: CardId; h: number; selected?: boolean; faded?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
   const w = Math.round((h * 112) / 81);
   return (
-    <div data-table={dt} onClick={onClick} style={{ position: 'relative', width: w, height: h, flex: 'none', cursor: onClick ? 'pointer' : undefined, ...style }}>
+    <div onClick={onClick} style={{ position: 'relative', width: w, height: h, flex: 'none', cursor: onClick ? 'pointer' : undefined, ...style }}>
       <div style={{ position: 'absolute', left: (w - h) / 2, top: (h - w) / 2, transform: 'rotate(-90deg)' }}>
         <HandCard id={id} w={h} selected={selected} faded={faded} />
       </div>
@@ -199,7 +199,6 @@ export function Spotlight({
         {ids.map((c, i) => (
           <div
             key={c}
-            data-table={c}
             className="slot"
             style={i ? { marginTop: isOpen ? 8 : reveal - ch } : undefined}
             onClick={
@@ -248,14 +247,12 @@ export function Spotlight({
           {groups.map(([v, cs]) => (
             <div key={v} style={{ position: 'relative', width: billW, height: 44 + 6 * (cs.length - 1) }}>
               {cs.map((c, i) => (
-                <div key={c} data-table={c} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }}>
-                  <Bill v={v} w={billW} h={44} fs={18} />
-                </div>
+                <Bill key={c} v={v} w={billW} h={44} fs={18} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }} />
               ))}
             </div>
           ))}
           {bankedCards(p.bank).map((c) => (
-            <Sideways key={c} data-table={c} id={c} h={cw} onClick={onView ? () => onView(c) : undefined} />
+            <Sideways key={c} id={c} h={cw} onClick={onView ? () => onView(c) : undefined} />
           ))}
         </div>
       )}

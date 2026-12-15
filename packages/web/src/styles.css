@@ -482,9 +482,3 @@ button { font-family: inherit; color: inherit; }
   .winnerCard .rays { animation: none; }
   .confetti { display: none; }
 }
-
-/* PROTOTYPE: card-play animation picker */
-.fxPick { position: absolute; right: 10px; top: calc(env(safe-area-inset-top) + 52px); z-index: 5; display: flex; gap: 0; border: 1.5px solid #1A1A1A; border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 2px 2px 0 #1A1A1A; }
-.fxPick button { width: 30px; height: 28px; border: 0; background: #fff; font: 800 13px Jost, sans-serif; color: #1A1A1A; padding: 0; }
-.fxPick button + button { border-left: 1.5px solid #1A1A1A; }
-.fxPick button.on { background: #1A1A1A; color: #fff; }
