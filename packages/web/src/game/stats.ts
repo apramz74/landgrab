@@ -1,6 +1,7 @@
 // Usage stats: tells the server when the app opens and when a game against CPUs starts or ends
 // (those run on the phone, so the server can't see them). Online games are counted by the server itself.
-// Nothing personal is sent: the device id is random, made up here, and kept in localStorage.
+// The device id is random, made up here, and kept in localStorage; the stats page groups a player's
+// visits and games by it, labelled with the name they typed for online games (if any).
 // Also loads Cloudflare Web Analytics (cookieless page views and visitors) on the live site.
 
 const MODE = import.meta.env.MODE;
@@ -13,7 +14,7 @@ export function newStatId(): string {
   return crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-function deviceId(): string | null {
+export function deviceId(): string | null {
   try {
     let id = localStorage.getItem(DEVICE_KEY);
     if (!id) localStorage.setItem(DEVICE_KEY, (id = newStatId()));
@@ -36,7 +37,14 @@ export function sendStat(body: Record<string, unknown>) {
 export function startStats() {
   if (!ON) return;
   const device = deviceId();
-  if (device) sendStat({ t: 'visit', device });
+  // The name typed for online games, if any, so the stats page can show who this is.
+  let name: string | undefined;
+  try {
+    name = (JSON.parse(localStorage.getItem('landgrab.v1.profile') ?? '{}') as { name?: string }).name?.trim() || undefined;
+  } catch {
+    /* no saved name */
+  }
+  if (device) sendStat({ t: 'visit', device, ...(name ? { name } : {}) });
   if (import.meta.env.PROD && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
     const s = document.createElement('script');
     s.defer = true;

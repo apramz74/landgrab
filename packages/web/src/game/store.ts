@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
 import { PIECE_LIST, type Piece } from '../theme';
 import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
-import { newStatId, sendStat } from './stats';
+import { deviceId, newStatId, sendStat } from './stats';
 
 export const YOU = 'you';
 const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica'];
@@ -136,7 +136,7 @@ export function useGame() {
     setSettings(s);
     setNotice(null);
     const g = newGame(s);
-    sendStat({ t: 'start', id: g.statId, players: g.seats.length });
+    sendStat({ t: 'start', id: g.statId, players: g.seats.length, device: deviceId() });
     setGame(g);
   }, [setSettings]);
 

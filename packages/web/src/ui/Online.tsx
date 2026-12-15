@@ -8,6 +8,7 @@ import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
 import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo, type RoomStatus } from '@landgrab/server';
 import { useSettings, type Seat } from '../game/store';
+import { deviceId } from '../game/stats';
 import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
 import { COLOR_HEX, RAINBOW, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
@@ -410,7 +411,7 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
     const p = saved.current;
     if (!autoJoin || joined.current || o.link !== 'open' || !room || o.you || room.seats.length > 0 || !p.name.trim()) return;
     joined.current = true;
-    o.send({ t: 'join', name: p.name.trim(), piece: p.piece });
+    o.send({ t: 'join', name: p.name.trim(), piece: p.piece, device: deviceId() ?? undefined });
   }, [autoJoin, o, room]);
 
   const seats: Seat[] = useMemo(
@@ -509,7 +510,7 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
           canJoin={o.link === 'open'}
           onJoin={(p) => {
             saveProfile(p);
-            o.send({ t: 'join', ...p });
+            o.send({ t: 'join', ...p, device: deviceId() ?? undefined });
           }}
           onBack={onHome}
         />

@@ -13,7 +13,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
 import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, takeStats, type RoomData } from './room';
-import { parseBeacon, statsPage, type StatEvent } from './stats';
+import { deviceLabel, isDeviceId, parseBeacon, playerPage, statsPage, type StatEvent } from './stats';
 import { Stats } from './statsStore';
 
 export { Stats };
@@ -82,8 +82,17 @@ export default {
     if (url.pathname === '/stats') {
       const key = url.searchParams.get('key') ?? '';
       if (!env.STATS_KEY || !sameKey(key, env.STATS_KEY)) return new Response('Not found', { status: 404 });
-      const summary = await env.STATS.get(env.STATS.idFromName('global')).summary();
-      return new Response(statsPage(summary), {
+      const stats = env.STATS.get(env.STATS.idFromName('global'));
+      const player = url.searchParams.get('player');
+      let html: string;
+      if (player !== null) {
+        const p = isDeviceId(player) ? await stats.player(player) : null;
+        if (!p) return new Response('No such player', { status: 404 });
+        html = playerPage(p, key);
+      } else {
+        html = statsPage(await stats.summary(), key);
+      }
+      return new Response(html, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
       });
     }
@@ -97,6 +106,12 @@ export default {
         /* not JSON */
       }
       if (!e) return new Response('Bad event', { status: 400 });
+      if (e.t === 'visit') {
+        e.label = deviceLabel(req.headers.get('User-Agent') ?? '');
+        const cf = req.cf as { city?: string; region?: string; country?: string } | undefined;
+        const place = [cf?.city, cf?.region, cf?.country].filter(Boolean).join(', ');
+        if (place) e.place = place;
+      }
       ctx.waitUntil(recordStat(env, e));
       return new Response(null, { status: 204 });
     }
@@ -207,7 +222,7 @@ export class Room extends DurableObject<Env> {
       if (msg.t === 'join') {
         if (att.playerId) return;
         const token = crypto.randomUUID();
-        const you = join(room, msg.name, msg.piece, token);
+        const you = join(room, msg.name, msg.piece, token, msg.device);
         ws.serializeAttachment({ playerId: you } satisfies Attachment);
         this.send(ws, { t: 'welcome', you, token });
       } else {

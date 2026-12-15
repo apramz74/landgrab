@@ -15,7 +15,7 @@ import {
   type GameState,
   type PlayerId,
 } from '@landgrab/engine';
-import type { StatEvent } from './stats';
+import { isDeviceId, type StatEvent } from './stats';
 import { NAME_MAX, PIECES, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
@@ -32,6 +32,8 @@ export interface RoomData {
   touchedAt: number;
   /** The current game, for usage stats: which of its start and finish have been reported. */
   stat?: { id: string; started: boolean; finished: boolean };
+  /** Seat id → the random browser id that took it, for usage stats. Server-side only. */
+  devices?: Record<PlayerId, string>;
 }
 
 export class RoomError extends Error {
@@ -69,12 +71,13 @@ function hostOnly(room: RoomData, by: PlayerId) {
 }
 
 /** Takes a new seat. Returns the seat id and the secret token for rejoining. */
-export function join(room: RoomData, name: string, piece: string, token: string): PlayerId {
+export function join(room: RoomData, name: string, piece: string, token: string, device?: unknown): PlayerId {
   lobbyOnly(room);
   if (room.seats.length >= MAX_PLAYERS) throw new RoomError('full', `This game is full (${MAX_PLAYERS} players).`);
   const id = `p${++room.seq}`;
   room.seats.push({ id, name: cleanName(name, `Player ${room.seats.length + 1}`), piece: freePiece(room, piece), cpu: false });
   room.tokens[token] = id;
+  if (isDeviceId(device)) (room.devices ??= {})[id] = device;
   if (!room.hostId) room.hostId = id;
   return id;
 }
@@ -231,12 +234,16 @@ export function takeStats(room: RoomData): StatEvent[] {
   const out: StatEvent[] = [];
   if (!st.started) {
     st.started = true;
-    out.push({ t: 'start', id: st.id, mode: 'online', players: room.seats.length, humans: room.seats.filter((s) => !s.cpu).length });
+    const people = room.seats.flatMap((s) => {
+      const device = !s.cpu ? room.devices?.[s.id] : undefined;
+      return device ? [{ device, seat: s.id, name: s.name }] : [];
+    });
+    out.push({ t: 'start', id: st.id, mode: 'online', players: room.seats.length, humans: room.seats.filter((s) => !s.cpu).length, people });
   }
   if (g.phase === 'gameOver' && !st.finished) {
     st.finished = true;
     const w = room.seats.find((s) => s.id === g.winner);
-    out.push({ t: 'finish', id: st.id, won: !!w && !w.cpu, turns: g.turnNumber });
+    out.push({ t: 'finish', id: st.id, won: !!w && !w.cpu, turns: g.turnNumber, winner: g.winner ?? undefined });
   }
   return out;
 }
