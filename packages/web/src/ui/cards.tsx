@@ -63,12 +63,12 @@ export function cardName(id: CardId): string {
   }
 }
 
-/** Landgrab's own currency mark (Adam picked it): an L with two bars, set before every amount. */
-export function LMark({ size = '0.78em' }: { size?: string }) {
+/** Wheel & Deal's own currency mark (Adam picked it, option J): a rounded W with one bar, set before every amount. */
+export function WMark({ size = '0.8em' }: { size?: string }) {
   return (
-    <svg viewBox="0 0 10 14" style={{ height: size, width: 'auto', marginRight: '0.06em', verticalAlign: '-0.06em', flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square">
-      <path d="M3.5 1.5V12.5H9" />
-      <path d="M1 5.6H6.6M1 8.6H6.6" strokeWidth="1.5" />
+    <svg viewBox="0 0 14 14" style={{ height: size, width: 'auto', marginRight: '0.08em', verticalAlign: '-0.06em', flexShrink: 0, overflow: 'visible' }} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+      <path d="M1.2 2.5C1.8 7 2.6 11.8 3.9 11.8C5.2 11.8 5.8 5 7 5C8.2 5 8.8 11.8 10.1 11.8C11.4 11.8 12.2 7 12.8 2.5" />
+      <path d="M1 7.5H13" strokeWidth="1.2" />
     </svg>
   );
 }
@@ -77,7 +77,7 @@ export function LMark({ size = '0.78em' }: { size?: string }) {
 export function Money({ v, m = '0.62em' }: { v: number | string; m?: string }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'baseline', whiteSpace: 'nowrap' }}>
-      <LMark />
+      <WMark />
       {v}
       <span style={{ fontSize: m, marginLeft: '0.03em' }}>M</span>
     </span>
