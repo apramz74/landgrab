@@ -6,9 +6,9 @@ import { flushSync } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
-import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo } from '@landgrab/server';
+import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo, type RoomStatus } from '@landgrab/server';
 import { useSettings, type Seat } from '../game/store';
-import { createRoom, iceUrl, lastRoom, loadProfile, saveProfile, useOnline, type Profile } from '../game/online';
+import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
 import { COLOR_HEX, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
 import { Game, type VoiceControls } from './App';
@@ -165,10 +165,56 @@ function CardPicker({ onHost, onJoin, busy }: { onHost: () => void; onJoin: () =
   );
 }
 
+type GameRow = { code: string; status?: RoomStatus };
+const ORDER = (r: GameRow) => (!r.status ? 2 : r.status.waitingOn?.you ? 0 : r.status.state === 'playing' ? 1 : r.status.state === 'lobby' ? 2 : 3);
+
+/** Every game you're seated in, with its status fetched from the server; games you've left or that expired drop off. */
+function useMyGames(): GameRow[] {
+  const [rows, setRows] = useState<GameRow[]>(() => myRooms().map((code) => ({ code })));
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      Promise.all(myRooms().map(async (code) => ({ code, status: await roomStatus(code) }))).then((all) => {
+        if (!live) return;
+        const kept = all.filter((r) => r.status !== null).map((r) => ({ code: r.code, status: r.status ?? undefined }));
+        // Waiting on you first, then games in play, the lobby, finished; recent first within each.
+        setRows(kept.map((r, i) => ({ r, i })).sort((x, y) => ORDER(x.r) - ORDER(y.r) || x.i - y.i).map((x) => x.r));
+      });
+    void load();
+    const onShow = () => document.visibilityState === 'visible' && void load();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, []);
+  return rows;
+}
+
+function GameStatus({ s }: { s: RoomStatus }) {
+  if (s.waitingOn?.you) return <span className="gameTag on">Your turn</span>;
+  if (s.waitingOn) return <span className="gameTag"><span className="nm">{s.waitingOn.name}</span>'s turn</span>;
+  if (s.state === 'lobby') return <span className="gameTag dashed">In lobby</span>;
+  return <span className="gameTag">Game over</span>;
+}
+
+/** Overlapping piece badges, yours first. */
+function PieceRow({ pieces }: { pieces: string[] }) {
+  return (
+    <span className="pieceRow">
+      {pieces.map((p, i) => (
+        <span key={i} className="pc" style={{ zIndex: pieces.length - i }}>
+          <PieceIcon piece={p} size={13} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Home({ onHost, onJoinCode, onRoom, onLocal }: { onHost: (code: string) => void; onJoinCode: () => void; onRoom: (code: string) => void; onLocal: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const back = lastRoom();
+  const games = useMyGames();
   const host = async () => {
     if (busy) return;
     setBusy(true);
@@ -181,19 +227,33 @@ export function Home({ onHost, onJoinCode, onRoom, onLocal }: { onHost: (code: s
       setBusy(false);
     }
   };
+  // With games to list, the Host/Join deck shrinks to make room for them (Adam picked layout A).
+  const small = games.length > 0;
   return (
-    <div className="setup home">
+    <div className={`setup home${small ? ' withGames' : ''}`}>
       <Logo />
-      <div style={{ flex: 1 }} />
-      <CardPicker onHost={host} onJoin={onJoinCode} busy={busy} />
-      <div style={{ flex: 1 }} />
+      {!small && <div style={{ flex: 1 }} />}
+      <div className="fanWrap">
+        <CardPicker onHost={host} onJoin={onJoinCode} busy={busy} />
+      </div>
       {err && <div className="errNote">{err}</div>}
-      {back && (
-        <button className="link dark" onClick={() => onRoom(back)}>
-          Back to game {back}
-        </button>
+      {small && (
+        <div>
+          <div className="label">Your games</div>
+          <div className="gameRows">
+            {games.map(({ code, status }) => (
+              <button key={code} className="hard gameRow" onClick={() => onRoom(code)}>
+                <span className="code">{code}</span>
+                {status && <PieceRow pieces={status.pieces} />}
+                {status && <GameStatus s={status} />}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      <button className="link dark" onClick={onLocal}>
+      <div style={{ flex: 1 }} />
+      <button className="tertiary" onClick={onLocal}>
+        <Ph name="robot" size={18} />
         Practice vs CPU
       </button>
     </div>

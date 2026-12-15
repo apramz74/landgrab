@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
-import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from '../src/room';
+import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, statusFor, type RoomData } from '../src/room';
 
 const none = new Set<string>();
 
@@ -111,6 +111,20 @@ describe('game', () => {
     room.game!.phase = 'gameOver';
     handle(room, ids[1]!, { t: 'again' });
     expect(room.seats.map((s) => s.id)).toEqual([ids[1], ids[2]]);
+  });
+});
+
+describe('status', () => {
+  it('tells a seated player the state, pieces (theirs first) and who the game waits on', () => {
+    const { room, ids } = lobby(2);
+    expect(statusFor(room, 'nope')).toBeNull();
+    expect(statusFor(room, 'tok1')).toMatchObject({ state: 'lobby', host: false, waitingOn: null });
+    expect(statusFor(room, 'tok1')!.pieces[0]).toBe(room.seats[1]!.piece);
+    handle(room, ids[0]!, { t: 'start' });
+    const next = nextActor(room.game!)!;
+    const tok = next === ids[0] ? 'tok0' : 'tok1';
+    expect(statusFor(room, tok)).toMatchObject({ state: 'playing', waitingOn: { you: true } });
+    expect(statusFor(room, tok === 'tok0' ? 'tok1' : 'tok0')!.waitingOn).toMatchObject({ you: false });
   });
 });
 

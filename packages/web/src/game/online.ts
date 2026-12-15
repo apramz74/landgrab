@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Intent } from '@landgrab/engine';
-import type { ClientMsg, RoomInfo, RoomNotice, RtcSignal, ServerMsg } from '@landgrab/server';
+import type { ClientMsg, RoomInfo, RoomNotice, RoomStatus, RtcSignal, ServerMsg } from '@landgrab/server';
 import type { PlayerView } from '@landgrab/engine';
 import { pieceOf, type Piece } from '../theme';
 import { FakeSocket, demoCreateRoom } from './demo';
@@ -63,6 +63,30 @@ function saveToken(code: string, token: string | null) {
 export function lastRoom(): string | null {
   const entries = Object.entries(rooms()).sort((a, b) => b[1].at - a[1].at);
   return entries[0]?.[0] ?? null;
+}
+
+/** Every game you're seated in, most recent first. */
+export function myRooms(): string[] {
+  return Object.entries(rooms())
+    .sort((a, b) => b[1].at - a[1].at)
+    .map(([code]) => code);
+}
+
+/** A game's status for the home screen. Null when you're no longer seated there or it's gone (and it's forgotten);
+ *  undefined when the server couldn't be reached (keep it, show it without status). */
+export async function roomStatus(code: string): Promise<RoomStatus | null | undefined> {
+  const token = tokenFor(code);
+  if (!token || DEMO) return undefined;
+  try {
+    const res = await fetch(`/api/rooms/${code}/status?token=${encodeURIComponent(token)}`);
+    if (res.status === 404) {
+      forgetRoom(code);
+      return null;
+    }
+    return res.ok ? ((await res.json()) as RoomStatus) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function forgetRoom(code: string) {

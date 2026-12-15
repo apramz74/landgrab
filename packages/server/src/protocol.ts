@@ -79,3 +79,15 @@ export const isCode = (s: string) => s.length === CODE_LENGTH && [...s].every((c
 /** Same order as the web app's PIECE_LIST. Each seat in a room has a different one. */
 export const PIECES = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'lighthouse', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
 export const NAME_MAX = 12;
+
+/** A seated player's at-a-glance view of a room, for the home screen's "Your games" list. */
+export interface RoomStatus {
+  code: string;
+  /** lobby: waiting to start; playing; over: someone won. */
+  state: 'lobby' | 'playing' | 'over';
+  /** Every seat's piece, yours first. */
+  pieces: string[];
+  /** Who the game is waiting on (null in the lobby or once it's over). */
+  waitingOn: { name: string; you: boolean } | null;
+  host: boolean;
+}
