@@ -267,7 +267,10 @@ export function FlatBroke({ big }: { big?: boolean } = {}) {
       <svg width={big ? 200 : 100} height={big ? 140 : 70} viewBox="30 10 200 150" fill="none" stroke="#1A1A1A" strokeWidth="2.6" strokeLinecap="round">
         <rect x="50" y="70" width="160" height="84" rx="6" stroke="#8A8A84" strokeDasharray="6 5" />
         <rect x="60" y="80" width="140" height="64" rx="3" stroke="#B5B5AE" strokeDasharray="3 4" />
-        <path d="M106 104V126H117 M101 112H112 M101 118H112" stroke="#B5B5AE" strokeWidth="3.4" strokeLinecap="square" />
+        <g transform="translate(92 98) scale(2.1)" stroke="#B5B5AE" strokeWidth="1.7">
+          <path d="M1.2 2.5C1.8 7 2.6 11.8 3.9 11.8C5.2 11.8 5.8 5 7 5C8.2 5 8.8 11.8 10.1 11.8C11.4 11.8 12.2 7 12.8 2.5" />
+          <path d="M1 7.5H13" strokeWidth="1.2" />
+        </g>
         <text x="143" y="126" textAnchor="middle" fontFamily="Jost" fontWeight="800" fontSize="34" fill="#B5B5AE" stroke="none">
           0<tspan fontSize="20">M</tspan>
         </text>
