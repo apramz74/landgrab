@@ -8,7 +8,8 @@ describe('beacons', () => {
   it('accepts visits and CPU game starts and finishes', () => {
     expect(parseBeacon({ t: 'visit', device: UUID })).toEqual({ t: 'visit', device: UUID });
     expect(parseBeacon({ t: 'start', id: UUID, players: 4 })).toEqual({ t: 'start', id: `cpu-${UUID}`, mode: 'cpu', players: 4, humans: 1 });
-    expect(parseBeacon({ t: 'finish', id: UUID, won: true, turns: 31 })).toEqual({ t: 'finish', id: `cpu-${UUID}`, won: true, turns: 31 });
+    expect(parseBeacon({ t: 'start', id: UUID, players: 4, device: UUID })).toMatchObject({ people: [{ device: UUID, seat: 'you' }] });
+    expect(parseBeacon({ t: 'finish', id: UUID, won: true, turns: 31 })).toEqual({ t: 'finish', id: `cpu-${UUID}`, won: true, turns: 31, winner: 'you' });
   });
 
   it('refuses anything else', () => {
@@ -20,21 +21,29 @@ describe('beacons', () => {
 describe('online game stats', () => {
   it('reports a start once, then a finish once', () => {
     const room = newRoom('ABCD', 0);
-    const a = join(room, 'A', 'car', 't1');
+    const a = join(room, 'A', 'car', 't1', UUID);
     join(room, 'B', 'dog', 't2');
     handle(room, a, { t: 'addCpu' });
     expect(takeStats(room)).toEqual([]);
     handle(room, a, { t: 'start' });
     const [start] = takeStats(room);
-    expect(start).toMatchObject({ t: 'start', mode: 'online', players: 3, humans: 2 });
+    expect(start).toMatchObject({ t: 'start', mode: 'online', players: 3, humans: 2, people: [{ device: UUID, seat: a, name: 'A' }] });
     expect(takeStats(room)).toEqual([]);
     room.game = { ...room.game!, phase: 'gameOver', winner: a, turnNumber: 20 };
-    expect(takeStats(room)).toEqual([{ t: 'finish', id: (start as { id: string }).id, won: true, turns: 20 }]);
+    expect(takeStats(room)).toEqual([{ t: 'finish', id: (start as { id: string }).id, won: true, turns: 20, winner: a }]);
     expect(takeStats(room)).toEqual([]);
   });
 });
 
 it('stats page escapes nothing it shouldn’t and renders empty', () => {
-  const html = statsPage({ days: [], total: { visitors: 0, games: 0, cpu: 0, online: 0, finished: 0, humanWins: 0, avgPlayers: null, avgMinutes: null, avgTurns: null } });
+  const html = statsPage({ players: [], days: [], total: { visitors: 0, games: 0, cpu: 0, online: 0, finished: 0, humanWins: 0, avgPlayers: null, avgMinutes: null, avgTurns: null } });
   expect(html).toContain('Nothing yet');
+});
+
+it('labels devices and names players', async () => {
+  const { deviceLabel, playerName } = await import('../src/stats');
+  expect(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')).toBe('iPhone Safari');
+  expect(deviceLabel('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36')).toBe('Android Chrome');
+  expect(playerName({ device: UUID, name: null, label: 'iPhone Safari', place: 'Los Angeles, California, US' })).toBe('iPhone Safari, Los Angeles #3f1c');
+  expect(playerName({ device: UUID, name: 'Adam', label: 'iPhone Safari', place: null })).toBe('Adam #3f1c');
 });

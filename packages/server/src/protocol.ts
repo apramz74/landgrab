@@ -41,7 +41,7 @@ export interface RoomNotice {
 
 export type ClientMsg =
   /** Take a seat (lobby only). The reply is `welcome` with the token to rejoin with. */
-  | { t: 'join'; name: string; piece: string }
+  | { t: 'join'; name: string; piece: string; /** Random id of the player's browser, for usage stats. */ device?: string }
   /** Change your own name or piece (lobby only). */
   | { t: 'seat'; name: string; piece: string }
   /** Host: add or remove a CPU seat, or remove a player (lobby only). */
