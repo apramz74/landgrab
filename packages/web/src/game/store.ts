@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
-import { PIECE_LIST, type Piece } from '../theme';
+import { PIECE_LIST, pieceOf, type Piece } from '../theme';
 import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
 import { deviceId, newStatId, sendStat } from './stats';
 
@@ -155,7 +155,10 @@ export function useGame() {
 
 /** Board view and CPU speed, shared by local and online games. */
 export function useSettings() {
-  const [settings, set] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Settings>(`${SAVE_KEY}.settings`) }));
+  const [settings, set] = useState<Settings>(() => {
+    const st = { ...DEFAULT_SETTINGS, ...load<Settings>(`${SAVE_KEY}.settings`) };
+    return { ...st, piece: pieceOf(st.piece) };
+  });
   const setSettings = useCallback((s: Settings) => {
     set(s);
     save(`${SAVE_KEY}.settings`, s);
