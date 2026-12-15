@@ -77,9 +77,8 @@ button { font-family: inherit; color: inherit; }
   position: absolute; right: 12px; top: calc(env(safe-area-inset-top) + 12px); /* centered on the 30px rail tabs */
   z-index: 4; /* above the sticky rail (3), below the dim (5) */ width: 34px; height: 26px; border-radius: 5px;
   border: 1.5px solid #1A1A1A; background: #fff;
-  display: flex; align-items: center; justify-content: center; gap: 3px;
+  display: flex; align-items: center; justify-content: center; padding: 0;
 }
-.menuBtn i { width: 4px; height: 4px; border-radius: 2px; background: #1A1A1A; }
 /* Voice chat: mic button left of the menu, same size and frame. */
 .micBtn {
   position: absolute; right: 54px; top: calc(env(safe-area-inset-top) + 12px);
