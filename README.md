@@ -35,6 +35,9 @@ For working on the app with hot reload, also run `npm run dev -w @landgrab/web`;
   back in your seat. The home screen offers "Back to game ABCD". Players who are away get a no-signal mark by their name.
 - **Leaving** in the lobby frees your seat; mid-game a CPU takes over your seat so the others can finish.
 - Rooms are deleted after a week with no moves.
+- **Voice chat** (in a game, not the lobby): the mic button left of the menu joins voice; tapping it again mutes and
+  unmutes; **Leave voice** is in the menu. Player tabs at the top get a mic badge for everyone in voice (red slash when
+  muted) and a green ring while they talk. A green dot on the mic button means friends are already in voice.
 
 `packages/server` is a Cloudflare Worker with one Durable Object per room (SQLite-backed, which the Workers free plan allows):
 
@@ -45,6 +48,15 @@ For working on the app with hot reload, also run `npm run dev -w @landgrab/web`;
   hibernation, storage, an alarm for CPU moves and for clearing old rooms).
 - `test/live.mjs`: three players and a CPU play a full game over real WebSockets against `wrangler dev`, including a
   dropped connection and a rejoin: `npx wrangler dev --var CPU_DELAY_MS:20` then `node test/live.mjs`.
+
+Voice chat (`packages/web/src/game/voice.ts`): each phone sends its mic straight to the others in voice (WebRTC, a
+full mesh, fine for 5 players). The room passes along the setup messages (`rtc`) and tracks who is in voice per
+connection (`voice`); nothing about voice is saved. For each pair the player with the smaller id makes the offer and
+restarts a connection that fails. iPhone Safari stops the mic when the phone locks; coming back gets the mic again and
+reconnects. `GET /api/rooms/:code/ice?token=…` gives connection servers: Cloudflare STUN by default, plus Cloudflare
+TURN relays when the Worker has the secrets `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` (Cloudflare dashboard → Realtime →
+TURN → create key; 1,000 GB a month free). Without them voice works on most networks; with them it also works on
+networks that block direct connections.
 
 The CPU players now live in the engine (`packages/engine/src/cpu.ts`) so the server can run CPU seats too.
 

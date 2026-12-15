@@ -3,7 +3,7 @@
 // "friends" are bots that join the lobby, play their turns, and now and then drop out and come back.
 
 import { cpuIntent, nextActor, playersWithPlacements, type PlayerId } from '@landgrab/engine';
-import type { ClientMsg, ServerMsg } from '@landgrab/server';
+import type { ClientMsg, ServerMsg, VoiceState } from '@landgrab/server';
 import { CODE_ALPHABET } from '@landgrab/server';
 import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from '../../../server/src/room';
 
@@ -59,7 +59,9 @@ function online(sim: Sim): Set<PlayerId> {
 function broadcast(sim: Sim) {
   persist(sim);
   const on = online(sim);
-  for (const c of sim.clients) c.deliver(snapshotFor(sim.room, c.playerId, on));
+  const voice = new Map<PlayerId, VoiceState>();
+  for (const c of sim.clients) if (c.playerId && c.voice) voice.set(c.playerId, c.voice);
+  for (const c of sim.clients) c.deliver(snapshotFor(sim.room, c.playerId, on, voice));
 }
 
 /** Bots and CPU seats move one at a time, a beat apart, like people would. */
@@ -168,6 +170,8 @@ export class FakeSocket {
   onmessage: ((e: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
   playerId: PlayerId | null = null;
+  /** Voice chat state; the bots never join voice, so there is nobody to connect to. */
+  voice: VoiceState | null = null;
   private sim: Sim;
 
   constructor(url: string) {
@@ -191,6 +195,11 @@ export class FakeSocket {
   send(raw: string) {
     const msg = JSON.parse(raw) as ClientMsg;
     const sim = this.sim;
+    if (msg.t === 'voice') {
+      this.voice = msg.state;
+      return broadcast(sim);
+    }
+    if (msg.t === 'rtc') return;
     try {
       if (msg.t === 'join') {
         if (this.playerId) return;

@@ -27,7 +27,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
   );
 }
 
-export function MenuModal({ settings, online, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; online: { code: string } | null; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
+export function MenuModal({ settings, online, onLeaveVoice = null, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
   const speeds: [string, number][] = [
     ['Slow', 1600],
@@ -53,6 +53,16 @@ export function MenuModal({ settings, online, onSpeed, onDetailed, onNew, onHome
                 </button>
               ))}
             </div>
+          </>
+        )}
+        {onLeaveVoice && (
+          <>
+            <div className="label" style={{ textAlign: 'left' }}>
+              Voice
+            </div>
+            <button className="hard" onClick={onLeaveVoice}>
+              Leave voice
+            </button>
           </>
         )}
         <div className="label" style={{ textAlign: 'left' }}>

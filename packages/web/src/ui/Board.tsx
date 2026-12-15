@@ -104,24 +104,48 @@ export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer;
  * Detailed board view (layout B, Adam): a rail with one tab per player, and a spotlight that shows
  * the chosen player's table with cards at the same size as your hand.
  */
-export function Rail({ players, seatOf, current, selected, deciding, onSelect }: { players: PublicPlayer[]; seatOf: (id: string) => Seat; current: string; selected: string; deciding: Set<string>; onSelect: (id: string) => void }) {
+/** Voice chat marks for the rail: who is in voice (live or muted) and who is talking. */
+export interface RailVoice {
+  inVoice: ReadonlyMap<string, 'on' | 'muted'>;
+  talking: ReadonlySet<string>;
+}
+
+export function Rail({ players, seatOf, current, selected, deciding, onSelect, voice }: { players: PublicPlayer[]; seatOf: (id: string) => Seat; current: string; selected: string; deciding: Set<string>; onSelect: (id: string) => void; voice?: RailVoice }) {
   return (
-    <div className="rail">
+    <div className={`rail${voice ? ' withMic' : ''}`}>
       {players.map((p) => {
         const seat = seatOf(p.id);
         const turn = p.id === current;
+        const v = voice?.inVoice.get(p.id);
+        const talking = !!v && v === 'on' && !!voice?.talking.has(p.id);
         return (
-          <button key={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}`} onClick={() => onSelect(p.id)}>
+          <button key={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
             <span className="rn">
               <PieceIcon piece={seat.piece} size={13} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
               {seat.name}
               {seat.offline && <Ph name="wifiSlash" size={12} color={turn ? '#fff' : '#8A8A84'} />}
               {deciding.has(p.id) && <Dots />}
             </span>
+            {v && (
+              <span className={`vBadge${talking ? ' talk' : ''}`} aria-label={v === 'muted' ? 'In voice, muted' : 'In voice'}>
+                <MicIcon size={9} color={talking ? '#fff' : '#1A1A1A'} muted={v === 'muted'} />
+              </span>
+            )}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/** A microphone; `muted` adds the red slash. */
+export function MicIcon({ size, color, muted = false }: { size: number; color: string; muted?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={size < 12 ? 3 : 2.4} strokeLinecap="round" style={{ display: 'block', flexShrink: 0 }}>
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill={muted ? 'none' : color} />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
+      {muted && <path d="M3.5 3.5l17 17" stroke="#D7262E" strokeWidth={size < 12 ? 3.4 : 2.6} />}
+    </svg>
   );
 }
 

@@ -15,7 +15,7 @@ import {
   type GameState,
   type PlayerId,
 } from '@landgrab/engine';
-import { NAME_MAX, PIECES, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type ServerMsg } from './protocol';
+import { NAME_MAX, PIECES, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -187,17 +187,21 @@ export function cpuStep(room: RoomData): boolean {
   return true;
 }
 
-export function roomInfo(room: RoomData, online: Set<PlayerId>): RoomInfo {
+/** `voice` is who is in voice chat right now; it lives on the connections, not in the saved room. */
+export function roomInfo(room: RoomData, online: Set<PlayerId>, voice?: Map<PlayerId, VoiceState>): RoomInfo {
   return {
     code: room.code,
     hostId: room.hostId,
-    seats: room.seats.map((s) => ({ ...s, online: s.cpu || online.has(s.id) })),
+    seats: room.seats.map((s) => {
+      const v = !s.cpu && online.has(s.id) ? voice?.get(s.id) : undefined;
+      return { ...s, online: s.cpu || online.has(s.id), ...(v ? { voice: v } : {}) };
+    }),
     started: !!room.game,
   };
 }
 
-export function snapshotFor(room: RoomData, you: PlayerId | null, online: Set<PlayerId>): ServerMsg {
+export function snapshotFor(room: RoomData, you: PlayerId | null, online: Set<PlayerId>, voice?: Map<PlayerId, VoiceState>): ServerMsg {
   const seated = you && room.seats.some((s) => s.id === you) ? you : null;
   const game = room.game && seated ? { view: viewFor(room.game, seated), legal: legalIntents(room.game, seated) } : null;
-  return { t: 'snapshot', you: seated, room: roomInfo(room, online), game, notice: game ? room.notice : null };
+  return { t: 'snapshot', you: seated, room: roomInfo(room, online, voice), game, notice: game ? room.notice : null };
 }

@@ -16,7 +16,8 @@ import { DiscardSheet } from './Discard';
 import { Notices } from './Notices';
 import { YOU, useGame, type Notice, type Seat, type Settings } from '../game/store';
 import type { Link } from '../game/online';
-import { PlayerRow, Dots, Rail, Spotlight } from './Board';
+import { PlayerRow, Dots, MicIcon, Rail, Spotlight } from './Board';
+import type { VoiceSnapshot } from '../game/voice';
 import { CardPlay, SetButton, popupControlsH } from './CardPlay';
 import { HandCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
@@ -90,11 +91,40 @@ export interface Table {
   notice: Notice | null;
   settings: Settings;
   setSettings: (s: Settings) => void;
-  online: null | { code: string; host: boolean; hostName: string; link: Link; leave: () => void };
+  online: null | { code: string; host: boolean; hostName: string; link: Link; leave: () => void; voice: VoiceControls | null };
   /** After a win. Online, only the host can (it goes back to the lobby). */
   playAgain: (() => void) | null;
   newGame: (() => void) | null;
   goHome: () => void;
+}
+
+/** Voice chat, online games only. */
+export interface VoiceControls extends VoiceSnapshot {
+  /** Everyone in voice, by the room (you included). */
+  inVoice: ReadonlyMap<PlayerId, 'on' | 'muted'>;
+  join: () => void;
+  setMuted: (muted: boolean) => void;
+  leave: () => void;
+  clearError: () => void;
+}
+
+function MicButton({ v }: { v: VoiceControls }) {
+  const st = v.status;
+  const othersIn = [...v.inVoice.keys()].length > 0;
+  return (
+    <button
+      className={`micBtn${st === 'on' ? ' on' : ''}${st === 'joining' ? ' joining' : ''}`}
+      aria-label={st === 'off' ? 'Join voice chat' : st === 'muted' ? 'Unmute' : st === 'on' ? 'Mute' : 'Joining voice'}
+      onClick={() => {
+        if (st === 'off') v.join();
+        else if (st === 'on') v.setMuted(true);
+        else if (st === 'muted') v.setMuted(false);
+      }}
+    >
+      <MicIcon size={15} color={st === 'on' ? '#fff' : '#1A1A1A'} muted={st === 'muted'} />
+      {st === 'off' && othersIn && <span className="dot" />}
+    </button>
+  );
 }
 
 export function Game({ t }: { t: Table }) {
@@ -108,6 +138,27 @@ export function Game({ t }: { t: Table }) {
   const [mode, setMode] = useState<Mode>(IDLE);
   const [sel, setSel] = useState<Set<CardId>>(new Set());
   const [menu, setMenu] = useState(false);
+  const voice = t.online?.voice ?? null;
+  // A quick note on each change: "You joined voice", "You're muted", "Mic on".
+  const vs = voice?.status ?? 'off';
+  const prevVs = useRef(vs);
+  const [voiceFlash, setVoiceFlash] = useState<null | 'joined' | 'muted' | 'unmuted'>(null);
+  useEffect(() => {
+    const prev = prevVs.current;
+    prevVs.current = vs;
+    const k = vs === 'on' ? (prev === 'muted' ? 'unmuted' : 'joined') : vs === 'muted' ? 'muted' : null;
+    setVoiceFlash(k);
+    if (!k) return;
+    const t = setTimeout(() => setVoiceFlash(null), 1600);
+    return () => clearTimeout(t);
+  }, [vs]);
+  const voiceError = voice?.error ?? null;
+  const clearVoiceError = voice?.clearError;
+  useEffect(() => {
+    if (!voiceError || !clearVoiceError) return;
+    const t = setTimeout(clearVoiceError, 4000);
+    return () => clearTimeout(t);
+  }, [voiceError, clearVoiceError]);
   const [laterPlace, setLaterPlace] = useState<Set<CardId>>(new Set());
   // The zoomed card shrinks on short screens so the popup's buttons always fit.
   const boardRef = useRef<HTMLDivElement>(null);
@@ -560,7 +611,7 @@ export function Game({ t }: { t: Table }) {
         <div className="board" ref={scrollRef} onScroll={!g.settings.summary ? onBoardScroll : undefined}>
           {!g.settings.summary ? (
             <>
-              <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={inView ?? view.players[0]!.id} deciding={deciding} onSelect={(id) => jumpTo(id)} />
+              <Rail players={view.players} seatOf={seatOf} current={view.currentPlayer} selected={inView ?? view.players[0]!.id} deciding={deciding} onSelect={(id) => jumpTo(id)} voice={voice ? { inVoice: voice.inVoice, talking: voice.talking } : undefined} />
               {view.players.map((p, i) => (
                 <div key={p.id} data-spot={p.id} className="spotSection" >
                   <Spotlight
@@ -587,6 +638,7 @@ export function Game({ t }: { t: Table }) {
             ))
           )}
         </div>
+        {voice && <MicButton v={voice} />}
         <button className="menuBtn" onClick={() => setMenu(true)} aria-label="Menu">
           <i />
           <i />
@@ -609,11 +661,30 @@ export function Game({ t }: { t: Table }) {
       {full && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
       {overlay}
       <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
-      {t.online && t.online.link !== 'open' && <div className="linkPill">Reconnecting…</div>}
+      {t.online && t.online.link !== 'open' ? (
+        <div className="linkPill">Reconnecting…</div>
+      ) : voice?.error ? (
+        <div className="linkPill err voicePill">{voice.error}</div>
+      ) : voice && (voice.status === 'on' || voice.status === 'muted') && voice.reconnecting ? (
+        <div className="linkPill voicePill">Voice reconnecting…</div>
+      ) : voiceFlash ? (
+        <div className="linkPill voicePill">
+          <MicIcon size={11} color="#fff" muted={voiceFlash === 'muted'} />
+          {voiceFlash === 'muted' ? 'You’re muted' : voiceFlash === 'joined' ? 'You joined voice' : 'Mic on'}
+        </div>
+      ) : null}
       {menu && (
         <MenuModal
           settings={g.settings}
           online={t.online ? { code: t.online.code } : null}
+          onLeaveVoice={
+            voice && voice.status !== 'off'
+              ? () => {
+                  setMenu(false);
+                  voice.leave();
+                }
+              : null
+          }
           onSpeed={(ms) => g.setSettings({ ...g.settings, speed: ms })}
           onDetailed={(on) => g.setSettings({ ...g.settings, summary: !on })}
           onNew={
