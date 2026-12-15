@@ -51,8 +51,8 @@ export const CREAM = '#EDEAC4';
 
 import { PH } from './icons';
 
-/** Player pieces: classic game-token shapes, from Phosphor (fill). The top hat has no Phosphor icon, so a horse stands in. */
-export const PIECE_LIST = ['car', 'dog', 'boot', 'boat', 'horse'] as const;
+/** Player pieces: simple classic game-token shapes, from Phosphor (fill). The first five are the originals; Adam picked the rest (2026-12-14). */
+export const PIECE_LIST = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'lighthouse', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
 export type Piece = (typeof PIECE_LIST)[number];
 export const pieceOf = (p: string): Piece => ((PIECE_LIST as readonly string[]).includes(p) ? (p as Piece) : 'horse');
 
