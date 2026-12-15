@@ -87,7 +87,7 @@ function Peeled({ id, w, h }: { id: CardId; w: number; h: number }) {
   return (
     <div className="winPeel" data-drop data-house style={{ width: w, height: h }}>
       <div data-peel="card" style={{ clipPath: P.card }}>
-        <HandCard id={id} w={w} />
+        <HandCard id={id} w={w} plain />
       </div>
       <div data-peel="edge" className="edge" style={{ clipPath: P.edge }} />
       <div data-peel="flap" className="flap" style={{ clipPath: P.flap }} />
@@ -127,12 +127,12 @@ function WinHand({ sets, w, width }: { sets: PropertySet[]; w: number; width: nu
             {under.map((id, k) => (
               <div key={id} className="winFan" style={{ transform: `rotate(${fan(under.length - k)}deg)` }}>
                 <div data-drop className="winCard">
-                  <HandCard id={id} w={w} asColor={s.color} />
+                  <HandCard id={id} w={w} asColor={s.color} plain />
                 </div>
               </div>
             ))}
             <div data-drop className="winCard top">
-              <HandCard id={top} w={w} asColor={s.color} />
+              <HandCard id={top} w={w} asColor={s.color} plain />
             </div>
             {peeled && <Peeled id={peeled} w={w} h={h} />}
           </div>
