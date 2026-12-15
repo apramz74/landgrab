@@ -47,6 +47,8 @@ export function fxBefore(id: CardId, type: string, color?: string) {
   const handIds: string[] = [];
   document.querySelectorAll<HTMLElement>('[data-hand]').forEach((el) => { hand.set(el.dataset.hand!, el.getBoundingClientRect()); handIds.push(el.dataset.hand!); });
   claimed.add(id);
+  place(clone, from);
+  layer().appendChild(clone);
   pending = { id, type, clone, from, hand, handIds, label: labelFor(id, type, color) };
   void run();
 }
@@ -102,13 +104,13 @@ function land(el: HTMLElement) {
 }
 
 /** Remaining hand cards slide into the gap; freshly drawn ones deal in from the banner. */
-function reflowHand(before: Map<string, DOMRect>, delayNew = 0) {
+function reflowHand(before: Map<string, DOMRect>, delayNew = 0, delayOld = 0) {
   document.querySelectorAll<HTMLElement>('[data-hand]').forEach((el, k) => {
     const old = before.get(el.dataset.hand!);
     const now = el.getBoundingClientRect();
     if (old) {
       const dx = old.left - now.left, dy = old.top - now.top;
-      if (dx || dy) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, easing: ease });
+      if (dx || dy) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, delay: delayOld, easing: ease, fill: 'backwards' });
     } else {
       el.animate(
         [
@@ -160,97 +162,133 @@ async function run() {
   const p = pending!;
   pending = null;
   const v = fxVariant();
-  const L = layer();
   const clone = p.clone;
-  place(clone, p.from);
-  L.appendChild(clone);
-  const dest = p.type === 'passGo' ? null : await findDest(p.id);
-  if (p.type === 'passGo') for (let i = 0; i < 30 && document.querySelector(`[data-hand="${p.id}"]`); i++) await frames();
+  // Which play pip this uses (before the play is counted).
+  const pipIdx = document.querySelectorAll('.banner .pips i.on').length;
+  // Wait for the hand to drop the card.
+  for (let i = 0; i < 30 && document.querySelector(`[data-hand="${p.id}"]`); i++) await frames();
   await frames();
-  const target = dest ? (dest.querySelector<HTMLElement>(':scope > div') ?? dest) : null;
-  if (target) target.style.visibility = 'hidden';
-  const to = target ? bringIntoView(target) : null;
-  const board = document.querySelector('.board')!.getBoundingClientRect();
-  const done = () => { clone.remove(); if (target) target.style.visibility = ''; };
-
-  // Fly transform from p.from to a rect r, at scale s.
-  const T = (r: DOMRect, s = 1, rot = 0) => `translate(${r.left + r.width / 2 - (p.from.left + p.from.width / 2)}px, ${r.top + r.height / 2 - (p.from.top + p.from.height / 2)}px) rotate(${rot}deg) scale(${s})`;
-  const fit = (r: DOMRect) => Math.min(r.width / p.from.width, r.height / p.from.height) * (r.width > r.height ? 1.25 : 1);
-  const isBill = !!dest && dest.parentElement?.classList.contains('spotBank') === false && p.type === 'bank';
-  const discard = new DOMRect(board.left + board.width / 2 - p.from.width / 2, board.top - p.from.height, p.from.width, p.from.height);
+  const pip = document.querySelectorAll<HTMLElement>('.banner .pips i')[pipIdx] ?? null;
+  const banner = document.querySelector<HTMLElement>('.banner')!;
+  const handTop = banner.getBoundingClientRect().bottom;
+  const short = captionFor(p);
 
   if (reduced()) {
-    reflowHand(p.hand);
+    reflowHand(p.hand, 200, 120);
+    bannerCaption(short, true);
     await clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished;
-    done();
-    if (target) { target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); glow(target, 1200); }
-    if (p.type === 'passGo') toast(p.label);
+    clone.remove();
     return;
   }
 
   if (v === 'A') {
-    // Lift, then fly on a slight arc to the exact spot on your table; it lands with a small squash.
-    reflowHand(p.hand, 380);
-    const end = to ?? discard;
-    const s = to ? fit(to) : 0.6;
-    const mid = new DOMRect((p.from.left + end.left) / 2, Math.min(p.from.top, end.top) - 40, p.from.width, p.from.height);
-    const a = clone.animate(
+    // Into the counter: the card shrinks and flies into the play pip it used; the pip pops.
+    reflowHand(p.hand, 520, 160);
+    if (pip) pip.style.visibility = 'hidden';
+    const r = pip?.getBoundingClientRect() ?? new DOMRect(p.from.left, handTop - 20, 10, 10);
+    const s = 12 / p.from.width;
+    const T = (x: number, y: number) => `translate(${x - (p.from.left + p.from.width / 2)}px, ${y - (p.from.top + p.from.height / 2)}px)`;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const mx = (p.from.left + p.from.width / 2 + cx) / 2, my = Math.min(p.from.top, cy) - 30;
+    await clone.animate(
       [
         { transform: 'none', boxShadow: '0 0 0 rgba(0,0,0,0)' },
-        { transform: 'translateY(-14px) rotate(-3deg) scale(1.08)', boxShadow: `5px 7px 0 ${INK}`, offset: 0.2 },
-        { transform: T(mid, (1.08 + s) / 2, 3), boxShadow: `5px 7px 0 ${INK}`, offset: 0.6 },
-        { transform: T(end, s, 0), boxShadow: '0 0 0 rgba(0,0,0,0)', opacity: to ? 1 : 0 },
+        { transform: 'translateY(-14px) rotate(-3deg) scale(1.08)', boxShadow: `5px 7px 0 ${INK}`, offset: 0.22 },
+        { transform: `${T(mx, my)} rotate(6deg) scale(0.45)`, boxShadow: `3px 4px 0 ${INK}`, offset: 0.62 },
+        { transform: `${T(cx, cy)} rotate(0deg) scale(${s})`, boxShadow: '0 0 0 rgba(0,0,0,0)' },
       ],
-      { duration: 640, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' },
-    );
-    if (isBill && target) { target.style.visibility = ''; target.animate([{ opacity: 0 }, { opacity: 0, offset: 0.72 }, { opacity: 1 }], { duration: 640 }); clone.animate([{ opacity: 1, offset: 0.72 }, { opacity: 0 }], { duration: 640, fill: 'forwards' }); }
-    await a.finished;
-    done();
-    if (target) land(target);
-    if (p.type === 'passGo') toast(p.label);
+      { duration: 620, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' },
+    ).finished;
+    clone.remove();
+    if (pip) {
+      pip.style.visibility = '';
+      pip.animate([{ transform: 'scale(2.2)', boxShadow: `0 0 0 3px ${YELLOW}` }, { transform: 'scale(.85)', offset: 0.6 }, { transform: 'none', boxShadow: `0 0 0 0 ${YELLOW}` }], { duration: 380, easing: 'ease-out' });
+    }
+    if (p.type === 'passGo') bannerCaption(short);
     return;
   }
 
   if (v === 'B') {
-    // Light: the card pops up and fades in place, the hand closes up, a short line says what happened.
-    reflowHand(p.hand, 160);
-    toast(p.label);
-    await clone.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-10px) scale(1.1)', opacity: 1, offset: 0.35 }, { transform: 'translateY(-34px) scale(1.12)', opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }).finished;
-    done();
-    if (target) glow(target, 1100);
+    // Stamp: the card gets stamped where it sits, then shrinks away and the hand closes up.
+    reflowHand(p.hand, 760, 700);
+    const st = document.createElement('div');
+    st.textContent = p.type === 'bank' ? 'BANKED' : short;
+    Object.assign(st.style, {
+      position: 'absolute', left: `${p.from.left + p.from.width / 2}px`, top: `${p.from.top + p.from.height / 2}px`, transform: 'translate(-50%,-50%) rotate(-12deg)',
+      background: YELLOW, color: INK, border: `2px solid ${INK}`, boxShadow: `2px 2px 0 ${INK}`, borderRadius: '5px', padding: '4px 8px',
+      font: `800 ${p.type === 'bank' ? 13 : 12}px Jost, sans-serif`, letterSpacing: '.08em', whiteSpace: 'nowrap',
+    });
+    layer().appendChild(st);
+    clone.animate([{ transform: 'none' }, { transform: 'scale(.94)', offset: 0.5 }, { transform: 'none' }], { duration: 220, delay: 90, easing: 'ease-out' });
+    await st.animate([{ opacity: 0, transform: 'translate(-50%,-50%) rotate(-12deg) scale(2.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) rotate(-12deg) scale(1)' }], { duration: 200, easing: 'cubic-bezier(.5,0,.6,1.4)', fill: 'forwards' }).finished;
+    await wait(420);
+    const out = [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-8px) scale(.55)', opacity: 0 }];
+    st.animate([{ transform: 'translate(-50%,-50%) rotate(-12deg)', opacity: 1 }, { transform: 'translate(-50%,-60%) rotate(-12deg) scale(.55)', opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    await clone.animate(out, { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished;
+    clone.remove(); st.remove();
     return;
   }
 
   if (v === 'C') {
-    // Center stage: big for a beat with a stamp, then into its spot.
-    const big = Math.min(2, (board.width * 0.42) / p.from.width);
-    const center = new DOMRect(board.left + board.width / 2 - p.from.width / 2, board.top + board.height * 0.42 - p.from.height / 2, p.from.width, p.from.height);
-    reflowHand(p.hand, 900);
-    await clone.animate([{ transform: 'none' }, { transform: T(center, big, -3), boxShadow: `6px 6px 0 ${INK}` }], { duration: 300, easing: ease, fill: 'forwards' }).finished;
-    const bigR = new DOMRect(center.left + center.width / 2 - (center.width * big) / 2, center.top + center.height / 2 - (center.height * big) / 2, center.width * big, center.height * big);
-    stamp(p.label, bigR);
-    await wait(700);
-    const end = to ?? discard;
-    const s = to ? fit(to) : 0.5;
-    const b = clone.animate([{ transform: T(center, big, -3), boxShadow: `6px 6px 0 ${INK}` }, { transform: T(end, s, 0), boxShadow: '0 0 0 rgba(0,0,0,0)', opacity: to ? 1 : 0 }], { duration: 360, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' });
-    if (isBill && target) { target.style.visibility = ''; target.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 360 }); clone.animate([{ opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 360, fill: 'forwards' }); }
-    await b.finished;
-    done();
-    if (target) land(target);
+    // Tuck under the bar: the card slides up under the turn bar (as if pushed onto the table); the bar says what happened.
+    const clip = document.createElement('div');
+    Object.assign(clip.style, { position: 'absolute', left: '0', right: '0', top: `${handTop}px`, bottom: '0', overflow: 'hidden' });
+    const local = new DOMRect(p.from.left, p.from.top - handTop, p.from.width, p.from.height);
+    place(clone, local);
+    clip.appendChild(clone);
+    layer().appendChild(clip);
+    reflowHand(p.hand, 420, 300);
+    bannerCaption(short);
+    const up = p.from.bottom - handTop + 6;
+    await clone.animate(
+      [
+        { transform: 'none' },
+        { transform: 'translateY(8px) scale(1.04)', offset: 0.25 },
+        { transform: `translateY(${-up}px) scale(.96)` },
+      ],
+      { duration: 460, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
+    ).finished;
+    clip.remove();
+    banner.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-3px)', offset: 0.4 }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
     return;
   }
 
-  // D: no flight. The hand card drops away; the board brings your spot into view and the card drops in there with a glow.
-  reflowHand(p.hand, 260);
-  await clone.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px) scale(.88)', opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished;
+  // D: pop + caption. The card pops up and fades where it sits; a short line says what happened.
+  reflowHand(p.hand, 260, 160);
+  toast(p.label);
+  await clone.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-10px) scale(1.1)', opacity: 1, offset: 0.35 }, { transform: 'translateY(-34px) scale(1.12)', opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }).finished;
   clone.remove();
-  if (p.type === 'passGo') { toast(p.label); return; }
-  await wait(220);
-  if (target) {
-    target.style.visibility = '';
-    target.animate([{ transform: 'translateY(-46px) rotate(-4deg)', opacity: 0 }, { transform: 'translateY(0) rotate(0)', opacity: 1, offset: 0.55 }, { transform: 'scale(1.07,.9)', offset: 0.72 }, { transform: 'scale(.98,1.03)', offset: 0.88 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
-    glow(target, 1600);
-  }
+}
+
+function captionFor(p: { id: CardId; type: string; label: string }) {
+  if (p.type === 'bank') return `BANKED ₩${card(p.id).value}M`;
+  if (p.type === 'passGo') return '+2 CARDS';
+  return 'PLAYED';
+}
+
+/** The turn bar's title briefly reads what just happened, then goes back. */
+function bannerCaption(text: string, still = false) {
+  const t = document.querySelector<HTMLElement>('.banner .title');
+  const b = document.querySelector<HTMLElement>('.banner');
+  if (!t || !b) return;
+  const r = t.getBoundingClientRect();
+  const br = b.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.textContent = text;
+  const cs = getComputedStyle(b);
+  Object.assign(el.style, {
+    position: 'absolute', left: `${r.left}px`, top: `${br.top}px`, minWidth: `${r.width}px`, paddingRight: '10px', height: `${br.height}px`, display: 'flex', alignItems: 'center',
+    background: cs.backgroundColor, color: YELLOW, font: getComputedStyle(t).font, letterSpacing: getComputedStyle(t).letterSpacing, whiteSpace: 'nowrap', overflow: 'hidden',
+  });
+  layer().appendChild(el);
+  // Shrink to the title's room so it never covers the play counter.
+  const fs = parseFloat(getComputedStyle(el).fontSize);
+  if (el.scrollWidth > r.width + 6) el.style.fontSize = `${Math.max(11, (fs * (r.width + 4)) / el.scrollWidth)}px`;
+  el.style.minWidth = ''; el.style.width = `${r.width + 6}px`; el.style.paddingRight = '0';
+  const k = still
+    ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]
+    : [{ clipPath: 'inset(100% 0 0 0)', transform: 'translateY(10px)' }, { clipPath: 'inset(0 0 0 0)', transform: 'none', offset: 0.12 }, { clipPath: 'inset(0 0 0 0)', transform: 'none', offset: 0.85 }, { clipPath: 'inset(0 0 100% 0)', transform: 'translateY(-10px)' }];
+  el.animate(k, { duration: 1500, easing: 'ease-out', fill: 'forwards' }).finished.then(() => el.remove());
 }
 
 // ---------- everyone else's plays: the same drop-in + glow where the card lands ----------
@@ -263,7 +301,7 @@ export function fxWatchTable(view: PlayerView) {
   }
   const prev = seen;
   seen = now;
-  if (!prev || fxVariant() === 'off') return;
+  if (!prev || fxVariant() === 'off' || !qs.has('others')) return;
   const fresh = [...now].filter(([c, who]) => prev.get(c) !== who && !claimed.has(c) && who !== view.you).map(([c]) => c);
   if (!fresh.length || fresh.length > 3) return;
   void (async () => {
