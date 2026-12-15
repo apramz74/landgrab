@@ -295,7 +295,7 @@ function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }
       </div>
       <div>
         <div className="label">Your piece</div>
-        <div className="seg">
+        <div className="seg pieces">
           {PIECE_LIST.map((p: Piece) => {
             const on = piece === p;
             return (

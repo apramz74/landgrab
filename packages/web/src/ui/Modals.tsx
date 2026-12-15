@@ -126,7 +126,7 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
       )}
       {row(
         'Your piece',
-        <div className="seg">
+        <div className="seg pieces">
           {PIECE_LIST.map((p: Piece) => (
             <button key={p} className={s.piece === p ? 'on' : ''} onClick={() => setS({ ...s, piece: p })} aria-label={p} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <PieceIcon piece={p} size={24} color={s.piece === p ? '#fff' : '#1A1A1A'} fill={s.piece === p ? '#1A1A1A' : '#fff'} />

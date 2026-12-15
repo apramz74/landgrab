@@ -77,5 +77,5 @@ export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '
 export const isCode = (s: string) => s.length === CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c));
 
 /** Same order as the web app's PIECE_LIST. Each seat in a room has a different one. */
-export const PIECES = ['car', 'dog', 'boot', 'boat', 'horse'] as const;
+export const PIECES = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'lighthouse', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
 export const NAME_MAX = 12;

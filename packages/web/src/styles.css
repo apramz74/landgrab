@@ -241,6 +241,8 @@ button { font-family: inherit; color: inherit; }
 .seg { display: flex; gap: 10px; }
 .seg button { flex: 1; height: 54px; border: 1.5px solid #1A1A1A; border-radius: 6px; background: #fff; font-weight: 800; font-size: 18px; }
 .seg button.on { background: #1A1A1A; color: #fff; }
+.seg.pieces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.seg.pieces button { height: 48px; }
 .setRow { display: flex; gap: 10px; }
 .chunk { display: flex; gap: 10px; border-radius: 10px; }
 .chunk.picked { outline: 3px solid #1A1A1A; outline-offset: 5px; }
