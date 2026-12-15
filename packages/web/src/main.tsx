@@ -7,6 +7,7 @@ import '@fontsource/jost/latin-700.css';
 import '@fontsource/jost/latin-800.css';
 import './styles.css';
 import { isCode, normalizeCode } from '@landgrab/server';
+import { startStats } from './game/stats';
 import { LocalApp } from './ui/App';
 import { Home, JoinCode, OnlineApp } from './ui/Online';
 
@@ -65,6 +66,7 @@ function Root() {
 }
 
 // ?lab loads the page without the app, so test scripts can prepare a saved game first.
+if (!location.search.includes('lab')) startStats();
 if (!location.search.includes('lab')) createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Root />
