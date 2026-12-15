@@ -56,8 +56,7 @@ function measure(id: CardId): Start | null {
     return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: pick?.offsetWidth ?? 82, rot: 0 };
   }
   const r = el.getBoundingClientRect();
-  // The zoomed card is tilted (-3deg): its box is bigger than the card, so use its own width.
-  return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, rot: zoom ? -3 : 0 };
+  return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, rot: 0 };
 }
 
 /**
