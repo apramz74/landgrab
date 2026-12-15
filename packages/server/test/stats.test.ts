@@ -47,3 +47,11 @@ it('labels devices and names players', async () => {
   expect(playerName({ device: UUID, name: null, label: 'iPhone Safari', place: 'Los Angeles, California, US' })).toBe('iPhone Safari, Los Angeles #3f1c');
   expect(playerName({ device: UUID, name: 'Adam', label: 'iPhone Safari', place: null })).toBe('Adam #3f1c');
 });
+
+it('draws both daily charts at the top, one column per day', () => {
+  const html = statsPage({ players: [], days: [{ day: '2026-12-15', visitors: 3, newVisitors: 1, rooms: 0, cpuStarted: 2, onlineStarted: 1, finished: 0, avgPlayers: 3, avgMinutes: null }], total: { visitors: 3, games: 3, cpu: 2, online: 1, finished: 0, humanWins: 0, avgPlayers: 3, avgMinutes: null, avgTurns: null } }, 'k', Date.parse('2026-12-15T10:00:00Z'));
+  expect(html.indexOf('Games per day')).toBeLessThan(html.indexOf('Last 7 days'));
+  expect(html).toContain('Unique players per day');
+  expect(html.match(/class="hit"/g)).toHaveLength(60);
+  expect(html).toContain('2026-12-15: 3 games started');
+});
