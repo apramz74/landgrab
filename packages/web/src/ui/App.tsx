@@ -639,10 +639,8 @@ export function Game({ t }: { t: Table }) {
           )}
         </div>
         {voice && <MicButton v={voice} />}
-        <button className="menuBtn" onClick={() => setMenu(true)} aria-label="Menu">
-          <i />
-          <i />
-          <i />
+        <button className="menuBtn" onClick={() => setMenu(true)} aria-label="Settings">
+          <Ph name="gear" size={17} />
         </button>
         {dim !== 'none' && (
           <div className={`dim${dim === 'light' ? ' light' : ''}`} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />
