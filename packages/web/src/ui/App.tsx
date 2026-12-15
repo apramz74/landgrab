@@ -22,6 +22,7 @@ import { CardPlay, SetButton, popupControlsH } from './CardPlay';
 import { HandCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
 import { WinnerModal } from './Winner';
+import { setMusicWanted } from '../game/music';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
 
@@ -138,6 +139,11 @@ export function Game({ t }: { t: Table }) {
   const [mode, setMode] = useState<Mode>(IDLE);
   const [sel, setSel] = useState<Set<CardId>>(new Set());
   const [menu, setMenu] = useState(false);
+  // Background music plays while a game is on screen (it starts on the first tap; Music in the menu turns it off).
+  useEffect(() => {
+    setMusicWanted(true);
+    return () => setMusicWanted(false);
+  }, []);
   const voice = t.online?.voice ?? null;
   // A quick note on each change: "You joined voice", "You're muted", "Mic on".
   const vs = voice?.status ?? 'off';
