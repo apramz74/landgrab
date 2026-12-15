@@ -3,13 +3,14 @@
 //   POST /api/rooms            → { code }   makes a new room
 //   GET  /api/rooms/:code      → WebSocket  (?token=… to rejoin your seat)
 //   GET  /api/rooms/:code/ice  → { iceServers }  for voice chat (?token=… of a seat in that room)
+//   GET  /api/rooms/:code/status?token=…  → RoomStatus for the home screen (404 if you're not seated there)
 //
 // Everything else is the built web app (packages/web/dist), with index.html for any unknown path,
 // so an invite link like /ABCD opens the app.
 
 import { DurableObject } from 'cloudflare:workers';
 import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
-import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from './room';
+import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, type RoomData } from './room';
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
@@ -61,11 +62,11 @@ export default {
       }
       return new Response('Could not find a free room code', { status: 503 });
     }
-    const m = url.pathname.match(/^\/api\/rooms\/([A-Za-z]+)(\/ice)?$/);
+    const m = url.pathname.match(/^\/api\/rooms\/([A-Za-z]+)(\/ice|\/status)?$/);
     if (m) {
       const code = normalizeCode(m[1]!);
       if (!isCode(code)) return new Response('Bad room code', { status: 400 });
-      if (m[2]) return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/ice${url.search}`);
+      if (m[2]) return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room${m[2]}${url.search}`);
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
     }
@@ -100,6 +101,10 @@ export class Room extends DurableObject<Env> {
       this.room = newRoom(url.searchParams.get('code')!, Date.now());
       await this.save();
       return new Response('ok');
+    }
+    if (url.pathname === '/status') {
+      const st = this.room && statusFor(this.room, url.searchParams.get('token'));
+      return st ? Response.json(st) : new Response('Not seated', { status: 404 });
     }
     if (url.pathname === '/ice') {
       // Only seated players get relay credentials, so strangers can't run up the bill.

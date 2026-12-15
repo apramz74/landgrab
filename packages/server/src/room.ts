@@ -15,7 +15,7 @@ import {
   type GameState,
   type PlayerId,
 } from '@landgrab/engine';
-import { NAME_MAX, PIECES, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type ServerMsg } from './protocol';
+import { NAME_MAX, PIECES, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -86,6 +86,19 @@ function removeSeat(room: RoomData, id: PlayerId) {
   room.seats = room.seats.filter((s) => s.id !== id);
   for (const [t, pid] of Object.entries(room.tokens)) if (pid === id) delete room.tokens[t];
   if (room.hostId === id) room.hostId = room.seats.find((s) => !s.cpu)?.id ?? null;
+}
+
+/** The home screen's summary of a room for one seated player (by their token). Null if they aren't seated. */
+export function statusFor(room: RoomData, token: string | null): RoomStatus | null {
+  const me = seatForToken(room, token);
+  if (!me) return null;
+  const mine = room.seats.find((s) => s.id === me)!;
+  const pieces = [mine.piece, ...room.seats.filter((s) => s.id !== me).map((s) => s.piece)];
+  const g = room.game;
+  const state = !g ? 'lobby' : g.phase === 'gameOver' ? 'over' : 'playing';
+  const next = g && state === 'playing' ? nextActor(g) : null;
+  const seat = next ? room.seats.find((s) => s.id === next) : undefined;
+  return { code: room.code, state, pieces, waitingOn: seat ? { name: seat.name, you: seat.id === me } : null, host: room.hostId === me };
 }
 
 export interface Outcome {
