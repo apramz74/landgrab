@@ -457,7 +457,7 @@ button { font-family: inherit; color: inherit; }
 .winHandAt { position: absolute; left: 0; top: 250px; }
 .winHand { position: relative; }
 .winHandSet { position: absolute; }
-.winHandSet .fan { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; }
+.winHandSet .winFan { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; }
 .winCard { border-radius: 7px; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
 .winCard.top { position: relative; box-shadow: 0 12px 26px rgba(0,0,0,.6); }
 .winPeel { position: absolute; left: 0; top: 0; z-index: 3; filter: drop-shadow(0 10px 12px rgba(0,0,0,.5)); }
