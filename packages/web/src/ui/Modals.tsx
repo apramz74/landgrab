@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { PIECE_LIST, type Piece } from '../theme';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
+import { setMusicEnabled, useMusicEnabled } from '../game/music';
 
 /** Just Say No prompt, design D: one big red button, letting it go is a quiet link. */
 export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: string; onNo: () => void; onLetGo: () => void }) {
@@ -29,6 +30,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
 
 export function MenuModal({ settings, online, onLeaveVoice = null, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
+  const music = useMusicEnabled();
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
@@ -74,6 +76,17 @@ export function MenuModal({ settings, online, onLeaveVoice = null, onSpeed, onDe
           </button>
           <button className={!settings.summary ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(true)}>
             Detailed
+          </button>
+        </div>
+        <div className="label" style={{ textAlign: 'left' }}>
+          Music
+        </div>
+        <div className="seg">
+          <button className={music ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => setMusicEnabled(true)}>
+            On
+          </button>
+          <button className={!music ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => setMusicEnabled(false)}>
+            Off
           </button>
         </div>
         {onNew && (

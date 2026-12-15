@@ -35,6 +35,8 @@ For working on the app with hot reload, also run `npm run dev -w @landgrab/web`;
   back in your seat. The home screen offers "Back to game ABCD". Players who are away get a no-signal mark by their name.
 - **Leaving** in the lobby frees your seat; mid-game a CPU takes over your seat so the others can finish.
 - Rooms are deleted after a week with no moves.
+- **Music**: a soft toy-piano waltz loops during games (starts on the first tap, as iOS requires; follows the silent
+  switch). Menu > Music turns it off, and the choice is remembered. Source: `tools/music/`.
 - **Voice chat** (in a game, not the lobby): the mic button left of the menu joins voice; tapping it again mutes and
   unmutes; **Leave voice** is in the menu. Player tabs at the top get a mic badge for everyone in voice (red slash when
   muted) and a green ring while they talk. A green dot on the mic button means friends are already in voice.
