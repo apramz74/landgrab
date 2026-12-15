@@ -38,6 +38,8 @@ type Mode =
   | { kind: 'view'; cardId: CardId; color?: Color };
 
 const IDLE: Mode = { kind: 'idle' };
+/** Plays of a hand card that use up one of your plays: the card flies into its play dot. */
+const PLAYS = new Set<Intent['type']>(['bank', 'playProperty', 'passGo', 'playBuilding', 'playRent', 'debtCollector', 'birthday', 'slyDeal', 'forcedDeal', 'dealBreaker']);
 
 /** Playing against CPUs on this phone (phase 2). */
 export function LocalApp({ onExit }: { onExit?: () => void }) {
@@ -206,7 +208,7 @@ export function Game({ t }: { t: Table }) {
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 78) / 1.4)));
 
   const act = (i: Intent) => {
-    if (i.type === 'bank' || i.type === 'passGo' || i.type === 'playProperty') flyPlayedCard(i.cardId);
+    if (PLAYS.has(i.type)) flyPlayedCard((i as { cardId: CardId }).cardId);
     g.act(i);
     setMode(IDLE);
     setSel(new Set());
