@@ -140,6 +140,15 @@ export function useGame() {
     setGame(g);
   }, [setSettings]);
 
+  // Usage stats: a game saved before stats existed has no id. Give it one and count it from here on
+  // (its length will read as time since this resume).
+  useEffect(() => {
+    if (!game || game.statId || game.state.phase === 'gameOver') return;
+    const statId = newStatId();
+    setGame({ ...game, statId });
+    sendStat({ t: 'start', id: statId, players: game.seats.length, device: deviceId() });
+  }, [game]);
+
   // Usage stats: report the end of a game once. The server ignores repeats (say after a reload).
   const reported = useRef<string | null>(null);
   useEffect(() => {
