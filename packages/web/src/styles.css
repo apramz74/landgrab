@@ -423,21 +423,36 @@ button { font-family: inherit; color: inherit; }
 /* ---------- win screen (Victory lap) ---------- */
 .winWrap { position: absolute; inset: 0; z-index: 30; background: rgba(26,26,26,.95); overflow: hidden; }
 .winBody { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 20px calc(env(safe-area-inset-bottom) + 24px); box-sizing: border-box; }
-.winBadge { width: 84px; height: 84px; border-radius: 42px; background: #F5E12E; border: 2px solid #1A1A1A; box-shadow: 4px 4px 0 #000; display: flex; align-items: center; justify-content: center; animation: winPop .5s cubic-bezier(.3,1.6,.5,1) both; }
-.winTitle { color: #fff; font-weight: 900; letter-spacing: .03em; line-height: 1; text-transform: uppercase; white-space: nowrap; animation: winPop .5s .12s cubic-bezier(.3,1.6,.5,1) both; }
-.winSets { display: flex; gap: 8px; align-items: flex-start; justify-content: center; margin-top: 6px; }
-.winSet { transform: translateY(var(--lift)) rotate(var(--tilt)); animation: winDeal .55s cubic-bezier(.2,.9,.3,1.15) both; }
-.winBtns { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; animation: winFade .4s .8s both; }
+.winStage { position: relative; transform-origin: 0 0; }
+.winCardWrap { position: absolute; left: 20px; top: 0; width: 300px; transform: rotate(-2deg); }
+.winnerCard { position: relative; background: #F5E12E; border: 2px solid #1A1A1A; border-radius: 16px; padding: 10px; box-shadow: 0 16px 30px rgba(0,0,0,.6); }
+.winnerCard .face { position: relative; height: 348px; box-sizing: border-box; border: 1.5px solid #1A1A1A; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 44px; }
+.winnerCard .raysAt { position: absolute; left: 50%; top: 103px; width: 0; height: 0; }
+.winnerCard .rays { position: absolute; left: -420px; top: -420px; width: 840px; height: 840px; background: repeating-conic-gradient(from 0deg, #F5E12E 0deg 10deg, #FFF07A 10deg 20deg); animation: winRays 30s 1s linear infinite; }
+.winnerCard .pc { position: relative; flex: none; width: 118px; height: 118px; border-radius: 59px; background: #fff; border: 2px solid #1A1A1A; display: flex; align-items: center; justify-content: center; }
+.winnerCard .corner { position: absolute; width: 44px; height: 32px; border-radius: 16px; background: #fff; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; }
+.winnerCard .corner.tl { left: 8px; top: 8px; }
+.winnerCard .corner.br { right: 8px; bottom: 8px; transform: rotate(180deg); }
+.winTitle { position: relative; color: #fff; font-weight: 800; letter-spacing: .05em; line-height: 1; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 2.5px #1A1A1A; paint-order: stroke fill; text-shadow: 4px 4px 0 #1A1A1A; }
+.winHandAt { position: absolute; left: 0; top: 250px; }
+.winHand { position: relative; }
+.winHandSet { position: absolute; }
+.winHandSet .fan { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; }
+.winCard { border-radius: 7px; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.winCard.top { position: relative; box-shadow: 0 12px 26px rgba(0,0,0,.6); }
+.winPeel { position: absolute; left: 0; top: 0; z-index: 3; filter: drop-shadow(0 10px 12px rgba(0,0,0,.5)); }
+.winPeel > div { position: absolute; inset: 0; }
+.winPeel .edge { background: #1A1A1A; }
+.winPeel .flap { background: linear-gradient(135deg, #fff 10%, #D3D6D0 60%); }
+.winBtns { width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
 .winBtns .hard { width: 100%; flex: none; height: 52px; }
 .confetti { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .confetti .bit { position: absolute; top: -40px; animation: winFall linear infinite; }
 .confetti .mini { width: 14px; height: 19px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 2px; overflow: hidden; }
 .confetti .mini i { display: block; height: 5px; border-bottom: 1px solid #1A1A1A; }
 @keyframes winFall { from { transform: translateY(0) rotate(var(--r0)); } to { transform: translateY(110vh) rotate(calc(var(--r0) + var(--spin))); } }
-@keyframes winPop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes winDeal { from { transform: translateY(160px) rotate(0deg); opacity: 0; } to { transform: translateY(var(--lift)) rotate(var(--tilt)); opacity: 1; } }
-@keyframes winFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes winRays { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .winBadge, .winTitle, .winSet, .winBtns { animation: none; }
+  .winnerCard .rays { animation: none; }
   .confetti { display: none; }
 }
