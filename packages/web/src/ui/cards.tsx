@@ -234,6 +234,9 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     display: 'flex',
     flexDirection: 'column',
     position: 'relative',
+    // Its own stacking context, so a faded card's wash covers only that card: without it, in a stack
+    // each wash also painted over the cards on top of it and lower cards looked more faded (Adam).
+    isolation: 'isolate',
     flexShrink: 0,
     cursor: onClick ? 'pointer' : undefined,
     ...style,
@@ -255,7 +258,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     return (
       <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value] }}>
         <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * (c.value >= 10 ? 0.22 : 0.3)), fontWeight: 800 }}>
+          <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * (c.value >= 10 ? 0.19 : 0.235)), fontWeight: 800 }}>
             <Money v={c.value} m="0.55em" />
           </div>
         </div>
@@ -502,7 +505,7 @@ export function Bill({ v, w = 44, h = 26, fs = 12, outline, faded, style }: { v:
         ...style,
       }}
     >
-      <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fs, fontWeight: 800 }}><Money v={v} /></div>
+      <div style={{ flex: 1, border: `1px solid ${INK}`, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: v >= 10 ? Math.round(fs * 0.84) : fs, fontWeight: 800 }}><Money v={v} /></div>
     </div>
   );
 }
