@@ -3,7 +3,7 @@
 // hand, a building peeled back at the corner so its set still shows. Everything drops onto the table
 // card by card, then the buttons fade in. Confetti is unchanged from "Victory lap".
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isComplete, type CardId, type PropertySet } from '@landgrab/engine';
+import { card, isComplete, type CardId, type PropertySet } from '@landgrab/engine';
 import { COLOR_HEX } from '../theme';
 import type { Seat } from '../game/store';
 import { Bill, HandCard, PieceIcon, Ph } from './cards';
@@ -87,7 +87,7 @@ function Peeled({ id, w, h }: { id: CardId; w: number; h: number }) {
   return (
     <div className="winPeel" data-drop data-house style={{ width: w, height: h }}>
       <div data-peel="card" style={{ clipPath: P.card }}>
-        <HandCard id={id} w={w} />
+        <HandCard id={id} w={w} plain />
       </div>
       <div data-peel="edge" className="edge" style={{ clipPath: P.edge }} />
       <div data-peel="flap" className="flap" style={{ clipPath: P.flap }} />
@@ -112,21 +112,27 @@ function WinHand({ sets, w, width }: { sets: PropertySet[]; w: number; width: nu
         const side = i - (n - 1) / 2; // -1 left, 0 middle, 1 right
         const peeled = s.hotel ?? s.house;
         const lower = s.hotel && s.house ? [s.house] : [];
+        // A real property leads the set; wilds go underneath (any-color ones deepest).
+        const rank = (id: CardId) => {
+          const c = card(id);
+          return c.kind === 'property' ? 2 : c.kind === 'wild' && c.colors !== 'any' ? 1 : 0;
+        };
+        const cards = [...s.cards].sort((a, b) => rank(a) - rank(b));
         // Under the top property: the other properties (and a house under a hotel), deepest first.
-        const under = [...s.cards.slice(0, -1), ...lower].slice(-4);
-        const top = s.cards[s.cards.length - 1]!;
+        const under = [...cards.slice(0, -1), ...lower].slice(-4);
+        const top = cards[cards.length - 1]!;
         const fan = (depth: number) => (side === 0 ? (depth % 2 ? -1 : 1) * Math.ceil(depth / 2) : Math.sign(side) * depth) * FAN;
         return (
           <div key={s.id} data-set={i} className="winHandSet" style={{ left: (width - w - spread * (n - 1)) / 2 + i * spread, top: side === 0 ? 0 : 20, transform: `rotate(${side * 8}deg)`, zIndex: side === 0 ? 2 : 1 }}>
             {under.map((id, k) => (
-              <div key={id} className="fan" style={{ transform: `rotate(${fan(under.length - k)}deg)` }}>
+              <div key={id} className="winFan" style={{ transform: `rotate(${fan(under.length - k)}deg)` }}>
                 <div data-drop className="winCard">
-                  <HandCard id={id} w={w} asColor={s.color} />
+                  <HandCard id={id} w={w} asColor={s.color} plain />
                 </div>
               </div>
             ))}
             <div data-drop className="winCard top">
-              <HandCard id={top} w={w} asColor={s.color} />
+              <HandCard id={top} w={w} asColor={s.color} plain />
             </div>
             {peeled && <Peeled id={peeled} w={w} h={h} />}
           </div>

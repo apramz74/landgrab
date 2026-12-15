@@ -213,10 +213,12 @@ export interface HandCardProps {
   showRent?: boolean;
   /** Show the money value badge on property cards (detail sheet). Action and rent cards always show it. */
   showValue?: boolean;
+  /** Leave off the rules/help text (win screen). */
+  plain?: boolean;
 }
 
 /** A full card, as in your hand and in the zoomed card-play popup. 81x112 by default. */
-export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor, showRent = true, showValue }: HandCardProps) {
+export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor, showRent = true, showValue, plain }: HandCardProps) {
   const h = Math.round((w * 112) / 81);
   const c = card(id);
   const fs = Math.max(8, Math.round(w * 0.12));
@@ -242,7 +244,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
   if (c.kind === 'action' || c.kind === 'rent') {
     return (
       <div onClick={onClick} style={frame}>
-        <ActionFace id={id} w={w} />
+        <ActionFace id={id} w={w} plain={plain} />
         {wash}
       </div>
     );
@@ -286,7 +288,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
           <Band bg={RAINBOW} color={INK} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }} />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: fs * 0.4, padding: '0 6px', textAlign: 'center' }}>
             <div style={{ fontSize: fs, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', lineHeight: 1.1 }}>Property<br />wild card</div>
-            {w >= 110 && <div style={{ fontSize: Math.round(w * 0.075), color: '#55554F', lineHeight: 1.25 }}>Counts as any color. Joins a set that already has a property.</div>}
+            {w >= 110 && !plain && <div style={{ fontSize: Math.round(w * 0.075), color: '#55554F', lineHeight: 1.25 }}>Counts as any color. Joins a set that already has a property.</div>}
           </div>
           <Band bg={RAINBOW} color={INK} h={headerH(w)} fs={lfs} style={{ borderTop: `1.5px solid ${INK}` }} />
         </>
@@ -394,7 +396,7 @@ const actionTint = (id: CardId) => {
   return billTint(c.kind === 'action' ? (TINT_OVERRIDE[c.action] ?? c.value) : c.value);
 };
 
-export function ActionFace({ id, w }: { id: CardId; w: number }) {
+export function ActionFace({ id, w, plain }: { id: CardId; w: number; plain?: boolean }) {
   const c = card(id);
   if (c.kind !== 'action' && c.kind !== 'rent') return null;
   const inset = Math.max(3, Math.round(w * 0.05));
@@ -435,7 +437,7 @@ export function ActionFace({ id, w }: { id: CardId; w: number }) {
         {/* Small cards: the header sits on top and the circle is centered on the card. */}
         <div style={{ fontSize: Math.max(5, w * 0.068), fontWeight: 800, letterSpacing: '.06em', marginBottom: Math.round(w * 0.035), whiteSpace: 'nowrap', ...(big ? {} : { position: 'absolute', top: Math.round(w * 0.06), right: Math.round(w * 0.06) }) }}>ACTION CARD</div>
         {circle}
-        {big && (
+        {big && !plain && (
           <div style={{ fontSize: Math.round(w * 0.058), fontWeight: 500, textAlign: 'center', lineHeight: 1.2, padding: `${Math.round(w * 0.04)}px ${Math.round(w * 0.2)}px 0` }}>{withMoney(effect)}</div>
         )}
       </div>
