@@ -13,10 +13,22 @@ export interface RoomSeat {
   left?: boolean;
 }
 
+/** Voice chat: in it with the mic live, or in it muted. Not in voice = no value. */
+export type VoiceState = 'on' | 'muted';
+
+/** One step of connecting two phones' voice directly (WebRTC). The room only passes these along.
+ *  `sid` names one connection attempt, so messages from an older attempt are ignored. */
+export interface RtcSignal {
+  sid: string;
+  kind: 'offer' | 'answer' | 'ice' | 'restart';
+  sdp?: string;
+  candidate?: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null;
+}
+
 export interface RoomInfo {
   code: string;
   hostId: PlayerId | null;
-  seats: (RoomSeat & { online: boolean })[];
+  seats: (RoomSeat & { online: boolean; voice?: VoiceState })[];
   started: boolean;
 }
 
@@ -42,14 +54,20 @@ export type ClientMsg =
   /** Leave the room. In the lobby your seat goes; mid-game a CPU takes over your seat. */
   | { t: 'leave' }
   /** Host, after a game ends: back to the lobby with the same seats. */
-  | { t: 'again' };
+  | { t: 'again' }
+  /** Join, mute or leave (null) voice chat. Lasts as long as this connection. */
+  | { t: 'voice'; state: VoiceState | null }
+  /** Voice setup for one other player in voice; the room passes it on as-is. */
+  | { t: 'rtc'; to: PlayerId; data: RtcSignal };
 
 export type ServerMsg =
   | { t: 'welcome'; you: PlayerId; token: string }
   | { t: 'snapshot'; you: PlayerId | null; room: RoomInfo; game: { view: PlayerView; legal: Intent[] } | null; notice: RoomNotice | null }
   | { t: 'error'; code: ErrorCode; message: string }
   /** You left or were removed; forget this room. */
-  | { t: 'gone' };
+  | { t: 'gone' }
+  /** Voice setup from another player in voice. */
+  | { t: 'rtc'; from: PlayerId; data: RtcSignal };
 
 export type ErrorCode = 'notFound' | 'full' | 'started' | 'notHost' | 'notSeated' | 'badMessage' | 'rule';
 

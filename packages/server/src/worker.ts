@@ -2,12 +2,13 @@
 //
 //   POST /api/rooms            → { code }   makes a new room
 //   GET  /api/rooms/:code      → WebSocket  (?token=… to rejoin your seat)
+//   GET  /api/rooms/:code/ice  → { iceServers }  for voice chat (?token=… of a seat in that room)
 //
 // Everything else is the built web app (packages/web/dist), with index.html for any unknown path,
 // so an invite link like /ABCD opens the app.
 
 import { DurableObject } from 'cloudflare:workers';
-import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg } from './protocol';
+import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
 import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from './room';
 
 export interface Env {
@@ -15,6 +16,30 @@ export interface Env {
   ASSETS: Fetcher;
   /** Milliseconds between CPU moves. */
   CPU_DELAY_MS?: string;
+  /** Optional Cloudflare TURN key (Realtime → TURN in the dashboard), so voice works on networks that block
+   *  direct connections. Without it voice still works on most networks. Set both as secrets. */
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
+}
+
+/** Used when no TURN key is set: finds a direct path, which works on most home and phone networks. */
+const STUN_ONLY = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:443'] }];
+
+async function iceServers(env: Env): Promise<unknown[]> {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return STUN_ONLY;
+  try {
+    const res = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ttl: 6 * 3600 }),
+    });
+    if (!res.ok) return STUN_ONLY;
+    const { iceServers } = (await res.json()) as { iceServers: { urls: string | string[] }[] };
+    // Browsers refuse port 53, and trying it only slows the connection down.
+    return iceServers.map((s) => ({ ...s, urls: [s.urls].flat().filter((u) => !/:53(\?|$)/.test(u)) }));
+  } catch {
+    return STUN_ONLY;
+  }
 }
 
 /** A room nobody has touched for this long is deleted. */
@@ -36,10 +61,11 @@ export default {
       }
       return new Response('Could not find a free room code', { status: 503 });
     }
-    const m = url.pathname.match(/^\/api\/rooms\/([A-Za-z]+)$/);
+    const m = url.pathname.match(/^\/api\/rooms\/([A-Za-z]+)(\/ice)?$/);
     if (m) {
       const code = normalizeCode(m[1]!);
       if (!isCode(code)) return new Response('Bad room code', { status: 400 });
+      if (m[2]) return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/ice${url.search}`);
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
     }
@@ -50,7 +76,12 @@ export default {
 
 interface Attachment {
   playerId: string | null;
+  /** This connection is in voice chat. */
+  voice?: VoiceState;
 }
+
+/** Voice setup messages are small; anything bigger is not one. */
+const RTC_MAX = 16_000;
 
 export class Room extends DurableObject<Env> {
   private room: RoomData | null = null;
@@ -69,6 +100,11 @@ export class Room extends DurableObject<Env> {
       this.room = newRoom(url.searchParams.get('code')!, Date.now());
       await this.save();
       return new Response('ok');
+    }
+    if (url.pathname === '/ice') {
+      // Only seated players get relay credentials, so strangers can't run up the bill.
+      if (!this.room || !seatForToken(this.room, url.searchParams.get('token'))) return new Response('Not seated', { status: 403 });
+      return Response.json({ iceServers: await iceServers(this.env) });
     }
 
     const pair = new WebSocketPair();
@@ -96,6 +132,23 @@ export class Room extends DurableObject<Env> {
       return this.send(ws, { t: 'error', code: 'badMessage', message: 'Bad message.' });
     }
     const att = ws.deserializeAttachment() as Attachment;
+    // Voice chat lives on the connection only: nothing is saved, and the game isn't touched.
+    if (msg.t === 'voice' || msg.t === 'rtc') {
+      if (!att.playerId || !room.seats.some((s) => s.id === att.playerId)) return;
+      if (msg.t === 'voice') {
+        const voice = msg.state === 'on' || msg.state === 'muted' ? msg.state : undefined;
+        if (voice === att.voice) return;
+        ws.serializeAttachment({ playerId: att.playerId, ...(voice ? { voice } : {}) } satisfies Attachment);
+        this.broadcast();
+      } else {
+        if (!att.voice || typeof msg.to !== 'string' || msg.to === att.playerId) return;
+        if (JSON.stringify(msg.data ?? null).length > RTC_MAX) return;
+        for (const s of this.socketsOf(msg.to)) {
+          if ((s.deserializeAttachment() as Attachment | null)?.voice) this.send(s, { t: 'rtc', from: att.playerId, data: msg.data });
+        }
+      }
+      return;
+    }
     try {
       if (msg.t === 'join') {
         if (att.playerId) return;
@@ -161,6 +214,16 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(cpuToMove(room) ? Date.now() + delay : room.touchedAt + IDLE_MS + 1000);
   }
 
+  /** Who is in voice: a player with two connections counts once, live mic over muted. */
+  private voice(): Map<string, VoiceState> {
+    const out = new Map<string, VoiceState>();
+    for (const s of this.ctx.getWebSockets()) {
+      const a = s.deserializeAttachment() as Attachment | null;
+      if (a?.playerId && a.voice && s.readyState === WebSocket.OPEN && out.get(a.playerId) !== 'on') out.set(a.playerId, a.voice);
+    }
+    return out;
+  }
+
   private online(): Set<string> {
     const out = new Set<string>();
     for (const s of this.ctx.getWebSockets()) {
@@ -177,9 +240,10 @@ export class Room extends DurableObject<Env> {
   private broadcast() {
     if (!this.room) return;
     const online = this.online();
+    const voice = this.voice();
     for (const s of this.ctx.getWebSockets()) {
       const a = s.deserializeAttachment() as Attachment | null;
-      this.send(s, snapshotFor(this.room, a?.playerId ?? null, online));
+      this.send(s, snapshotFor(this.room, a?.playerId ?? null, online, voice));
     }
   }
 

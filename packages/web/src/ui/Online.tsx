@@ -3,14 +3,15 @@
 // Join: a code pad, then the invitation (name, piece, join). Host: invite card + seated player cards.
 
 import { flushSync } from 'react-dom';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
 import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo } from '@landgrab/server';
 import { useSettings, type Seat } from '../game/store';
-import { createRoom, lastRoom, loadProfile, saveProfile, useOnline, type Profile } from '../game/online';
+import { createRoom, iceUrl, lastRoom, loadProfile, saveProfile, useOnline, type Profile } from '../game/online';
+import { Voice, type VoiceSnapshot } from '../game/voice';
 import { COLOR_HEX, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
-import { Game } from './App';
+import { Game, type VoiceControls } from './App';
 import { BackBtn } from './Modals';
 import { Ph, PieceIcon } from './cards';
 
@@ -313,6 +314,12 @@ function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }
   );
 }
 
+/** Voice needs the mic API, which browsers only give secure (https) pages. */
+const canVoice = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== 'undefined';
+const OFF: VoiceSnapshot = { status: 'off', talking: new Set(), reconnecting: false, error: null };
+const offSnapshot = () => OFF;
+const noSubscribe = () => () => {};
+
 export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; onHome: () => void; autoJoin?: boolean }) {
   const o = useOnline(code);
   const { settings, setSettings } = useSettings();
@@ -349,6 +356,43 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
     const i = v.players.findIndex((p) => p.id === v.you);
     return { ...v, players: [...v.players.slice(i + 1), ...v.players.slice(0, i + 1)] };
   }, [o.game]);
+
+  // Voice chat: only while a game is on (not in the lobby), and only for a seated player.
+  const playing = !!(o.you && room?.started && o.game);
+  const you0 = o.you;
+  const { sendQuiet, hooks } = o;
+  const [voice, setVoice] = useState<Voice | null>(null);
+  useEffect(() => {
+    if (!playing || !you0 || !canVoice) return;
+    const v = new Voice(you0, sendQuiet, () => iceUrl(code));
+    hooks.current = { rtc: (from, data) => v.signal(from, data), opened: () => v.reconnected() };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void v.resumed();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    setVoice(v);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      hooks.current = {};
+      v.dispose();
+      setVoice(null);
+    };
+  }, [playing, you0, code, sendQuiet, hooks]);
+  const inVoice = useMemo(() => new Map((room?.seats ?? []).filter((s) => s.voice).map((s) => [s.id, s.voice!] as const)), [room]);
+  useEffect(() => voice?.update([...inVoice.keys()]), [voice, inVoice]);
+  const voiceSnap = useSyncExternalStore(voice?.subscribe ?? noSubscribe, voice?.get ?? offSnapshot);
+  const voiceControls: VoiceControls | null = useMemo(
+    () =>
+      voice && {
+        ...voiceSnap,
+        inVoice,
+        join: () => void voice.join(),
+        setMuted: (m: boolean) => voice.setMuted(m),
+        leave: () => voice.leave(),
+        clearError: () => voice.clearError(),
+      },
+    [voice, voiceSnap, inVoice],
+  );
 
   const errorPill = o.error && <div className="linkPill err">{o.error}</div>;
 
@@ -429,7 +473,7 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
           notice: o.notice,
           settings,
           setSettings,
-          online: { code, host: isHost, hostName, link: o.link, leave: () => o.send({ t: 'leave' }) },
+          online: { code, host: isHost, hostName, link: o.link, leave: () => o.send({ t: 'leave' }), voice: voiceControls },
           playAgain: isHost ? () => o.send({ t: 'again' }) : null,
           newGame: null,
           goHome: onHome,

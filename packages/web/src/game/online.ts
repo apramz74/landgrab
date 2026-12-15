@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Intent } from '@landgrab/engine';
-import type { ClientMsg, RoomInfo, RoomNotice, ServerMsg } from '@landgrab/server';
+import type { ClientMsg, RoomInfo, RoomNotice, RtcSignal, ServerMsg } from '@landgrab/server';
 import type { PlayerView } from '@landgrab/engine';
 import { pieceOf, type Piece } from '../theme';
 import { FakeSocket, demoCreateRoom } from './demo';
@@ -93,7 +93,20 @@ export interface OnlineState {
   error: string | null;
 }
 
+/** Voice chat hooks into the room connection: setup messages in, and a nudge when the connection reopens. */
+export interface LinkHooks {
+  rtc?: (from: string, data: RtcSignal) => void;
+  opened?: () => void;
+}
+
+/** Where voice chat gets its connection servers, for a seated player. */
+export const iceUrl = (code: string) => {
+  const token = tokenFor(code);
+  return DEMO || !token ? null : `/api/rooms/${code}/ice?token=${encodeURIComponent(token)}`;
+};
+
 export function useOnline(code: string) {
+  const hooks = useRef<LinkHooks>({});
   const [s, setS] = useState<OnlineState>({ link: 'connecting', you: null, room: null, game: null, notice: null, error: null });
   const ws = useRef<WebSocket | null>(null);
   const retry = useRef(0);
@@ -110,6 +123,7 @@ export function useOnline(code: string) {
     sock.onopen = () => {
       retry.current = 0;
       setS((x) => ({ ...x, link: 'open' }));
+      hooks.current.opened?.();
     };
     sock.onmessage = (e) => {
       const m = JSON.parse(e.data as string) as ServerMsg;
@@ -122,6 +136,8 @@ export function useOnline(code: string) {
         fresh.current = false;
         if (m.you) saveToken(code, tokenFor(code)); // refreshes "last game"
         setS((x) => ({ ...x, you: m.you, room: m.room, game: m.game, notice: notice ?? x.notice }));
+      } else if (m.t === 'rtc') {
+        hooks.current.rtc?.(m.from, m.data);
       } else if (m.t === 'error') {
         if (m.code === 'notFound') {
           stopped.current = true;
@@ -172,6 +188,14 @@ export function useOnline(code: string) {
     else setS((x) => ({ ...x, error: 'Not connected. Trying again…' }));
   }, []);
 
+  /** Sends if connected, without the "Not connected" error; says whether it went. */
+  const sendQuiet = useCallback((m: ClientMsg) => {
+    const sock = ws.current;
+    if (sock?.readyState !== WebSocket.OPEN) return false;
+    sock.send(JSON.stringify(m));
+    return true;
+  }, []);
+
   const clearError = useCallback(() => setS((x) => ({ ...x, error: null })), []);
-  return { ...s, send, clearError };
+  return { ...s, send, sendQuiet, clearError, hooks };
 }

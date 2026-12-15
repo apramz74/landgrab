@@ -113,3 +113,26 @@ describe('game', () => {
     expect(room.seats.map((s) => s.id)).toEqual([ids[1], ids[2]]);
   });
 });
+
+describe('voice', () => {
+  it('shows who is in voice, only while they are online', () => {
+    const { room, ids } = lobby(3);
+    handle(room, ids[0]!, { t: 'start' });
+    const online = new Set([ids[0]!, ids[1]!]);
+    const voice = new Map([
+      [ids[0]!, 'on' as const],
+      [ids[1]!, 'muted' as const],
+      [ids[2]!, 'on' as const],
+    ]);
+    const snap = snapshotFor(room, ids[0]!, online, voice);
+    if (snap.t !== 'snapshot') throw new Error('no snapshot');
+    expect(snap.room.seats.map((s) => s.voice)).toEqual(['on', 'muted', undefined]);
+    const without = snapshotFor(room, ids[0]!, online);
+    expect(without.t === 'snapshot' && without.room.seats.every((s) => !('voice' in s))).toBe(true);
+  });
+
+  it('voice messages never reach the game rules', () => {
+    const { room, ids } = lobby(2);
+    expect(() => handle(room, ids[0]!, { t: 'voice', state: 'on' })).toThrow(RoomError);
+  });
+});
