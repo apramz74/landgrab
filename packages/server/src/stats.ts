@@ -106,6 +106,9 @@ export interface PlayerDetail extends Omit<PlayerRow, 'games'> {
 }
 
 export interface Summary {
+  /** Different browsers that opened the app in the last 7 and 30 days (each counted once). */
+  unique7?: number;
+  unique30?: number;
   players: PlayerRow[];
   days: DayRow[];
   total: {
@@ -187,8 +190,8 @@ function niceMax(v: number): number {
 }
 
 /** A column chart of one count per day, drawn as inline SVG. Hover a column for its day and value. */
-/** total: show the 30-day sum (right for games; wrong for daily unique players, who repeat across days). */
-export function dayChart(title: string, unit: string, points: { day: string; value: number }[], total = true): string {
+/** note: the caption after today's count; by default the 30-day sum. */
+export function dayChart(title: string, unit: string, points: { day: string; value: number }[], note?: string): string {
   const W = 420, H = 170, L = 24, R = 4, T = 10, B = 20;
   const pw = W - L - R, ph = H - T - B;
   const max = niceMax(Math.max(0, ...points.map((p) => p.value)));
@@ -221,7 +224,7 @@ export function dayChart(title: string, unit: string, points: { day: string; val
     .join('');
   const sum = points.reduce((n, p) => n + p.value, 0);
   const today = points[points.length - 1]?.value ?? 0;
-  return `<figure class="chart"><figcaption><b>${esc(title)}</b><span>${today} today${total ? ` · ${sum} in 30 days` : ''}</span></figcaption>
+  return `<figure class="chart"><figcaption><b>${esc(title)}</b><span>${today} today · ${esc(note ?? `${sum} in 30 days`)}</span></figcaption>
 <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${title}, last 30 days`)}">${grid}${bars}${xlabels}</svg></figure>`;
 }
 
@@ -249,9 +252,9 @@ export function statsPage(s: Summary, key = '', now = Date.now()): string {
   return page('Wheel & Deal stats', `
 <h1>Wheel &amp; Deal stats</h1>
 <p>Days are UTC. A visitor or player is one browser (a random id kept on the device), so clearing site data or switching browsers counts as someone new.</p>
-<div class="charts">${dayChart('Games per day', 'games started', games)}${dayChart('Unique players per day', 'players', people, false)}</div>
+<div class="charts">${dayChart('Games per day', 'games started', games)}${dayChart('Unique players per day', 'players', people, `${s.unique30 ?? 0} different in 30 days`)}</div>
 <h2>Last 7 days</h2>
-<div class="grid">${line('Visitors (sum of days)', String(sum('visitors')))}${line('New visitors', String(sum('newVisitors')))}${line('Games started', String(sum('cpuStarted') + sum('onlineStarted')))}${line('Games finished', String(sum('finished')))}${line('Online rooms made', String(sum('rooms')))}</div>
+<div class="grid">${line('Unique visitors', String(s.unique7 ?? 0))}${line('New visitors', String(sum('newVisitors')))}${line('Games started', String(sum('cpuStarted') + sum('onlineStarted')))}${line('Games finished', String(sum('finished')))}${line('Online rooms made', String(sum('rooms')))}</div>
 <h2>All time</h2>
 <div class="grid">${line('Unique visitors', String(t.visitors))}${line('Games started', String(t.games))}${line('vs CPU / online', `${t.cpu} / ${t.online}`)}${line('Finished', `${t.finished} (${pct(t.finished, t.games)})`)}${line('Won by a person', pct(t.humanWins, t.finished))}${line('Avg players', num(t.avgPlayers))}${line('Avg length', t.avgMinutes === null ? '–' : `${num(t.avgMinutes, 0)} min`)}${line('Avg turns', num(t.avgTurns, 0))}</div>
 <h2>By day (last 30)</h2>
