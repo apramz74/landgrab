@@ -4,17 +4,26 @@
 //   GET  /api/rooms/:code      → WebSocket  (?token=… to rejoin your seat)
 //   GET  /api/rooms/:code/ice  → { iceServers }  for voice chat (?token=… of a seat in that room)
 //   GET  /api/rooms/:code/status?token=…  → RoomStatus for the home screen (404 if you're not seated there)
+//   POST /api/stats            ← usage beacon from the app (a visit, or a game against CPUs starting or ending)
+//   GET  /stats?key=…          → private usage stats page (only when the STATS_KEY secret is set)
 //
 // Everything else is the built web app (packages/web/dist), with index.html for any unknown path,
 // so an invite link like /ABCD opens the app.
 
 import { DurableObject } from 'cloudflare:workers';
 import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
-import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, type RoomData } from './room';
+import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, takeStats, type RoomData } from './room';
+import { parseBeacon, statsPage, type StatEvent } from './stats';
+import { Stats } from './statsStore';
+
+export { Stats };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   ASSETS: Fetcher;
+  STATS: DurableObjectNamespace<Stats>;
+  /** Secret: the key that opens /stats?key=…. Without it the page doesn't exist. */
+  STATS_KEY?: string;
   /** Milliseconds between CPU moves. */
   CPU_DELAY_MS?: string;
   /** Optional Cloudflare TURN key (Realtime → TURN in the dashboard), so voice works on networks that block
@@ -46,19 +55,59 @@ async function iceServers(env: Env): Promise<unknown[]> {
 /** A room nobody has touched for this long is deleted. */
 const IDLE_MS = 7 * 24 * 3600 * 1000;
 
+/** Records a usage event. Stats must never break the game, so failures are dropped. */
+async function recordStat(env: Env, e: StatEvent): Promise<void> {
+  try {
+    await env.STATS.get(env.STATS.idFromName('global')).record(e);
+  } catch {
+    /* stats are best effort */
+  }
+}
+
+function sameKey(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 function randomCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
   return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === '/stats') {
+      const key = url.searchParams.get('key') ?? '';
+      if (!env.STATS_KEY || !sameKey(key, env.STATS_KEY)) return new Response('Not found', { status: 404 });
+      const summary = await env.STATS.get(env.STATS.idFromName('global')).summary();
+      return new Response(statsPage(summary), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+      });
+    }
+    if (url.pathname === '/api/stats' && req.method === 'POST') {
+      const text = await req.text();
+      if (text.length > 1000) return new Response('Too big', { status: 413 });
+      let e: StatEvent | null = null;
+      try {
+        e = parseBeacon(JSON.parse(text));
+      } catch {
+        /* not JSON */
+      }
+      if (!e) return new Response('Bad event', { status: 400 });
+      ctx.waitUntil(recordStat(env, e));
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === '/api/rooms' && req.method === 'POST') {
       for (let i = 0; i < 8; i++) {
         const code = randomCode();
         const res = await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/create?code=${code}`, { method: 'POST' });
-        if (res.ok) return Response.json({ code });
+        if (res.ok) {
+          ctx.waitUntil(recordStat(env, { t: 'room' }));
+          return Response.json({ code });
+        }
       }
       return new Response('Could not find a free room code', { status: 503 });
     }
@@ -207,10 +256,13 @@ export class Room extends DurableObject<Env> {
     await this.schedule();
   }
 
-  /** Saves, then sets the alarm: soon if a CPU has to move, else when the room would expire. */
+  /** Saves, then sets the alarm: soon if a CPU has to move, else when the room would expire.
+   *  A game that just started or finished is reported to the usage stats on the way. */
   private async save() {
+    const events = this.room ? takeStats(this.room) : [];
     await this.ctx.storage.put('room', this.room);
     await this.schedule();
+    for (const e of events) this.ctx.waitUntil(recordStat(this.env, e));
   }
 
   private async schedule() {

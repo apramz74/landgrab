@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
 import { PIECE_LIST, type Piece } from '../theme';
 import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
+import { newStatId, sendStat } from './stats';
 
 export const YOU = 'you';
 const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica'];
@@ -22,6 +23,8 @@ export interface Seat {
 export interface Saved {
   state: GameState;
   seats: Seat[];
+  /** Random id for usage stats (games saved before stats have none and aren't counted). */
+  statId?: string;
 }
 
 export interface Settings {
@@ -49,7 +52,7 @@ export function newGame(settings: Settings, seed = Math.floor(Math.random() * 2 
   ];
   // You sit last so your row is the bottom one; who starts is still random.
   const state = createGame({ players: seats.map((s) => ({ id: s.id, name: s.name })), seed });
-  return { state, seats };
+  return { state, seats, statId: newStatId() };
 }
 
 function load<T>(key: string): T | null {
@@ -132,8 +135,18 @@ export function useGame() {
   const start = useCallback((s: Settings) => {
     setSettings(s);
     setNotice(null);
-    setGame(newGame(s));
+    const g = newGame(s);
+    sendStat({ t: 'start', id: g.statId, players: g.seats.length });
+    setGame(g);
   }, [setSettings]);
+
+  // Usage stats: report the end of a game once. The server ignores repeats (say after a reload).
+  const reported = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game?.statId || game.state.phase !== 'gameOver' || reported.current === game.statId) return;
+    reported.current = game.statId;
+    sendStat({ t: 'finish', id: game.statId, won: game.state.winner === YOU, turns: game.state.turnNumber });
+  }, [game]);
 
   const quit = useCallback(() => setGame(null), []);
 

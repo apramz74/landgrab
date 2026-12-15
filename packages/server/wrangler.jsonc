@@ -8,15 +8,27 @@
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/stats"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      // Usage stats: one instance, named "global". Open them at /stats?key=… (the STATS_KEY secret).
+      { "name": "STATS", "class_name": "Stats" }
+    ]
   },
   // PR previews (`wrangler preview`): each preview gets its own fresh game rooms.
   "previews": {
-    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }
+    "durable_objects": {
+      "bindings": [
+        { "name": "ROOMS", "class_name": "Room" },
+        { "name": "STATS", "class_name": "Stats" }
+      ]
+    }
   },
   // SQLite-backed Durable Objects are the kind the Workers free plan allows.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Stats"] }
+  ]
 }
