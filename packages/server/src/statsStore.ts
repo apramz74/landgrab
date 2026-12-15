@@ -96,7 +96,10 @@ export class Stats extends DurableObject<object> {
       .one();
     const visitors = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM devices').one().n;
     const players = sql.exec<PlayerRow>(`${PLAYER_SQL} ORDER BY COALESCE(d.last_day, d.first_day) DESC, games DESC LIMIT 200`).toArray();
+    const unique = (n: number) => sql.exec<{ n: number }>('SELECT COUNT(DISTINCT device) AS n FROM visits WHERE day >= ?', dayOf(now - (n - 1) * 86_400_000)).one().n;
     return {
+      unique7: unique(7),
+      unique30: unique(30),
       players,
       days: [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1)),
       total: {
