@@ -1,5 +1,5 @@
 // Online play: home, joining by code or invite link, and the lobby (designs: /mnt/project-files/design/mp-*.png).
-// Home: LANDGRAB as letter cards, Host/Join as fanned action cards you swipe between.
+// Home: WHEEL & DEAL as letter cards, Host/Join as fanned action cards you swipe between.
 // Join: a code pad, then the invitation (name, piece, join). Host: invite card + seated player cards.
 
 import { flushSync } from 'react-dom';
@@ -10,7 +10,7 @@ import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo, type RoomS
 import { useSettings, type Seat } from '../game/store';
 import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
-import { COLOR_HEX, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
+import { COLOR_HEX, RAINBOW, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
 import { Game, type VoiceControls } from './App';
 import { BackBtn } from './Modals';
 import { Ph, PieceIcon } from './cards';
@@ -20,15 +20,23 @@ const LOGO_BANDS = ['brown', 'lightBlue', 'pink', 'orange', 'red', 'yellow', 'gr
 export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red];
 const DARK_SEAT = new Set([COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.red]);
 
-/** The name as a hand of little property cards, each with its own color band. */
+/** The name as two rows of little property cards, each with its own color band; the & card is a rainbow wild. */
+const LOGO_ROWS: { c: string; band: string }[][] = [
+  [...'WHEEL'].map((c, i) => ({ c, band: COLOR_HEX[LOGO_BANDS[i]!] })),
+  [...'&DEAL'].map((c, i) => ({ c, band: c === '&' ? RAINBOW : COLOR_HEX[(['green', 'darkBlue', 'brown', 'lightBlue'] as const)[i - 1]!] })),
+];
 export function Logo() {
   return (
-    <div className="logoCards" aria-label="Landgrab">
-      {[...'LANDGRAB'].map((c, i) => (
-        <span key={i} style={{ transform: `rotate(${i % 2 ? 2 : -2}deg)` }}>
-          <i style={{ background: COLOR_HEX[LOGO_BANDS[i]!] }} />
-          {c}
-        </span>
+    <div className="logoCards" aria-label="Wheel & Deal">
+      {LOGO_ROWS.map((row, r) => (
+        <div key={r}>
+          {row.map(({ c, band }, i) => (
+            <span key={i} style={{ transform: `rotate(${(i + r) % 2 ? 2 : -2}deg)` }}>
+              <i style={{ background: band }} />
+              {c}
+            </span>
+          ))}
+        </div>
       ))}
     </div>
   );
@@ -555,7 +563,7 @@ function Lobby({ room, you, code, send, onHome }: { room: RoomInfo; you: string;
     const url = location.origin.startsWith('http') ? `${location.origin}/${code}` : '';
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Landgrab', text: `Join my Landgrab game: ${code}`, ...(url ? { url } : {}) });
+        await navigator.share({ title: 'Wheel & Deal', text: `Join my Wheel & Deal game: ${code}`, ...(url ? { url } : {}) });
         return;
       }
       await navigator.clipboard.writeText(url || code);

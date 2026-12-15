@@ -124,7 +124,7 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
     <div className="setup">
       {onBack && <BackBtn onClick={onBack} />}
       <div>
-        <div className={`logo${onBack ? ' small' : ''}`}>{onBack ? 'Practice vs CPU' : 'LANDGRAB'}</div>
+        <div className={`logo${onBack ? ' small' : ''}`}>{onBack ? 'Practice vs CPU' : 'WHEEL & DEAL'}</div>
         {!onBack && <div style={{ color: '#55554F', fontSize: 15, marginTop: 4 }}>Collect three full sets of different colors to win.</div>}
       </div>
       {row(
