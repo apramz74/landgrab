@@ -92,6 +92,9 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.room = (await ctx.storage.get<RoomData>('room')) ?? null;
     });
+    // Heartbeat: phones send "ping" to check the connection is really alive (iPhone Safari can leave a dead
+    // socket looking open after the app was in the background). Answered without waking the room.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   async fetch(req: Request): Promise<Response> {
