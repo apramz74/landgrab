@@ -25,6 +25,7 @@ import { WinnerModal } from './Winner';
 import { setMusicWanted } from '../game/music';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
+import { fxBefore, fxVariant, fxWatchTable, setFxVariant, type FxVariant } from './playFx';
 
 type Mode =
   | { kind: 'idle' }
@@ -205,12 +206,16 @@ export function Game({ t }: { t: Table }) {
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 78) / 1.4)));
 
   const act = (i: Intent) => {
+    if (i.type === 'bank' || i.type === 'passGo') fxBefore(i.cardId, i.type);
+    if (i.type === 'playProperty') fxBefore(i.cardId, i.type, i.color);
     g.act(i);
     setMode(IDLE);
     setSel(new Set());
   };
 
   const myTurn = view.currentPlayer === YOU;
+  useEffect(() => fxWatchTable(view), [view]);
+  const [fx, setFx] = useState<FxVariant>(fxVariant());
   useEffect(() => {
     if (!g.settings.summary) jumpTo(view.currentPlayer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -645,6 +650,11 @@ export function Game({ t }: { t: Table }) {
           )}
         </div>
         {voice && <MicButton v={voice} />}
+        {!location.search.includes('rec') && <div className="fxPick">
+          {(['A', 'B', 'C', 'D'] as const).map((k) => (
+            <button key={k} className={fx === k ? 'on' : ''} onClick={() => { setFxVariant(k); setFx(k); }}>{k}</button>
+          ))}
+        </div>}
         <button className="menuBtn" onClick={() => setMenu(true)} aria-label="Settings">
           <Ph name="gear" size={17} />
         </button>

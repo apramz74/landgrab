@@ -69,7 +69,9 @@ export function Tray(p: TrayProps) {
         ) : (
           <div className="handGrid" style={grid}>
             {p.hand.map((id) => (
-              <HandCard key={id} id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+              <div key={id} data-hand={id}>
+                <HandCard id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+              </div>
             ))}
           </div>
         )}
