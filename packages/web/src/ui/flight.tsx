@@ -1,0 +1,221 @@
+// Playing a card from your hand: it lifts out, shrinks and flies into the play dot it used on the turn bar,
+// and that dot lights with a pop. The rest of the hand slides over to close the gap, cards drawn by Pass Go
+// deal in from the bar, and a card that lands on your table stays hidden until the flight ends, then settles in.
+//
+// How it stays smooth:
+// - The flying card is a real <HandCard> in a fixed layer, moved by one transform per frame.
+// - The flight re-measures the dot every frame, so it lands on the dot even if the bar moves mid-flight.
+// - Everything starts in a layout effect, after the game re-renders and before the browser paints.
+// - With reduced motion there's no flight: the play just shows, as before.
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import type { CardId } from '@landgrab/engine';
+import { HandCard } from './cards';
+
+const FLY_MS = 480;
+const LIFT = 0.18; // share of the flight spent lifting the card out of the hand
+const EASE = 'cubic-bezier(.3,.7,.3,1)';
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Where the card starts: its centre on screen, its unscaled width and its tilt. */
+interface Start {
+  cx: number;
+  cy: number;
+  w: number;
+  rot: number;
+}
+
+interface Flight {
+  key: number;
+  id: CardId;
+  start: Start;
+  /** Index of the play dot it flies to. */
+  dot: number;
+}
+
+interface Launch {
+  id: CardId;
+  start: Start;
+  hand: Map<CardId, DOMRect>;
+  /** Top of the tray (turn bar + hand), which moves when the hand gains or loses a row. */
+  trayTop: number | null;
+  at: number;
+}
+
+const trayTop = () => document.querySelector<HTMLElement>('.tray')?.getBoundingClientRect().top ?? null;
+
+/** The card as it looks right now: the popup's zoomed card if one is open, else the card in the hand. */
+function measure(id: CardId): Start | null {
+  const zoom = document.querySelector<HTMLElement>('.popup .zoom > div');
+  const el = zoom ?? document.querySelector<HTMLElement>(`[data-hand="${id}"] > div`);
+  if (!el) {
+    // Picking a player hides the hand behind the player cards: start from the middle of that area.
+    const area = document.querySelector<HTMLElement>('.tray .hand');
+    const pick = document.querySelector<HTMLElement>('.pickCard');
+    if (!area) return null;
+    const r = area.getBoundingClientRect();
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: pick?.offsetWidth ?? 82, rot: 0 };
+  }
+  const r = el.getBoundingClientRect();
+  // The zoomed card is tilted (-3deg): its box is bigger than the card, so use its own width.
+  return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: el.offsetWidth, rot: zoom ? -3 : 0 };
+}
+
+/**
+ * Card-play animation for the game screen.
+ * Call launch(cardId) just before sending a play; pass the hand and the plays used so far.
+ */
+export function useCardFlight(hand: CardId[], used: number) {
+  const launchRef = useRef<Launch | null>(null);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [hidden, setHidden] = useState<ReadonlySet<CardId>>(new Set());
+  const [settling, setSettling] = useState<ReadonlySet<CardId>>(new Set());
+  const [pop, setPop] = useState<{ dot: number; key: number } | null>(null);
+  const nextKey = useRef(1);
+
+  const launch = (id: CardId) => {
+    if (reduced()) return;
+    const start = measure(id);
+    if (!start) return;
+    const handRects = new Map<CardId, DOMRect>();
+    document.querySelectorAll<HTMLElement>('[data-hand]').forEach((el) => handRects.set(el.dataset.hand!, el.getBoundingClientRect()));
+    launchRef.current = { id, start, hand: handRects, trayTop: trayTop(), at: performance.now() };
+  };
+
+  // The moment the card has left the hand (local: right away; online: when the server answers).
+  useLayoutEffect(() => {
+    const l = launchRef.current;
+    if (!l) return;
+    if (hand.includes(l.id)) {
+      // Still in the hand: the play hasn't gone through. Give up if it never does.
+      if (performance.now() - l.at > 5000) launchRef.current = null;
+      return;
+    }
+    launchRef.current = null;
+    if (performance.now() - l.at > 5000) return;
+    const key = nextKey.current++;
+    setFlights((f) => [...f, { key, id: l.id, start: l.start, dot: Math.max(0, used - 1) }]);
+    setHidden((h) => new Set(h).add(l.id));
+    slideTray(l.trayTop, l.hand);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hand]);
+
+  const land = (f: Flight) => {
+    setFlights((all) => all.filter((x) => x.key !== f.key));
+    setHidden((h) => {
+      const n = new Set(h);
+      n.delete(f.id);
+      return n;
+    });
+    setSettling((s) => new Set(s).add(f.id));
+    setTimeout(() => setSettling((s) => {
+      const n = new Set(s);
+      n.delete(f.id);
+      return n;
+    }), 300);
+    setPop({ dot: f.dot, key: f.key });
+    // Clear it once it has played, so a bar that re-mounts later doesn't pop again.
+    setTimeout(() => setPop((p) => (p?.key === f.key ? null : p)), 400);
+  };
+
+  const layer = flights.length ? (
+    <div className="flightLayer">
+      {flights.map((f) => (
+        <FlyingCard key={f.key} f={f} onLand={() => land(f)} />
+      ))}
+    </div>
+  ) : null;
+
+  /** Dots that are counted but whose card is still in the air show as not yet used. */
+  const dotsUsed = used - flights.length;
+  return { launch, layer, hidden, settling, dotsUsed, pop };
+}
+
+/**
+ * The hand closes the gap. If it lost (or gained) a row, the whole tray glides to its new height instead of
+ * jumping; inside it, remaining cards slide from where they were, and new ones (Pass Go draws) deal in.
+ */
+function slideTray(oldTop: number | null, before: Map<CardId, DOMRect>) {
+  const tray = document.querySelector<HTMLElement>('.tray');
+  // Measure everything first: once the tray animation starts, its transform shows in every measurement.
+  const newTop = tray?.getBoundingClientRect().top ?? null;
+  const trayDy = oldTop !== null && newTop !== null ? oldTop - newTop : 0;
+  const cards = before.size ? [...document.querySelectorAll<HTMLElement>('[data-hand]')].map((el) => ({ el, old: before.get(el.dataset.hand!), now: el.getBoundingClientRect() })) : [];
+  if (tray && Math.abs(trayDy) > 0.5) {
+    // While a shorter tray glides down, white below it covers the strip it hasn't reached yet.
+    const fill = trayDy < 0 ? `0 ${-trayDy}px 0 0 #fff` : 'none';
+    tray.animate([{ transform: `translateY(${trayDy}px)`, boxShadow: fill }, { transform: 'none', boxShadow: fill }], { duration: 300, easing: EASE });
+  }
+  let fresh = 0;
+  for (const { el, old, now } of cards) {
+    if (old) {
+      // Relative to the tray, which is itself gliding.
+      const dx = old.left - now.left;
+      const dy = old.top - now.top - trayDy;
+      if (Math.abs(dx) + Math.abs(dy) > 0.5) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 280, delay: 90, easing: EASE, fill: 'backwards' });
+    } else {
+      el.animate(
+        [
+          { transform: 'translateY(-60px) scale(.7) rotate(-6deg)', opacity: 0 },
+          { transform: 'translateY(4px) scale(1.02)', opacity: 1, offset: 0.75 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 360, delay: FLY_MS - 60 + fresh++ * 100, easing: EASE, fill: 'backwards' },
+      );
+    }
+  }
+}
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = (t: number) => 1 - (1 - t) ** 2;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+function FlyingCard({ f, onLand }: { f: Flight; onLand: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const { cx: x0, cy: y0, w, rot } = f.start;
+    let last = { x: x0, y: y0 - 80 };
+    let t0 = 0;
+    let raf = 0;
+    const target = () => {
+      const dot = document.querySelectorAll<HTMLElement>('.banner .pips i')[f.dot];
+      if (dot) {
+        const r = dot.getBoundingClientRect();
+        if (r.width) last = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      return last;
+    };
+    const place = (x: number, y: number, s: number, deg: number) => {
+      el.style.transform = `translate3d(${x - w / 2}px, ${y - (w * 112) / 81 / 2}px, 0) rotate(${deg}deg) scale(${s})`;
+    };
+    place(x0, y0, 1, rot);
+    const tick = (now: number) => {
+      if (!t0) t0 = now;
+      const p = Math.min(1, (now - t0) / FLY_MS);
+      const { x: x1, y: y1 } = target();
+      // Lift: up a little, tilt, grow a touch.
+      const lift = Math.min(1, p / LIFT);
+      // Travel: a soft arc from the lifted card to the dot, shrinking to the dot's size.
+      const q = p <= LIFT ? 0 : easeInOut((p - LIFT) / (1 - LIFT));
+      const ly = y0 - 12 * easeOut(lift);
+      const cx = (x0 + x1) / 2;
+      const cy = Math.min(ly, y1) - 50;
+      const x = (1 - q) ** 2 * x0 + 2 * (1 - q) * q * cx + q * q * x1;
+      const y = (1 - q) ** 2 * ly + 2 * (1 - q) * q * cy + q * q * y1;
+      const s = q === 0 ? lerp(1, 1.06, easeOut(lift)) : lerp(1.06, 10 / w, q);
+      const deg = q === 0 ? lerp(rot, -4, easeOut(lift)) : lerp(-4, 0, q);
+      place(x, y, s, deg);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else onLand();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const style: CSSProperties = { position: 'absolute', left: 0, top: 0, transformOrigin: '50% 50%', willChange: 'transform' };
+  return (
+    <div ref={ref} style={style}>
+      <HandCard id={f.id} w={f.start.w} style={{ boxShadow: '4px 5px 0 #1A1A1A' }} />
+    </div>
+  );
+}

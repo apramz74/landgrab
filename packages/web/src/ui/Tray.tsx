@@ -5,12 +5,14 @@ import type { CardId } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { HandCard, PieceIcon } from './cards';
 
-export function Pips({ used, total }: { used: number; total: number }) {
+/** Play dots. `pop` lights one dot with a little bounce (a played card just arrived in it). */
+export function Pips({ used, total, pop }: { used: number; total: number; pop?: { dot: number; key: number } | null }) {
   return (
     <span className="pips">
-      {Array.from({ length: total }, (_, i) => (
-        <i key={i} className={i < used ? 'on' : ''} />
-      ))}
+      {Array.from({ length: total }, (_, i) => {
+        const popping = pop?.dot === i && i < used;
+        return <i key={popping ? `p${pop!.key}` : i} className={`${i < used ? 'on' : ''}${popping ? ' pop' : ''}`} />;
+      })}
     </span>
   );
 }
@@ -69,7 +71,9 @@ export function Tray(p: TrayProps) {
         ) : (
           <div className="handGrid" style={grid}>
             {p.hand.map((id) => (
-              <HandCard key={id} id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+              <div key={id} data-hand={id}>
+                <HandCard id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+              </div>
             ))}
           </div>
         )}

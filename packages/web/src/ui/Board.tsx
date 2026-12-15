@@ -173,9 +173,13 @@ export function FlipButton({ onClick }: { onClick: () => void }) {
 /** One player's table in the detailed board. Sets start stacked; tapping a set fans it out in place
  * (and back), like the detailed asset view (Adam). Your own movable wilds get a flip button when open. */
 export function Spotlight({
-  p, seat, cw, canFlip, onFlip, onView,
+  p, seat, cw, canFlip, onFlip, onView, hidden, settling,
 }: {
   p: PublicPlayer; seat: Seat; cw: number; canFlip?: (id: CardId) => boolean; onFlip?: (id: CardId) => void;
+  /** Cards still flying in from the hand: kept invisible until they land. */
+  hidden?: ReadonlySet<CardId>;
+  /** Cards that just landed: they settle in. */
+  settling?: ReadonlySet<CardId>;
   /** Zoom one card up to read it. */
   onView?: (id: CardId, color?: PropertySet['color']) => void;
 }) {
@@ -199,8 +203,8 @@ export function Spotlight({
         {ids.map((c, i) => (
           <div
             key={c}
-            className="slot"
-            style={i ? { marginTop: isOpen ? 8 : reveal - ch } : undefined}
+            className={`slot${arrive(c).className ? ' settle' : ''}`}
+            style={{ ...(i ? { marginTop: isOpen ? 8 : reveal - ch } : {}), ...arrive(c).style }}
             onClick={
               !stackable || isOpen
                 ? (e) => {
@@ -228,6 +232,8 @@ export function Spotlight({
       </div>
     );
   };
+  const arrive = (c: CardId): { className?: string; style?: React.CSSProperties } =>
+    hidden?.has(c) ? { style: { visibility: 'hidden' } } : settling?.has(c) ? { className: 'settle' } : {};
   // Bills share the width but never grow past a set size.
   const billW = Math.min(104, Math.floor((cw * 4 + 24 - 8 * Math.max(0, groups.length - 1)) / Math.max(1, groups.length)));
   return (
@@ -247,12 +253,16 @@ export function Spotlight({
           {groups.map(([v, cs]) => (
             <div key={v} style={{ position: 'relative', width: billW, height: 44 + 6 * (cs.length - 1) }}>
               {cs.map((c, i) => (
-                <Bill key={c} v={v} w={billW} h={44} fs={18} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i }} />
+                <div key={c} className={arrive(c).className} style={{ position: 'absolute', left: 0, top: (cs.length - 1 - i) * 6, zIndex: i, ...arrive(c).style }}>
+                  <Bill v={v} w={billW} h={44} fs={18} />
+                </div>
               ))}
             </div>
           ))}
           {bankedCards(p.bank).map((c) => (
-            <Sideways key={c} id={c} h={cw} onClick={onView ? () => onView(c) : undefined} />
+            <div key={c} className={arrive(c).className} style={arrive(c).style}>
+              <Sideways id={c} h={cw} onClick={onView ? () => onView(c) : undefined} />
+            </div>
           ))}
         </div>
       )}
