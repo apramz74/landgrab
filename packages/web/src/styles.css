@@ -482,3 +482,10 @@ button { font-family: inherit; color: inherit; }
   .winnerCard .rays { animation: none; }
   .confetti { display: none; }
 }
+
+/* ---------- card-play flight ---------- */
+.flightLayer { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.pips i.pop { animation: pipPop .36s ease-out; }
+@keyframes pipPop { 0% { transform: scale(2.3); box-shadow: 0 0 0 3px #F5E12E; } 60% { transform: scale(.85); } 100% { transform: none; box-shadow: 0 0 0 0 #F5E12E; } }
+.settle { animation: settle .24s ease-out; }
+@keyframes settle { from { transform: scale(.94); opacity: .3; } to { transform: none; opacity: 1; } }

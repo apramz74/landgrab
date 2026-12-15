@@ -25,7 +25,7 @@ import { WinnerModal } from './Winner';
 import { setMusicWanted } from '../game/music';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
-import { flyPlayedCard } from './playFx';
+import { useCardFlight } from './flight';
 
 type Mode =
   | { kind: 'idle' }
@@ -38,7 +38,7 @@ type Mode =
   | { kind: 'view'; cardId: CardId; color?: Color };
 
 const IDLE: Mode = { kind: 'idle' };
-/** Plays of a hand card that use up one of your plays: the card flies into its play dot. */
+/** Plays of a hand card that use one of your plays: the card flies into its play dot. */
 const PLAYS = new Set<Intent['type']>(['bank', 'playProperty', 'passGo', 'playBuilding', 'playRent', 'debtCollector', 'birthday', 'slyDeal', 'forcedDeal', 'dealBreaker']);
 
 /** Playing against CPUs on this phone (phase 2). */
@@ -207,8 +207,9 @@ export function Game({ t }: { t: Table }) {
   const appH = () => boardRef.current?.closest<HTMLElement>('.app')?.clientHeight ?? window.innerHeight;
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 78) / 1.4)));
 
+  const flight = useCardFlight(view.hand, view.config.playsPerTurn - view.playsLeft);
   const act = (i: Intent) => {
-    if (PLAYS.has(i.type)) flyPlayedCard((i as { cardId: CardId }).cardId);
+    if (PLAYS.has(i.type) && 'cardId' in i) flight.launch(i.cardId);
     g.act(i);
     setMode(IDLE);
     setSel(new Set());
@@ -263,7 +264,7 @@ export function Game({ t }: { t: Table }) {
   let right: React.ReactNode = null;
   const plays = (
     <>
-      <Pips used={view.config.playsPerTurn - view.playsLeft} total={view.config.playsPerTurn} />
+      <Pips used={flight.dotsUsed} total={view.config.playsPerTurn} pop={flight.pop} />
       <span>
         {view.config.playsPerTurn - view.playsLeft}/{view.config.playsPerTurn}
       </span>
@@ -279,14 +280,17 @@ export function Game({ t }: { t: Table }) {
   } else if (pending && pending.actor === YOU) {
     title = 'Waiting';
     right = (
-      <span className="chips">
-        {pending.targets.map((t) => (
-          <span key={t.playerId} className={`chip${t.stage === 'done' ? ' done' : ''}`}>
-            <PieceIcon piece={seatOf(t.playerId).piece} size={13} color="#fff" fill="#1A1A1A" />
-            {t.stage === 'done' ? '✓' : <Dots />}
-          </span>
-        ))}
-      </span>
+      <>
+        <Pips used={flight.dotsUsed} total={view.config.playsPerTurn} pop={flight.pop} />
+        <span className="chips">
+          {pending.targets.map((t) => (
+            <span key={t.playerId} className={`chip${t.stage === 'done' ? ' done' : ''}`}>
+              <PieceIcon piece={seatOf(t.playerId).piece} size={13} color="#fff" fill="#1A1A1A" />
+              {t.stage === 'done' ? '✓' : <Dots />}
+            </span>
+          ))}
+        </span>
+      </>
     );
   } else if (myTurn) {
     title = 'Your turn';
@@ -631,6 +635,8 @@ export function Game({ t }: { t: Table }) {
                     canFlip={p.id === YOU ? (id) => card(id).kind === 'wild' && legal.some((i) => i.type === 'rearrange' && i.cardId === id) : undefined}
                     onFlip={(id) => setMode({ kind: 'rearrange', cardId: id })}
                     onView={(id, color) => setMode({ kind: 'view', cardId: id, color })}
+                    hidden={p.id === YOU ? flight.hidden : undefined}
+                    settling={p.id === YOU ? flight.settling : undefined}
                   />
                 </div>
               ))}
@@ -668,6 +674,7 @@ export function Game({ t }: { t: Table }) {
       />
       {full && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
       {overlay}
+      {flight.layer}
       <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
       {t.online && t.online.link !== 'open' ? (
         <div className="linkPill">Reconnecting…</div>
