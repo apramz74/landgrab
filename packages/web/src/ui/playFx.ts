@@ -204,7 +204,6 @@ async function run() {
       pip.style.visibility = '';
       pip.animate([{ transform: 'scale(2.2)', boxShadow: `0 0 0 3px ${YELLOW}` }, { transform: 'scale(.85)', offset: 0.6 }, { transform: 'none', boxShadow: `0 0 0 0 ${YELLOW}` }], { duration: 380, easing: 'ease-out' });
     }
-    if (p.type === 'passGo') bannerCaption(short);
     return;
   }
 
