@@ -237,7 +237,7 @@ button { font-family: inherit; color: inherit; }
 
 /* ---------- setup ---------- */
 .setup { flex: 1; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 40px) 22px 30px; gap: 26px; overflow-y: auto; }
-.logo { font-size: 40px; font-weight: 800; letter-spacing: .12em; }
+.logo { font-size: 30px; font-weight: 800; letter-spacing: .12em; }
 .seg { display: flex; gap: 10px; }
 .seg button { flex: 1; height: 54px; border: 1.5px solid #1A1A1A; border-radius: 6px; background: #fff; font-weight: 800; font-size: 18px; }
 .seg button.on { background: #1A1A1A; color: #fff; }
@@ -380,7 +380,8 @@ button { font-family: inherit; color: inherit; }
 .setup > .hard, .setup > .btnRow { flex: none; }
 
 /* ---------- online v2 (design round 4) ---------- */
-.logoCards { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
+.logoCards { display: flex; flex-direction: column; gap: 6px; align-items: center; margin-top: 4px; }
+.logoCards > div { display: flex; gap: 4px; }
 .logoCards span { width: 37px; height: 52px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; align-items: center; font-size: 24px; font-weight: 800; line-height: 1; }
 .logoCards span i { display: block; align-self: stretch; height: 13px; border-bottom: 1.5px solid #1A1A1A; margin-bottom: 7px; flex: none; }
 .home { gap: 14px; }
