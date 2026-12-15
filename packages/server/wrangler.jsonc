@@ -13,6 +13,10 @@
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
+  // PR previews (`wrangler preview`): each preview gets its own fresh game rooms.
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }
+  },
   // SQLite-backed Durable Objects are the kind the Workers free plan allows.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }
