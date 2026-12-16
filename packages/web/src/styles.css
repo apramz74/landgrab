@@ -120,7 +120,7 @@ button { font-family: inherit; color: inherit; }
 
 .hand { padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); position: relative; }
 .handRow { display: flex; gap: 8px; position: relative; }
-.handGrid { max-height: 58dvh; overflow-y: auto; padding-bottom: 2px; }
+.handGrid { max-height: 58dvh; overflow-x: hidden; overflow-y: auto; padding-bottom: 2px; }
 .peek { position: absolute; top: 0; height: 112px; width: 14px; }
 .peek i { position: absolute; top: 0; width: 6px; height: 112px; border: 1.5px solid #1A1A1A; border-left: none; border-radius: 0 6px 6px 0; background: #fff; }
 .emptyHand { height: 112px; display: flex; align-items: center; justify-content: center; color: #8A8A84; font-size: 14px; letter-spacing: .06em; }

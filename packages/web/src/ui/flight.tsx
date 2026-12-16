@@ -145,25 +145,44 @@ function slideTray(oldTop: number | null, before: Map<CardId, DOMRect>) {
     const fill = trayDy < 0 ? `0 ${-trayDy}px 0 0 #fff` : 'none';
     tray.animate([{ transform: `translateY(${trayDy}px)`, boxShadow: fill }, { transform: 'none', boxShadow: fill }], { duration: 300, easing: EASE });
   }
+  // While cards slide and deal in, their overshoot pokes a few px past the hand's scroll box. On desktop that
+  // would flash a scrollbar, which narrows the hand and makes the whole tray shake. Keep it from scrolling
+  // until they've settled (a hand that already scrolls keeps its scrollbar).
+  const grid = document.querySelector<HTMLElement>('.handGrid');
+  const lock = grid && grid.scrollHeight <= grid.clientHeight ? grid : null;
+  if (lock) lock.style.overflowY = 'hidden';
+  const anims: Animation[] = [];
   let fresh = 0;
   for (const { el, old, now } of cards) {
     if (old) {
       // Relative to the tray, which is itself gliding.
       const dx = old.left - now.left;
       const dy = old.top - now.top - trayDy;
-      if (Math.abs(dx) + Math.abs(dy) > 0.5) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 280, delay: 90, easing: EASE, fill: 'backwards' });
+      if (Math.abs(dx) + Math.abs(dy) > 0.5) anims.push(el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 280, delay: 90, easing: EASE, fill: 'backwards' }));
     } else {
-      el.animate(
+      anims.push(el.animate(
         [
           { transform: 'translateY(-60px) scale(.7) rotate(-6deg)', opacity: 0 },
           { transform: 'translateY(4px) scale(1.02)', opacity: 1, offset: 0.75 },
           { transform: 'none', opacity: 1 },
         ],
         { duration: 360, delay: FLY_MS - 60 + fresh++ * 100, easing: EASE, fill: 'backwards' },
-      );
+      ));
     }
   }
+  if (lock) {
+    locks.set(lock, (locks.get(lock) ?? 0) + 1);
+    // Another play may start before these settle: unlock after the last one.
+    Promise.allSettled(anims.map((a) => a.finished)).then(() => {
+      const left = (locks.get(lock) ?? 1) - 1;
+      if (left > 0) return void locks.set(lock, left);
+      locks.delete(lock);
+      lock.style.overflowY = '';
+    });
+  }
 }
+
+const locks = new WeakMap<HTMLElement, number>();
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeOut = (t: number) => 1 - (1 - t) ** 2;
