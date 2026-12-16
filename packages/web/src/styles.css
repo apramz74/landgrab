@@ -397,12 +397,14 @@ button { font-family: inherit; color: inherit; }
 .logoCards span { width: 37px; height: 52px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; align-items: center; font-size: 24px; font-weight: 800; line-height: 1; }
 .logoCards span i { display: block; align-self: stretch; height: 13px; border-bottom: 1.5px solid #1A1A1A; margin-bottom: 7px; flex: none; }
 .home { gap: 14px; }
-.fan { position: relative; height: 360px; touch-action: pan-y; }
-/* Home with games listed (layout A): the deck shrinks to make room. */
-.fanWrap { flex: none; }
+/* The Host/Join deck fills whatever height the logo, games list and Practice button leave (Adam: as big as it
+   can be), scaled from its full size around its center (useFanScale in Online.tsx). Plain 2D scale, no layer. */
+.fanWrap { flex: 1 1 0; min-height: 184px; position: relative; }
+.fanFit { position: absolute; left: 0; right: 0; top: 50%; height: 368px; margin-top: -184px; }
+.fan { position: relative; height: 100%; touch-action: pan-y; }
 .withGames { gap: 12px; }
-.withGames .fanWrap { height: 224px; }
-.withGames .fanWrap .fan { transform: scale(.62); transform-origin: 50% 0; }
+/* Some room between the last game and Practice vs CPU, however tight the page gets. */
+.withGames .myGames { margin-bottom: 18px; }
 .gameRows { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .hard.gameRow { flex: none; height: 54px; padding: 0 12px; display: flex; align-items: center; gap: 12px; text-transform: none; letter-spacing: 0; min-width: 0; }
 .gameRow .code { font-size: 15px; font-weight: 800; letter-spacing: .22em; }
