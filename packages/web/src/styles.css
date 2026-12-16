@@ -12,6 +12,14 @@ body {
 }
 button { font-family: inherit; color: inherit; }
 
+/* TILTED CARDS (one rule for the whole app). Tilt with a plain 2D transform: rotate() and nothing else.
+   Never put a card that sits still on its own GPU layer: no will-change, backface-visibility, translateZ /
+   translate3d or 3D transforms on it or on a wrapper. iPhone Safari draws a layer's outer edge without
+   smoothing, so a tilted card on its own layer gets stair-stepped edges (the Host/Join cards, stacks, zoom).
+   Without a layer, Safari paints the tilted card into the page and smooths every edge, like the logo tiles.
+   Motion is fine: element.animate() and CSS transitions lift a card onto a layer only while it moves.
+   test/tilt.test.ts checks this file and the components for the forbidden properties. */
+
 .app {
   height: 100dvh;
   max-width: 480px;
@@ -137,8 +145,7 @@ button { font-family: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   padding: 16px;
 }
-/* Tilted; the 8px transparent padding (past its 6px hard shadow) keeps its edges smooth on iPhone (see .stackCol .slot). */
-.zoom { padding: 8px; margin: -8px -8px -2px; transform: rotate(-3deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform; }
+.zoom { margin-bottom: 6px; transform: rotate(-3deg); }
 /* The hard shadow sits on the card itself so its corners follow the card's own radius. */
 .zoom > div { box-shadow: 6px 6px 0 #1A1A1A; }
 .question { color: #fff; font-size: 21px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.5); text-align: center; }
@@ -257,8 +264,8 @@ button { font-family: inherit; color: inherit; }
 .toss h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .1em; }
 .toss p { margin: 4px 0 0; font-size: 15px; color: #3A3A36; }
 .slots { display: flex; gap: 8px; }
-.tossed { position: relative; cursor: pointer; padding: 4px; margin: -4px; -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform; }
-.unpick { position: absolute; top: -4px; right: -4px; width: 22px; height: 22px; border-radius: 11px; background: #1A1A1A; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tossed { position: relative; cursor: pointer; }
+.unpick { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 11px; background: #1A1A1A; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .slotEmpty { border: 1.5px dashed #A9A9A4; border-radius: 6px; }
 .keep { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; justify-items: center; }
 
@@ -333,16 +340,8 @@ button { font-family: inherit; color: inherit; }
 .stackCol .slot:not(:first-child) > div:first-child { box-shadow: 2px 2px 0 #6B6B66; }
 .stackCol .slot:first-child > div:first-child { box-shadow: 2px 2px 0 #6B6B66; }
 /* Tilted cards pivot on their bottom edge, so the covered lower part never pokes out beside the card on top;
-   a slightly smaller angle keeps the lean subtle.
-   Smooth edges on iPhone: Safari draws a tilted card as its own GPU layer and rotates that bitmap, but it
-   never smooths the bitmap's outer edge, so a card whose edge IS the layer edge comes out stair-stepped.
-   A 4px transparent margin inside the layer (padding, given back with negative margins and a relative
-   nudge so nothing moves) makes the card's edge an inner edge, which the GPU blends smoothly. */
-.stackCol .slot {
-  -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform;
-  padding: 4px; margin-left: -4px; margin-right: -4px; margin-bottom: -8px; top: -4px;
-  transform-origin: 50% calc(100% - 4px);
-}
+   a slightly smaller angle keeps the lean subtle. Plain rotate only: see TILTED CARDS at the top. */
+.stackCol .slot { transform-origin: 50% 100%; }
 .stackCol .slot:nth-child(even):not(:first-child) { transform: rotate(.7deg); }
 .stackCol .slot:nth-child(odd):not(:first-child) { transform: rotate(-.65deg); }
 /* Opening a stack: cards slide down from under each other and straighten (Adam: an animation, not a reload). */
@@ -417,7 +416,7 @@ button { font-family: inherit; color: inherit; }
 /* Tertiary button: outlined, no hard shadow, shorter than the main bars. */
 .tertiary { flex: none; height: 44px; background: transparent; border: 1.5px solid #1A1A1A; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #1A1A1A; }
 .tertiary:active { background: rgba(26,26,26,.06); }
-.fanCard { position: absolute; left: 50%; top: 0; margin-left: -118px; padding: 0; border: 0; background: none; z-index: 1; touch-action: none; will-change: transform; }
+.fanCard { position: absolute; left: 50%; top: 0; margin-left: -118px; padding: 0; border: 0; background: none; z-index: 1; touch-action: none; }
 .fanCard.front { z-index: 2; }
 .actCard { position: relative; width: 236px; height: 330px; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 5px 5px 0 #1A1A1A; color: #1A1A1A; }
 .actCard .frame { position: absolute; inset: 8px; border: 1.2px solid #1A1A1A; border-radius: 5px; }
