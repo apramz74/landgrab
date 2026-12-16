@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
 import { PIECE_LIST, pieceOf, type Piece } from '../theme';
-import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
+import { cpuIntent, nextActor, playersWithPlacements, type CpuLevel } from '@landgrab/engine';
 import { deviceId, newStatId, sendStat } from './stats';
 
 export const YOU = 'you';
@@ -25,6 +25,8 @@ export interface Saved {
   seats: Seat[];
   /** Random id for usage stats (games saved before stats have none and aren't counted). */
   statId?: string;
+  /** How well the CPUs play. Games saved before levels existed keep the original (easy) CPU. */
+  cpuLevel?: CpuLevel;
 }
 
 export interface Settings {
@@ -35,9 +37,11 @@ export interface Settings {
   /** Board shows the compact summary rows instead of the detailed view (detailed is the default).
    *  A new key, so an old saved `detailed: false` doesn't keep anyone on summary. */
   summary?: boolean;
+  /** CPU skill for new games. */
+  cpuLevel: CpuLevel;
 }
 
-export const DEFAULT_SETTINGS: Settings = { opponents: 3, piece: 'boat', speed: 900 };
+export const DEFAULT_SETTINGS: Settings = { opponents: 3, piece: 'boat', speed: 900, cpuLevel: 'hard' };
 
 export function newGame(settings: Settings, seed = Math.floor(Math.random() * 2 ** 31)): Saved {
   const otherPieces = PIECE_LIST.filter((p) => p !== settings.piece);
@@ -52,7 +56,7 @@ export function newGame(settings: Settings, seed = Math.floor(Math.random() * 2 
   ];
   // You sit last so your row is the bottom one; who starts is still random.
   const state = createGame({ players: seats.map((s) => ({ id: s.id, name: s.name })), seed });
-  return { state, seats, statId: newStatId() };
+  return { state, seats, statId: newStatId(), cpuLevel: settings.cpuLevel };
 }
 
 function load<T>(key: string): T | null {
@@ -118,6 +122,7 @@ export function useGame() {
   // CPU loop: whenever a CPU has to act, wait a beat, then let it move.
   const state = game?.state;
   const seats = game?.seats;
+  const cpuLevel = game?.cpuLevel ?? 'easy';
   useEffect(() => {
     if (!state || !seats || state.phase === 'gameOver') return;
     const isCpu = (id: PlayerId) => seats.find((s) => s.id === id)?.cpu;
@@ -125,12 +130,12 @@ export function useGame() {
     const who = placing ?? nextActor(state);
     if (!who || !isCpu(who)) return;
     const t = setTimeout(() => {
-      const intent = cpuIntent(state, who);
+      const intent = cpuIntent(state, who, cpuLevel);
       if (intent) run(who, intent);
       else console.warn('CPU stuck', who, state);
     }, settings.speed);
     return () => clearTimeout(t);
-  }, [state, seats, run, settings.speed]);
+  }, [state, seats, run, settings.speed, cpuLevel]);
 
   const start = useCallback((s: Settings) => {
     setSettings(s);
