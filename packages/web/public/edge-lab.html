@@ -12,7 +12,18 @@ body{margin:0;background:#E4ECEF;font:600 11px system-ui;color:#1A1A1A;padding:1
 .t{transform:rotate(-3deg)} .s{transform:rotate(.7deg);transform-origin:50% 100%}
 .layer{will-change:transform} .bf{-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .pad{padding:8px;margin:-8px}
+.home{width:118px;height:150px;position:relative;overflow:visible}
+.home .sc{transform:scale(.62);transform-origin:0 0;position:absolute;left:0;top:0}
+.act{width:170px;height:236px;background:#CBBFE0;border:1.5px solid #1A1A1A;border-radius:10px;box-shadow:5px 5px 0 #1A1A1A;position:relative;transform:translateX(4px) rotate(-2deg)}
+.act .f{position:absolute;inset:8px;border:1.2px solid #1A1A1A;border-radius:5px}
+h3{font:800 12px system-ui;margin:4px 0 8px}
 </style></head><body>
+<h3>Row 1: exactly like the home Host card (shrunk, tilted). Was B before; A is the fix.</h3>
+<div class="row">
+ <div class="cell"><div class="home"><div class="sc"><div class="act"><div class="f"></div></div></div></div>A painted (new)</div>
+ <div class="cell"><div class="home"><div class="sc"><div class="act layer"><div class="f"></div></div></div></div>B layer (live site)</div>
+</div>
+<h3>Row 2: zoomed card. Row 3: stack card.</h3>
 <div class="row">
  <div class="cell"><div class="card t"><div class="f"></div></div>A painted</div>
  <div class="cell"><div class="card t layer"><div class="f"></div></div>B will-change</div>
