@@ -468,7 +468,7 @@ button { font-family: inherit; color: inherit; }
 .winnerCard .corner { position: absolute; width: 44px; height: 32px; border-radius: 16px; background: #fff; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; }
 .winnerCard .corner.tl { left: 8px; top: 8px; }
 .winnerCard .corner.br { right: 8px; bottom: 8px; transform: rotate(180deg); }
-.winTitle { position: relative; color: #fff; font-weight: 800; letter-spacing: .05em; line-height: 1; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 2.5px #1A1A1A; paint-order: stroke fill; text-shadow: 4px 4px 0 #1A1A1A; }
+.winTitle { position: relative; color: #fff; font-weight: 800; letter-spacing: .05em; line-height: 1; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 2.5px #1A1A1A; paint-order: stroke fill; }
 .winHandAt { position: absolute; left: 0; top: 250px; }
 .winHand { position: relative; }
 .winHandSet { position: absolute; }
