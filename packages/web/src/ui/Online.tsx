@@ -3,7 +3,7 @@
 // Join: a code pad, then the invitation (name, piece, join). Host: invite card + seated player cards.
 
 import { flushSync } from 'react-dom';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
 import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo, type RoomStatus } from '@landgrab/server';
@@ -220,6 +220,28 @@ function PieceRow({ pieces }: { pieces: string[] }) {
   );
 }
 
+/** The deck's full-size footprint (both cards with their lean, offset and hard shadow). */
+const FAN_W = 340;
+const FAN_H = 368;
+/** Never smaller than this; on a short screen or with a long games list the page scrolls instead. */
+const FAN_MIN = 0.5;
+/** Up to full size, as the deck was before it had to share the page with the games list. */
+const FAN_MAX = 1;
+/** How much the deck can scale to fill its box: the box's height, or its width on a narrow, tall screen. */
+function useFanScale(ref: RefObject<HTMLDivElement | null>) {
+  const [s, setS] = useState(FAN_MIN);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => setS(Math.max(FAN_MIN, Math.min(FAN_MAX, el.clientHeight / FAN_H, el.clientWidth / FAN_W)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return s;
+}
+
 export function Home({ onHost, onJoinCode, onRoom, onLocal }: { onHost: (code: string) => void; onJoinCode: () => void; onRoom: (code: string) => void; onLocal: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -236,18 +258,21 @@ export function Home({ onHost, onJoinCode, onRoom, onLocal }: { onHost: (code: s
       setBusy(false);
     }
   };
-  // With games to list, the Host/Join deck shrinks to make room for them (Adam picked layout A).
+  // The Host/Join deck takes all the height the rest of the page leaves it and scales to fit (Adam: as big as it can be).
+  const fanWrap = useRef<HTMLDivElement>(null);
+  const scale = useFanScale(fanWrap);
   const small = games.length > 0;
   return (
     <div className={`setup home${small ? ' withGames' : ''}`}>
       <Logo />
-      {!small && <div style={{ flex: 1 }} />}
-      <div className="fanWrap">
-        <CardPicker onHost={host} onJoin={onJoinCode} busy={busy} />
+      <div className="fanWrap" ref={fanWrap}>
+        <div className="fanFit" style={{ transform: `scale(${scale})` }}>
+          <CardPicker onHost={host} onJoin={onJoinCode} busy={busy} />
+        </div>
       </div>
       {err && <div className="errNote">{err}</div>}
       {small && (
-        <div>
+        <div className="myGames">
           <div className="label">Your games</div>
           <div className="gameRows">
             {games.map(({ code, status }) => (
@@ -260,7 +285,6 @@ export function Home({ onHost, onJoinCode, onRoom, onLocal }: { onHost: (code: s
           </div>
         </div>
       )}
-      <div style={{ flex: 1 }} />
       <button className="tertiary" onClick={onLocal}>
         <Ph name="robot" size={18} />
         Practice vs CPU
