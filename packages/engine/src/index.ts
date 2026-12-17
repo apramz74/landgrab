@@ -7,4 +7,5 @@ export { legalIntents, paymentOptions } from './legal';
 export { DEFAULT_CONFIG, MIN_PLAYERS, MAX_PLAYERS } from './config';
 export { CARD_LIST, COLOR_DEFS, HOUSE_BONUS, HOTEL_BONUS, card, colorsOf, canBeColor, isAnyWild, isPropertyCard } from './cards';
 export { isComplete, rentFor, hasWon, payableCards, completeSets } from './board';
-export { cpuIntent, nextActor, playersWithPlacements, choosePayment } from './cpu';
+export { cpuIntent, nextActor, playersWithPlacements, choosePayment, CPU_LEVELS } from './cpu';
+export type { CpuLevel } from './cpu';

@@ -3,7 +3,8 @@ import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { FlatBroke, FlipButton, Sideways, bankGroups, bankedCards } from './Board';
-import { Bill, HandCard, PieceIcon, headerH } from './cards';
+import { Bill, HandCard, PieceIcon, Tick, headerH } from './cards';
+import { SeeTable } from './Peek';
 
 export interface SheetProps {
   view: PlayerView;
@@ -29,6 +30,8 @@ export interface SheetProps {
   /** Always show each set as one overlapping stack, tappable as a set (Deal Breaker: you take whole sets).
    *  Otherwise sets start stacked too, and tapping a set fans it out (Adam). */
   stacked?: boolean;
+  /** Inside <Peek>: pulling the head down tucks the sheet away (an action is waiting); ✕ still cancels. */
+  peekable?: boolean;
 }
 
 export function Sheet(props: SheetProps) {
@@ -57,16 +60,16 @@ export function Sheet(props: SheetProps) {
     const can = selectable ? selectable(id) : false;
     const locked = !!selectable && !can;
     return (
-      <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
-        <HandCard id={id} w={cw} selected={selected?.has(id)} faded={locked} asColor={asColor} showValue />
+      <div key={id} className={`slot${locked ? ' locked' : ''}${selected?.has(id) ? ' isPicked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
+        <HandCard id={id} w={cw} faded={locked} asColor={asColor} showValue />
+        {selected?.has(id) && <Tick />}
         {!passive && props.onFlip && props.canFlip?.(id) && <FlipButton onClick={() => props.onFlip!(id)} />}
       </div>
     );
   };
 
-  // Pull the sheet down by its head: it closes, or, when it can't close (you owe money), it tucks
-  // into a bar at the bottom so you can look at the board, and pulls back up from there.
-  const [collapsed, setCollapsed] = useState(false);
+  // Pull the sheet down by its head to close it. In an action (peekable), <Peek> takes the drag instead
+  // and tucks the sheet into a bar, so you can look at the board and come back.
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
   const onDown = (e: React.PointerEvent) => {
@@ -77,37 +80,30 @@ export function Sheet(props: SheetProps) {
     const dy = e.clientY - start.current;
     // Only take over the pointer once it's clearly a drag, so taps on buttons in the head still work.
     if (Math.abs(dy) > 6) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    setDrag(collapsed ? Math.min(0, dy) : Math.max(0, dy));
+    setDrag(Math.max(0, dy));
   };
   const onUp = () => {
     if (start.current === null) return;
     start.current = null;
-    if (!collapsed && drag > 80) {
-      if (props.onClose) props.onClose();
-      else setCollapsed(true);
-    } else if (collapsed && drag < -30) setCollapsed(false);
+    if (drag > 80) props.onClose?.();
     setDrag(0);
   };
-  const grabbers = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp };
-
-  if (collapsed) {
-    return (
-      <div className="sheetTuck" style={{ transform: drag ? `translateY(${drag}px)` : undefined }} {...grabbers} onClick={() => drag === 0 && setCollapsed(false)}>
-        <div className="grab" />
-        {props.modeBar ? <div className="modeBar">{props.modeBar}</div> : <div className="sheetTitle">{seat.name}</div>}
-      </div>
-    );
-  }
+  const grabbers = props.peekable
+    ? { 'data-peek': true }
+    : props.onClose
+      ? { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp }
+      : {};
 
   return (
     <>
       <div className="sheetBack" onClick={props.onClose} />
-      <div className="sheet" style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : 'transform .18s ease-out' }}>
+      <div className="sheet" style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : undefined }}>
         <div className="sheetHead" {...grabbers} style={{ touchAction: 'none' }}>
-          <div className="grab" />
+          {!props.peekable && <div className="grab" />}
           <div className="sheetTitle">
             <PieceIcon piece={seat.piece} size={20} />
             {seat.name}
+            {props.peekable && <SeeTable />}
             {props.onClose && (
               <button className="x" onClick={props.onClose} aria-label="Close">
                 ✕
@@ -153,6 +149,7 @@ export function Sheet(props: SheetProps) {
                   style={onCol ? { cursor: 'pointer' } : undefined}
                 >
                   {ids.map((id, i) => slot(id, set.color, i ? { marginTop: isOpen ? 8 : headerH(cw) + 2 - ch } : undefined, passive))}
+                  {props.selectedSetId === set.id && <Tick />}
                 </div>
               );
             })}
@@ -187,7 +184,7 @@ export function Sheet(props: SheetProps) {
                     onClick={can && props.onPileTap ? () => props.onPileTap!(ids) : undefined}
                   >
                     {ids.map((id, i) => {
-                      // Picked bills sit on top of the pile (drawn last), outlined.
+                      // Picked bills sit on top of the pile (drawn last); the pile gets the tick.
                       const isPicked = i >= ids.length - picked;
                       return (
                         <Bill
@@ -196,11 +193,11 @@ export function Sheet(props: SheetProps) {
                           w={pileW}
                           h={pileH}
                           fs={Math.round(pileH * 0.42)}
-                          outline={isPicked}
-                          style={{ position: 'absolute', left: 0, top: (ids.length - 1 - i) * off, zIndex: i }}
+                          style={{ position: 'absolute', left: 0, top: (ids.length - 1 - i) * off - (isPicked ? 4 : 0), zIndex: i, transition: 'top .18s cubic-bezier(.3,.7,.3,1)' }}
                         />
                       );
                     })}
+                    {picked > 0 && <Tick />}
                   </div>
                 );
               })}

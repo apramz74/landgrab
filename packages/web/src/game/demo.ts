@@ -4,7 +4,7 @@
 
 import { cpuIntent, nextActor, playersWithPlacements, type PlayerId } from '@landgrab/engine';
 import type { ClientMsg, ServerMsg, VoiceState } from '@landgrab/server';
-import { CODE_ALPHABET } from '@landgrab/server';
+import { CODE_ALPHABET, REACTIONS } from '@landgrab/server';
 import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from '../../../server/src/room';
 
 const KEY = 'landgrab.demo.rooms';
@@ -200,6 +200,19 @@ export class FakeSocket {
       return broadcast(sim);
     }
     if (msg.t === 'rtc') return;
+    if (msg.t === 'react') {
+      // Pass it to the other open tabs, and now and then a bot answers.
+      const from = this.playerId;
+      if (!from || !sim.room.game) return;
+      for (const c of sim.clients) if (c !== this && c.playerId) c.deliver({ t: 'react', from, r: msg.r });
+      const bots = sim.bots.filter((b) => !sim.away.has(b));
+      if (bots.length && Math.random() < 0.7) {
+        const bot = bots[Math.floor(Math.random() * bots.length)]!;
+        const r = REACTIONS[Math.floor(Math.random() * REACTIONS.length)]!;
+        setTimeout(() => sim.clients.forEach((c) => c.playerId && c.deliver({ t: 'react', from: bot, r })), 700 + Math.random() * 900);
+      }
+      return;
+    }
     try {
       if (msg.t === 'join') {
         if (this.playerId) return;

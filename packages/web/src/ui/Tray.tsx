@@ -1,9 +1,10 @@
 // The fixed bottom tray: a banner (whose turn, plays, waiting) over your hand,
 // or over one card per opponent when a card needs a target.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { trayBusy } from './flight';
 import type { CardId } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { HandCard, PieceIcon } from './cards';
+import { HandCard, PieceIcon, Tick } from './cards';
 
 /** Play dots. `pop` lights one dot with a little bounce (a played card just arrived in it). */
 export function Pips({ used, total, pop }: { used: number; total: number; pop?: { dot: number; key: number } | null }) {
@@ -26,6 +27,8 @@ export interface TrayProps {
   selected?: Set<CardId>;
   fadedAll?: boolean;
   ghost?: CardId | null;
+  /** A card on its way out (played, waiting for the game to confirm): kept out of sight. */
+  hidden?: CardId | null;
   picker?: { seats: { seat: Seat; ok: boolean }[]; onPick: (id: string) => void } | null;
   toast?: ReactNode;
 }
@@ -45,9 +48,27 @@ export function Tray(p: TrayProps) {
   }, []);
   const cw = Math.floor((inner - 3 * GAP) / 4);
   const ch = Math.round((cw * 112) / 81);
+  // Switching between your hand and the player cards: the tray glides to its new height instead of jumping.
+  const trayRef = useRef<HTMLDivElement>(null);
+  const lastTop = useRef<number | null>(null);
+  const picking = !!p.picker;
+  const wasPicking = useRef(picking);
+  useLayoutEffect(() => {
+    const el = trayRef.current!;
+    const top = el.offsetTop;
+    const prev = lastTop.current;
+    lastTop.current = top;
+    if (wasPicking.current === picking) return;
+    wasPicking.current = picking;
+    // A play that's flying out of the hand moves the tray itself (see flight.tsx).
+    if (prev === null || trayBusy() || Math.abs(prev - top) < 0.5 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dy = prev - top;
+    const fill = dy < 0 ? `0 ${-dy}px 0 0 #fff` : 'none';
+    el.animate([{ transform: `translateY(${dy}px)`, boxShadow: fill }, { transform: 'none', boxShadow: fill }], { duration: 300, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  });
   const grid = { display: 'grid', gridTemplateColumns: `repeat(4, ${cw}px)`, justifyContent: 'space-between', rowGap: 10 } as const;
   return (
-    <div className="tray">
+    <div className="tray" ref={trayRef}>
       <div className={`banner${p.white ? ' white' : ''}`}>
         <div className="title">{p.title}</div>
         <div className="meta">
@@ -57,8 +78,8 @@ export function Tray(p: TrayProps) {
       <div className="hand" ref={ref}>
         {p.picker ? (
           <div style={grid}>
-            {p.picker.seats.map(({ seat, ok }) => (
-              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch }} onClick={() => p.picker!.onPick(seat.id)}>
+            {p.picker.seats.map(({ seat, ok }, i) => (
+              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch, ['--i' as string]: i }} onClick={() => p.picker!.onPick(seat.id)}>
                 <div className="face">
                   <PieceIcon piece={seat.piece} size={Math.round(cw * 0.45)} strokeWidth={1.8} />
                 </div>
@@ -71,8 +92,9 @@ export function Tray(p: TrayProps) {
         ) : (
           <div className="handGrid" style={grid}>
             {p.hand.map((id) => (
-              <div key={id} data-hand={id}>
-                <HandCard id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+              <div key={id} data-hand={id} className={p.selected?.has(id) ? 'isPicked' : undefined} style={p.hidden === id ? { visibility: 'hidden', position: 'relative' } : { position: 'relative' }}>
+                <HandCard id={id} w={cw} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+                {p.selected?.has(id) && <Tick />}
               </div>
             ))}
           </div>

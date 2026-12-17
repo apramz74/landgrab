@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { card, colorsOf, type CardId, type PropertySet, type PublicPlayer } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { Bill, HandCard, MiniCard, Ph, PieceIcon, headerH } from './cards';
+import { Bill, HandCard, MiniCard, Ph, PieceIcon, Tick, headerH } from './cards';
 
 /** Money in the bank grouped by value, biggest first: [value, ids]. Banked action cards are not here (see bankedCards). */
 export function bankGroups(bank: CardId[]): [number, CardId[]][] {
@@ -23,10 +23,11 @@ export function bankedCards(bank: CardId[]): CardId[] {
 export function Sideways({ id, h, selected, faded, onClick, style }: { id: CardId; h: number; selected?: boolean; faded?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
   const w = Math.round((h * 112) / 81);
   return (
-    <div onClick={onClick} style={{ position: 'relative', width: w, height: h, flex: 'none', cursor: onClick ? 'pointer' : undefined, ...style }}>
+    <div onClick={onClick} className={selected ? 'isPicked' : undefined} style={{ position: 'relative', width: w, height: h, flex: 'none', cursor: onClick ? 'pointer' : undefined, ...style }}>
       <div style={{ position: 'absolute', left: (w - h) / 2, top: (h - w) / 2, transform: 'rotate(-90deg)' }}>
-        <HandCard id={id} w={h} selected={selected} faded={faded} />
+        <HandCard id={id} w={h} faded={faded} />
       </div>
+      {selected && <Tick />}
     </div>
   );
 }
@@ -56,7 +57,7 @@ export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer;
   const groups = bankGroups(p.bank);
   return (
     <div className={`row${turn ? ' turn' : ''}`} onClick={onTap}>
-      <div className="tab">
+      <div className="tab" data-seat-tab={p.id}>
         <PieceIcon piece={seat.piece} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
         {seat.name}
         {seat.offline && <Ph name="wifiSlash" size={13} color={turn ? '#fff' : '#8A8A84'} />}
@@ -119,7 +120,7 @@ export function Rail({ players, seatOf, current, selected, deciding, onSelect, v
         const v = voice?.inVoice.get(p.id);
         const talking = !!v && v === 'on' && !!voice?.talking.has(p.id);
         return (
-          <button key={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
+          <button key={p.id} data-seat-tab={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
             <span className="rn">
               <PieceIcon piece={seat.piece} size={13} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
               {seat.name}

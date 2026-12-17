@@ -16,7 +16,7 @@ import {
   type PlayerId,
 } from '@landgrab/engine';
 import { isDeviceId, type StatEvent } from './stats';
-import { NAME_MAX, PIECES, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
+import { NAME_MAX, PIECES, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -185,6 +185,14 @@ export function handle(room: RoomData, by: PlayerId, msg: ClientMsg): Outcome {
     default:
       throw new RoomError('badMessage', 'Unknown message.');
   }
+}
+
+/** Whether a reaction from `by` goes out: a seated player, a game on, a known reaction, and not too soon after
+ *  their last one (`lastAt`, ms). Reactions are never saved; the caller remembers `now` when this says yes. */
+export function reactionOk(room: RoomData, by: PlayerId | null, r: unknown, lastAt: number | undefined, now: number): boolean {
+  if (!by || !room.game || !room.seats.some((s) => s.id === by && !s.cpu)) return false;
+  if (!isReaction(r)) return false;
+  return lastAt === undefined || now - lastAt >= REACT_GAP_MS;
 }
 
 /** The CPU that has to move now, if any. Any player placing a received wild goes first, like the local game. */

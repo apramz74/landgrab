@@ -6,13 +6,14 @@ import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
-import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type RoomInfo, type RoomStatus } from '@landgrab/server';
+import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type ReactionId, type RoomInfo, type RoomStatus, type RtcSignal } from '@landgrab/server';
 import { useSettings, type Seat } from '../game/store';
 import { deviceId } from '../game/stats';
 import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
 import { COLOR_HEX, RAINBOW, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
 import { Game, type VoiceControls } from './App';
+import type { ReactionEvent } from './Reactions';
 import { BackBtn } from './Modals';
 import { Ph, PieceIcon } from './cards';
 
@@ -458,7 +459,7 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
   useEffect(() => {
     if (!playing || !you0 || !canVoice) return;
     const v = new Voice(you0, sendQuiet, () => iceUrl(code));
-    hooks.current = { rtc: (from, data) => v.signal(from, data), opened: () => v.reconnected() };
+    Object.assign(hooks.current, { rtc: (from: string, data: RtcSignal) => v.signal(from, data), opened: () => v.reconnected() });
     const onVisible = () => {
       if (document.visibilityState === 'visible') void v.resumed();
     };
@@ -466,7 +467,8 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
     setVoice(v);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
-      hooks.current = {};
+      delete hooks.current.rtc;
+      delete hooks.current.opened;
       v.dispose();
       setVoice(null);
     };
@@ -486,6 +488,20 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
       },
     [voice, voiceSnap, inVoice],
   );
+
+  // Reactions: others' arrive over the room connection; yours show at once (with where its button was, to fly from).
+  const [reactions, setReactions] = useState<ReactionEvent[]>([]);
+  const reactSeq = useRef(0);
+  useEffect(() => {
+    hooks.current.react = (from, r) => setReactions((l) => [...l.slice(-7), { key: ++reactSeq.current, from, r }]);
+    return () => {
+      delete hooks.current.react;
+    };
+  }, [hooks]);
+  const sendReaction = (r: ReactionId, fromRect?: DOMRect) => {
+    if (!you0 || !sendQuiet({ t: 'react', r })) return;
+    setReactions((l) => [...l.slice(-7), { key: ++reactSeq.current, from: you0, r, fromRect }]);
+  };
 
   const errorPill = o.error && <div className="linkPill err">{o.error}</div>;
 
@@ -566,7 +582,7 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
           notice: o.notice,
           settings,
           setSettings,
-          online: { code, host: isHost, hostName, link: o.link, leave: () => o.send({ t: 'leave' }), voice: voiceControls },
+          online: { code, host: isHost, hostName, link: o.link, leave: () => o.send({ t: 'leave' }), voice: voiceControls, reactions: { list: reactions, send: sendReaction } },
           playAgain: isHost ? () => o.send({ t: 'again' }) : null,
           newGame: null,
           goHome: onHome,

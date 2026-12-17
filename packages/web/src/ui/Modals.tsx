@@ -3,12 +3,16 @@ import { PIECE_LIST, type Piece } from '../theme';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
 import { setMusicEnabled, useMusicEnabled } from '../game/music';
+import { SeeTable } from './Peek';
 
 /** Just Say No prompt, design D: one big red button, letting it go is a quiet link. */
 export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: string; onNo: () => void; onLetGo: () => void }) {
   return (
-    <div className="modalWrap">
+    <div className="modalWrap" data-peek>
       <div className="modal">
+        <div className="peekTop">
+          <SeeTable />
+        </div>
         <p className="threat">
           <span className="nameChip">
             <PieceIcon piece={seat.piece} size={20} />
@@ -112,6 +116,12 @@ export function MenuModal({ settings, online, onLeaveVoice = null, onSpeed, onDe
   );
 }
 
+const LEVELS: [string, Settings['cpuLevel']][] = [
+  ['Easy', 'easy'],
+  ['Normal', 'normal'],
+  ['Hard', 'hard'],
+];
+
 export function Setup({ settings, canResume, onStart, onResume, onBack }: { settings: Settings; canResume: boolean; onStart: (s: Settings) => void; onResume: () => void; onBack?: () => void }) {
   const [s, setS] = useState(settings);
   const row = (label: string, body: ReactNode) => (
@@ -133,6 +143,16 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
           {[1, 2, 3, 4].map((n) => (
             <button key={n} className={s.opponents === n ? 'on' : ''} onClick={() => setS({ ...s, opponents: n })}>
               {n}
+            </button>
+          ))}
+        </div>,
+      )}
+      {row(
+        'CPU skill',
+        <div className="seg">
+          {LEVELS.map(([label, level]) => (
+            <button key={level} className={s.cpuLevel === level ? 'on' : ''} style={{ fontSize: 16 }} onClick={() => setS({ ...s, cpuLevel: level })}>
+              {label}
             </button>
           ))}
         </div>,
