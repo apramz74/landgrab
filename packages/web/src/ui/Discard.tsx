@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { CardId } from '@landgrab/engine';
 import { HandCard } from './cards';
+import { SeeTable } from './Peek';
 
 export function DiscardSheet({ hand, need, onDiscard }: { hand: CardId[]; need: number; onDiscard: (ids: CardId[]) => void }) {
   const [picked, setPicked] = useState<CardId[]>([]);
@@ -17,7 +18,9 @@ export function DiscardSheet({ hand, need, onDiscard }: { hand: CardId[]; need: 
       <div className="sheet">
         <div className="sheetBody" style={{ paddingTop: 10 }}>
           <div data-peek className="peekHead">
-            <div className="grab" />
+            <div className="peekTop">
+              <SeeTable />
+            </div>
             <div className="toss">
               <div className="txt">
                 <h2>TOO MANY</h2>

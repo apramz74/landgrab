@@ -4,6 +4,7 @@ import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@
 import type { Seat } from '../game/store';
 import { FlatBroke, FlipButton, Sideways, bankGroups, bankedCards } from './Board';
 import { Bill, HandCard, PieceIcon, headerH } from './cards';
+import { SeeTable } from './Peek';
 
 export interface SheetProps {
   view: PlayerView;
@@ -97,10 +98,11 @@ export function Sheet(props: SheetProps) {
       <div className="sheetBack" onClick={props.onClose} />
       <div className="sheet" style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : undefined }}>
         <div className="sheetHead" {...grabbers} style={{ touchAction: 'none' }}>
-          <div className="grab" />
+          {!props.peekable && <div className="grab" />}
           <div className="sheetTitle">
             <PieceIcon piece={seat.piece} size={20} />
             {seat.name}
+            {props.peekable && <SeeTable />}
             {props.onClose && (
               <button className="x" onClick={props.onClose} aria-label="Close">
                 ✕

@@ -23,7 +23,7 @@ import { HandCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
 import { WinnerModal } from './Winner';
 import { setMusicWanted } from '../game/music';
-import { Peek } from './Peek';
+import { Peek, SeeTable } from './Peek';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
 import { useCardFlight } from './flight';
@@ -379,7 +379,7 @@ export function Game({ t }: { t: Table }) {
       />
     );
   } else if (discarding) {
-    peek = { key: `discard${view.turnNumber}`, bar: <span>Discard {discardNeed} to end your turn</span>, action: 'Discard' };
+    peek = { key: `discard${view.turnNumber}`, bar: <span>Discard {discardNeed} {discardNeed === 1 ? 'card' : 'cards'}</span>, action: 'Back to discard' };
     overlay = <DiscardSheet key={view.turnNumber} hand={view.hand} need={discardNeed} onDiscard={(cardIds) => act({ type: 'discard', cardIds })} />;
   } else if (askAccept) {
     const iAmActor = pending!.actor === YOU;
@@ -392,7 +392,7 @@ export function Game({ t }: { t: Table }) {
           <span>{iAmActor ? `${other.name} said no` : `${other.name}: ${cardName(pending!.cardIds[0]!)}`}</span>
         </>
       ),
-      action: 'Answer',
+      action: 'Back to answer',
     };
     overlay = (
       <SayNoModal
@@ -416,7 +416,7 @@ export function Game({ t }: { t: Table }) {
           </span>
         </>
       ),
-      action: 'Pay',
+      action: 'Back to pay',
     };
     overlay = (
       <Sheet
@@ -462,10 +462,10 @@ export function Game({ t }: { t: Table }) {
     const mine = places.filter((p) => p.cardId === cardId);
     const choices = groupPlacements(mine, (id) => me.sets.find((s) => s.id === id));
     full = true;
-    peek = { key: `place${cardId}`, bar: <span>Place your new {cardName(cardId)}</span>, action: 'Place' };
+    peek = { key: `place${cardId}`, bar: <span>Place your new {cardName(cardId)}</span>, action: 'Back to card' };
     overlay = (
       <div className="popup" data-peek>
-        <div className="grab onDark" />
+        <SeeTable floating />
         <div className="zoom">
           <HandCard id={cardId} w={zoomW(popupControlsH(choices.length, true))} />
         </div>
@@ -484,7 +484,7 @@ export function Game({ t }: { t: Table }) {
     );
   } else if (mode.kind === 'card') {
     full = true;
-    peek = { key: `card${mode.cardId}`, bar: <span>{cardName(mode.cardId)}</span>, action: 'Back' };
+    peek = { key: `card${mode.cardId}`, bar: <span>{cardName(mode.cardId)}</span>, action: 'Back to card' };
     overlay = (
       <CardPlay
         cardId={mode.cardId}
@@ -542,7 +542,7 @@ export function Game({ t }: { t: Table }) {
       />
     );
   } else if (mode.kind === 'steal') {
-    peek = { key: `steal${mode.cardId}`, bar: <span>{cardName(mode.cardId)}</span>, action: 'Back' };
+    peek = { key: `steal${mode.cardId}`, bar: <span>{cardName(mode.cardId)}</span>, action: 'Back to card' };
     overlay = stealSheet(mode);
   }
 

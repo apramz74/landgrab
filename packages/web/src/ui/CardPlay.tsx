@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { COLOR_DEFS, card, type CardId, type Color, type Intent, type PlayerView, type PropertySet, type SetId } from '@landgrab/engine';
 import { COLOR_HEX } from '../theme';
 import { HandCard, colorLabel } from './cards';
+import { SeeTable } from './Peek';
 
 export function SetButton({ color, set, label, disabled, onClick }: { color: Color; set?: PropertySet; label?: string; disabled?: boolean; onClick: () => void }) {
   const size = COLOR_DEFS[color].setSize;
@@ -163,7 +164,7 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
 
   return (
     <div className="popup" data-peek onClick={close}>
-      <div className="grab onDark" />
+      <SeeTable floating />
       <div onClick={(e) => e.stopPropagation()} className="zoom">
         <HandCard id={cardId} w={zoomW(controlsH)} />
       </div>
