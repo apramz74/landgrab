@@ -281,7 +281,6 @@ button { font-family: inherit; color: inherit; }
 /* Just Say No: light blue card that drops in, then shakes like a slammed door. */
 .notice.loud { background: #AEDBF0; animation: drop .28s ease-out, noShake .5s .26s cubic-bezier(.36,.07,.19,.97); }
 .notice.loud .pc { background: #fff; }
-.notice.loud .msg { font-size: 19px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
 .notice.loud .vis { animation: noStamp .42s .2s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes noShake {
   10%, 90% { transform: translateX(-2px) rotate(-.4deg); }
