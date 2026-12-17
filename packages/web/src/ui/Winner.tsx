@@ -218,7 +218,7 @@ export function WinnerModal({
   seat: Seat; you: boolean; sets: PropertySet[]; onAgain: (() => void) | null; onHome: () => void; waitingFor?: string | null; homeLabel?: string;
 }) {
   const won = winningSets(sets);
-  const headline = you ? 'You win!' : `${seat.name} wins!`;
+  const headline = you ? 'Winner!' : `${seat.name} wins!`;
   // One line always: shrink long names rather than wrap (the card is ~276px inside).
   const fs = Math.min(46, Math.floor(262 / (headline.length * 0.7)));
   const root = useRef<HTMLDivElement>(null);
@@ -249,7 +249,8 @@ export function WinnerModal({
                     <PieceIcon piece={seat.piece} size={53} />
                   </div>
                   <div className="winTitle" style={{ fontSize: fs }}>
-                    {headline}
+                    <span className="sh" aria-hidden="true">{headline}</span>
+                    <span className="fg">{headline}</span>
                   </div>
                 </div>
                 <div className="corner tl">
