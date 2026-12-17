@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Intent } from '@landgrab/engine';
-import type { ClientMsg, RoomInfo, RoomNotice, RoomStatus, RtcSignal, ServerMsg } from '@landgrab/server';
+import type { ClientMsg, ReactionId, RoomInfo, RoomNotice, RoomStatus, RtcSignal, ServerMsg } from '@landgrab/server';
 import type { PlayerView } from '@landgrab/engine';
 import { pieceOf, type Piece } from '../theme';
 import { FakeSocket, demoCreateRoom } from './demo';
@@ -121,6 +121,8 @@ export interface OnlineState {
 export interface LinkHooks {
   rtc?: (from: string, data: RtcSignal) => void;
   opened?: () => void;
+  /** Another player sent a reaction. */
+  react?: (from: string, r: ReactionId) => void;
 }
 
 /** Where voice chat gets its connection servers, for a seated player. */
@@ -162,6 +164,8 @@ export function useOnline(code: string) {
         setS((x) => ({ ...x, you: m.you, room: m.room, game: m.game, notice: notice ?? x.notice }));
       } else if (m.t === 'rtc') {
         hooks.current.rtc?.(m.from, m.data);
+      } else if (m.t === 'react') {
+        hooks.current.react?.(m.from, m.r);
       } else if (m.t === 'error') {
         if (m.code === 'notFound') {
           stopped.current = true;

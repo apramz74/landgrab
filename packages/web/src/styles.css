@@ -534,3 +534,25 @@ button { font-family: inherit; color: inherit; }
 .peekTxt > span { overflow: hidden; text-overflow: ellipsis; }
 .peekTxt b { font-weight: 800; }
 .peekBtn { flex: none; background: #F5E12E; color: #1A1A1A; border: 1.5px solid #1A1A1A; border-radius: 6px; box-shadow: 3px 3px 0 #1A1A1A; padding: 10px 14px; font-weight: 800; letter-spacing: .12em; font-size: 13px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- reactions (online games) ---------- */
+.rxBtn { width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid currentColor; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0; position: relative; flex-shrink: 0; overflow: hidden; cursor: pointer; }
+.rxBtn:disabled { opacity: .45; }
+/* After a send the button rests: a wash drains away over 3s. */
+.rxCool { position: absolute; inset: 0; background: currentColor; opacity: .3; transform-origin: 0 100%; animation: rxCool 3s linear forwards; pointer-events: none; }
+@keyframes rxCool { from { transform: scaleY(1); } to { transform: scaleY(0); } }
+.rxCatch { position: fixed; inset: 0; z-index: 44; }
+.rxPick { position: fixed; z-index: 45; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.rxPill, .rxBubble {
+  display: flex; align-items: center; gap: 8px; border: 1.5px solid #1A1A1A; box-shadow: 3px 3px 0 #1A1A1A;
+  font-family: inherit; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; box-sizing: border-box;
+}
+.rxPill { height: 44px; padding: 0 16px 0 5px; border-radius: 22px; font-size: 16px; cursor: pointer; transform-origin: 0 100%; animation: rxIn .3s cubic-bezier(.34,1.56,.64,1) both; }
+.rxPill:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #1A1A1A; }
+.rxPill .ic, .rxBubble .ic { width: 32px; height: 32px; border-radius: 16px; background: #fff; border: 1.5px solid #1A1A1A; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0; }
+@keyframes rxIn { from { transform: translateY(26px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+.rxBubble { position: fixed; left: 0; top: 0; z-index: 39; height: 32px; padding: 0 12px 0 3px; gap: 6px; border-radius: 16px; font-size: 12px; box-shadow: 2px 2px 0 #1A1A1A; pointer-events: none; visibility: hidden; }
+.rxBubble .ic { width: 24px; height: 24px; }
+.rxBubble .ic svg { width: 16px; height: 16px; }
+.rxTail { position: absolute; top: -6.5px; width: 11px; height: 11px; border-left: 1.5px solid #1A1A1A; border-top: 1.5px solid #1A1A1A; transform: rotate(45deg); box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) { .rxPill { animation: none; } .rxCool { animation: none; opacity: .15; } }
