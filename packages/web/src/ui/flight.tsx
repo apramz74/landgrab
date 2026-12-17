@@ -22,6 +22,8 @@ interface Start {
   cy: number;
   w: number;
   rot: number;
+  /** Starting scale (the small card in the turn bar or pick sheet). */
+  s?: number;
 }
 
 interface Flight {
@@ -40,6 +42,10 @@ interface Launch {
   trayTop: number | null;
   at: number;
 }
+
+/** When a play last moved the tray, so the tray doesn't also animate itself for the same change. */
+let trayMovedAt = -1e9;
+export const trayBusy = () => performance.now() - trayMovedAt < 400;
 
 const trayTop = () => document.querySelector<HTMLElement>('.tray')?.getBoundingClientRect().top ?? null;
 
@@ -79,7 +85,10 @@ export function useCardFlight(hand: CardId[], used: number) {
     const handRects = new Map<CardId, DOMRect>();
     document.querySelectorAll<HTMLElement>('[data-hand]').forEach((el) => handRects.set(el.dataset.hand!, el.getBoundingClientRect()));
     launchRef.current = { id, start, hand: handRects, trayTop: trayTop(), at: performance.now() };
+    setLeaving(id);
   };
+  // The played card, between the tap and the game taking it out of your hand (online: a server round trip).
+  const [leaving, setLeaving] = useState<CardId | null>(null);
 
   // The moment the card has left the hand (local: right away; online: when the server answers).
   useLayoutEffect(() => {
@@ -87,14 +96,19 @@ export function useCardFlight(hand: CardId[], used: number) {
     if (!l) return;
     if (hand.includes(l.id)) {
       // Still in the hand: the play hasn't gone through. Give up if it never does.
-      if (performance.now() - l.at > 5000) launchRef.current = null;
+      if (performance.now() - l.at > 5000) {
+        launchRef.current = null;
+        setLeaving(null);
+      }
       return;
     }
     launchRef.current = null;
+    setLeaving(null);
     if (performance.now() - l.at > 5000) return;
     const key = nextKey.current++;
     setFlights((f) => [...f, { key, id: l.id, start: l.start, dot: Math.max(0, used - 1) }]);
     setHidden((h) => new Set(h).add(l.id));
+    trayMovedAt = performance.now();
     slideTray(l.trayTop, l.hand);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hand]);
@@ -127,7 +141,7 @@ export function useCardFlight(hand: CardId[], used: number) {
 
   /** Dots that are counted but whose card is still in the air show as not yet used. */
   const dotsUsed = used - flights.length;
-  return { launch, layer, hidden, settling, dotsUsed, pop };
+  return { launch, layer, hidden, settling, dotsUsed, pop, leaving };
 }
 
 /**
@@ -193,6 +207,7 @@ function FlyingCard({ f, onLand }: { f: Flight; onLand: () => void }) {
   useLayoutEffect(() => {
     const el = ref.current!;
     const { cx: x0, cy: y0, w, rot } = f.start;
+    const s0 = f.start.s ?? 1;
     let last = { x: x0, y: y0 - 80 };
     let t0 = 0;
     let raf = 0;
@@ -207,7 +222,7 @@ function FlyingCard({ f, onLand }: { f: Flight; onLand: () => void }) {
     const place = (x: number, y: number, s: number, deg: number) => {
       el.style.transform = `translate3d(${x - w / 2}px, ${y - (w * 112) / 81 / 2}px, 0) rotate(${deg}deg) scale(${s})`;
     };
-    place(x0, y0, 1, rot);
+    place(x0, y0, s0, rot);
     const tick = (now: number) => {
       if (!t0) t0 = now;
       const p = Math.min(1, (now - t0) / FLY_MS);
@@ -221,7 +236,9 @@ function FlyingCard({ f, onLand }: { f: Flight; onLand: () => void }) {
       const cy = Math.min(ly, y1) - 50;
       const x = (1 - q) ** 2 * x0 + 2 * (1 - q) * q * cx + q * q * x1;
       const y = (1 - q) ** 2 * ly + 2 * (1 - q) * q * cy + q * q * y1;
-      const s = q === 0 ? lerp(1, 1.06, easeOut(lift)) : lerp(1.06, 10 / w, q);
+      // A small start (the chip) grows to a readable size as it lifts, then shrinks into the dot.
+      const top = Math.max(s0 * 1.06, 0.5);
+      const s = q === 0 ? lerp(s0, top, easeOut(lift)) : q < 0.35 ? top : lerp(top, 10 / w, (q - 0.35) / 0.65);
       const deg = q === 0 ? lerp(rot, -4, easeOut(lift)) : lerp(-4, 0, q);
       place(x, y, s, deg);
       if (p < 1) raf = requestAnimationFrame(tick);

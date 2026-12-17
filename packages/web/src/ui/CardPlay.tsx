@@ -1,5 +1,5 @@
 // The card-play popup (design B/D): the tapped card zooms up over the dimmed board with its choices.
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { COLOR_DEFS, card, type CardId, type Color, type Intent, type PlayerView, type PropertySet, type SetId } from '@landgrab/engine';
 import { COLOR_HEX } from '../theme';
 import { HandCard, colorLabel } from './cards';
@@ -160,14 +160,17 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
     ...(bankTile ? [bankTile] : []),
   ];
   const tight = tiles.length > 4;
+  const zoomRef = useRef<HTMLDivElement>(null);
   const controlsH = popupControlsH(tiles.length, !!question);
 
   return (
     <div className="popup" data-peek onClick={close}>
       <SeeTable floating />
-      <div onClick={(e) => e.stopPropagation()} className="zoom">
+      <div onClick={(e) => e.stopPropagation()} className="zoom" ref={zoomRef}>
         <HandCard id={cardId} w={zoomW(controlsH)} />
       </div>
+      {/* After the card, so the card's ref is set when this runs. */}
+      <LiftFromHand cardId={cardId} zoom={zoomRef} />
       {question && <div className="question">{question}</div>}
       {tiles.length > 0 && (
         <div className={`tiles${tight ? ' tight' : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -179,4 +182,46 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
       </button>
     </div>
   );
+}
+
+/** The lift under way, so a popup that re-mounts mid-lift carries on instead of starting over. */
+let lifting: { cardId: CardId; at: number; dx: number; dy: number; s: number } | null = null;
+const LIFT_MS = 440;
+
+/** Opening the popup: the tapped card lifts out of the hand and grows into place (its choices ease in by CSS). */
+function LiftFromHand({ cardId, zoom }: { cardId: CardId; zoom: React.RefObject<HTMLDivElement | null> }) {
+  useLayoutEffect(() => {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = zoom.current?.firstElementChild as HTMLElement | null;
+    if (!el) return;
+    const now = performance.now();
+    if (!lifting || lifting.cardId !== cardId || now - lifting.at > LIFT_MS) {
+      const from = document.querySelector<HTMLElement>(`[data-hand="${cardId}"] > div`)?.getBoundingClientRect();
+      if (!from || !from.width) return;
+      const to = el.getBoundingClientRect();
+      lifting = {
+        cardId,
+        at: now,
+        dx: from.left + from.width / 2 - (to.left + to.width / 2),
+        dy: from.top + from.height / 2 - (to.top + to.height / 2),
+        s: from.width / el.offsetWidth,
+      };
+    }
+    const { dx, dy, s } = lifting;
+    const a = el.animate(
+      [
+        // Flicked up out of the hand: a quick snap that overshoots (bigger, tilted the other way, shadow
+        // further out, as if it's held higher), then it swings back and settles (Adam: playful, not a glide).
+        { transform: `translate(${dx}px, ${dy}px) rotate(4deg) scale(${s})`, boxShadow: '0 0 0 #1A1A1A', easing: 'cubic-bezier(.2,.85,.35,1)' },
+        { transform: 'translate(0, -3px) rotate(-1.2deg) scale(1.035)', boxShadow: '8px 9px 0 #1A1A1A', offset: 0.55, easing: 'cubic-bezier(.4,0,.5,1)' },
+        { transform: 'rotate(.4deg) scale(.995)', boxShadow: '5.5px 5.5px 0 #1A1A1A', offset: 0.8, easing: 'cubic-bezier(.4,0,.5,1)' },
+        { transform: 'none', boxShadow: '6px 6px 0 #1A1A1A' },
+      ],
+      { duration: LIFT_MS },
+    );
+    a.currentTime = now - lifting.at;
+    return () => a.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId]);
+  return null;
 }

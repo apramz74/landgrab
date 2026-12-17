@@ -219,8 +219,15 @@ export function Game({ t }: { t: Table }) {
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 78) / 1.4)));
 
   const flight = useCardFlight(view.hand, view.config.playsPerTurn - view.playsLeft);
+  // A pick sheet that just finished slides away instead of vanishing.
+  const [leaving, setLeaving] = useState<{ node: React.ReactNode; key: number } | null>(null);
   const act = (i: Intent) => {
     if (PLAYS.has(i.type) && 'cardId' in i) flight.launch(i.cardId);
+    if (mode.kind === 'steal' && overlay) {
+      const key = Date.now();
+      setLeaving({ node: overlay, key });
+      setTimeout(() => setLeaving((l) => (l?.key === key ? null : l)), 300);
+    }
     g.act(i);
     setMode(IDLE);
     setSel(new Set());
@@ -281,7 +288,7 @@ export function Game({ t }: { t: Table }) {
       </span>
     </>
   );
-  if (mode.kind === 'pick') {
+  if (mode.kind === 'pick' || mode.kind === 'steal') {
     title = cardName(mode.cardId);
     right = (
       <button className="bannerBtn ghost" onClick={() => setMode(IDLE)} aria-label="Cancel">
@@ -356,6 +363,11 @@ export function Game({ t }: { t: Table }) {
     }
     return out;
   };
+  if (mode.kind === 'steal') {
+    // Behind the pick sheet the player cards stay put (the one you picked stays lit), so nothing jumps
+    // underneath it while it slides up or away.
+    picker = { seats: seats.filter((s) => s.id !== YOU).map((seat) => ({ seat, ok: seat.id === mode.targetId })), onPick: () => undefined };
+  }
   if (mode.kind === 'pick') {
     const ok = pickTargets(mode);
     const action = card(mode.cardId);
@@ -730,6 +742,7 @@ export function Game({ t }: { t: Table }) {
         onCard={onCard}
         fadedAll={waitingOnOthers}
         ghost={mode.kind === 'card' || mode.kind === 'pick' ? mode.cardId : null}
+        hidden={flight.leaving}
         picker={picker}
       />
       {full && !tucked && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
@@ -739,6 +752,11 @@ export function Game({ t }: { t: Table }) {
         </Peek>
       ) : (
         overlay
+      )}
+      {leaving && (
+        <div className="leaving" key={leaving.key}>
+          {leaving.node}
+        </div>
       )}
       {flight.layer}
       {reactions && <ReactionLayer list={reactions.list} />}

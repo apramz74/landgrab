@@ -204,7 +204,6 @@ function ValueBadge({ v, w, inline }: { v: number; w: number; inline?: boolean }
 export interface HandCardProps {
   id: CardId;
   w?: number;
-  selected?: boolean;
   faded?: boolean;
   onClick?: () => void;
   style?: CSSProperties;
@@ -218,7 +217,7 @@ export interface HandCardProps {
 }
 
 /** A full card, as in your hand and in the zoomed card-play popup. 81x112 by default. */
-export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor, showRent = true, showValue, plain }: HandCardProps) {
+export function HandCard({ id, w = 81, faded, onClick, style, asColor, showRent = true, showValue, plain }: HandCardProps) {
   const h = Math.round((w * 112) / 81);
   const c = card(id);
   const fs = Math.max(8, Math.round(w * 0.12));
@@ -228,7 +227,7 @@ export function HandCard({ id, w = 81, selected, faded, onClick, style, asColor,
     width: w,
     height: h,
     borderRadius: Math.max(4, Math.round(w * 0.06)),
-    border: `${selected ? 3 : 1.5}px solid ${INK}`, // faded cards keep the ink border (Adam): the wash alone says "can't pick"
+    border: `1.5px solid ${INK}`, // faded cards keep the ink border (Adam): the wash alone says "can't pick"; picked = <Tick/> + lift (on the wrapper)
     background: '#fff',
     overflow: 'hidden',
     display: 'flex',
@@ -488,8 +487,23 @@ export function MiniCard({ id, color }: { id: CardId; color: Color }) {
   );
 }
 
+/**
+ * The "picked" mark (Adam picked option C, design/selection/selection-options.png): a yellow check badge
+ * at the top-right corner of whatever is picked, which also lifts a little (.isPicked). Replaces the black outline.
+ * Put it inside a positioned wrapper (the slot, pile, set or hand cell), not inside the card (cards clip).
+ */
+export function Tick() {
+  return (
+    <span className="tick" aria-label="Picked">
+      <svg viewBox="0 0 256 256" width="14" height="14" aria-hidden>
+        <path d="M40 136l56 56L216 72" fill="none" stroke={INK} strokeWidth="30" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
 /** A banknote: rectangle with an inner frame and the value. */
-export function Bill({ v, w = 44, h = 26, fs = 12, outline, faded, style }: { v: number; w?: number; h?: number; fs?: number; outline?: boolean; faded?: boolean; style?: CSSProperties }) {
+export function Bill({ v, w = 44, h = 26, fs = 12, faded, style }: { v: number; w?: number; h?: number; fs?: number; faded?: boolean; style?: CSSProperties }) {
   return (
     <div
       style={{
@@ -497,8 +511,8 @@ export function Bill({ v, w = 44, h = 26, fs = 12, outline, faded, style }: { v:
         height: h,
         borderRadius: 3,
         background: billTint(v),
-        border: `${outline ? 3 : 1.5}px solid ${INK}`,
-        padding: outline ? 1.5 : 3,
+        border: `1.5px solid ${INK}`,
+        padding: 3,
         display: 'flex',
         opacity: faded ? 0.4 : 1,
         flexShrink: 0,
