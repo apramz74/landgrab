@@ -27,7 +27,6 @@ import { Peek, SeeTable } from './Peek';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
 import { useCardFlight } from './flight';
-import { ActChip, chipFrom } from './ActChip';
 import { ReactButton, ReactionLayer, type ReactionEvent } from './Reactions';
 import type { ReactionId } from '@landgrab/server';
 
@@ -290,12 +289,7 @@ export function Game({ t }: { t: Table }) {
     </>
   );
   if (mode.kind === 'pick' || mode.kind === 'steal') {
-    title = (
-      <>
-        <ActChip id={mode.cardId} />
-        {cardName(mode.cardId)}
-      </>
-    );
+    title = cardName(mode.cardId);
     right = (
       <button className="bannerBtn ghost" onClick={() => setMode(IDLE)} aria-label="Cancel">
         ✕
@@ -530,7 +524,6 @@ export function Game({ t }: { t: Table }) {
         legal={canPlayCards ? legal : []}
         act={act}
         pick={(rent) => {
-          chipFrom(document.querySelector<HTMLElement>('.popup .zoom > div'), -3);
           setMode({ kind: 'pick', cardId: mode.cardId, rent });
         }}
         close={() => setMode(IDLE)}
@@ -601,12 +594,7 @@ export function Game({ t }: { t: Table }) {
           canSwitchTo={(id) => id === YOU}
           onClose={cancel}
           peekable
-          modeBar={
-            <>
-              <ActChip id={m.cardId} />
-              <b>Forced deal</b>
-            </>
-          }
+          modeBar={<b>Forced deal</b>}
           selectable={(c) => gives.has(c)}
           selected={sel}
           onTap={(c) => setSel(new Set([c]))}
@@ -672,12 +660,7 @@ export function Game({ t }: { t: Table }) {
         canSwitchTo={(id) => eligible.has(id)}
         onClose={cancel}
         peekable
-        modeBar={
-          <>
-            <ActChip id={m.cardId} />
-            <b>{cardName(m.cardId)}</b>
-          </>
-        }
+        modeBar={<b>{cardName(m.cardId)}</b>}
         selectable={selectable}
         selected={kind === 'dealBreaker' ? undefined : sel}
         selectedSetId={selectedSetId}

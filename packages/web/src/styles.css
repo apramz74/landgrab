@@ -558,10 +558,6 @@ button { font-family: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .rxPill { animation: none; } .rxCool { animation: none; opacity: .15; } }
 
 /* ---------- picking a target: smoother steps ---------- */
-.actChip { position: relative; display: inline-block; width: 24px; height: 33px; flex-shrink: 0; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.9); z-index: 1; }
-.actChipIn { position: absolute; left: 0; top: 0; transform: scale(calc(24 / 81)); transform-origin: 0 0; }
-.modeBar .actChip { width: 20px; height: 28px; margin: -6px 0; }
-.modeBar .actChipIn { transform: scale(calc(20 / 81)); }
 .pickCard { animation: pickIn .32s cubic-bezier(.3,.7,.3,1) both; animation-delay: calc(var(--i, 0) * 50ms + 120ms); transition: transform .12s; }
 .pickCard:active { transform: scale(.95); }
 @keyframes pickIn { from { transform: translateY(28px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }

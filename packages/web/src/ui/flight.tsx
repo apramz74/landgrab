@@ -51,12 +51,6 @@ const trayTop = () => document.querySelector<HTMLElement>('.tray')?.getBoundingC
 
 /** The card as it looks right now: the popup's zoomed card if one is open, else the card in the hand. */
 function measure(id: CardId): Start | null {
-  // Picking a target keeps the card as a small chip in the pick sheet's bar or the turn bar: fly from there.
-  const chip = document.querySelector<HTMLElement>(`.sheet [data-act-chip="${id}"]`) ?? document.querySelector<HTMLElement>(`.banner [data-act-chip="${id}"]`);
-  if (chip) {
-    const r = chip.getBoundingClientRect();
-    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: 81, rot: 0, s: chip.offsetWidth / 81 };
-  }
   const zoom = document.querySelector<HTMLElement>('.popup .zoom > div');
   const el = zoom ?? document.querySelector<HTMLElement>(`[data-hand="${id}"] > div`);
   if (!el) {
