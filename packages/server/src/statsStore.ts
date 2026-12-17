@@ -2,6 +2,7 @@
 // Free-plan friendly: a visit is two small writes, a game two more. See stats.ts for what is kept.
 
 import { DurableObject } from 'cloudflare:workers';
+import { migrateToEasternDays } from './statsMigrate';
 import { dayOf, lastDays, type DayStat, type GroupStat, type PlayerDetail, type PlayerGame, type PlayerRow, type StatEvent, type Summary } from './stats';
 
 export class Stats extends DurableObject<object> {
@@ -29,15 +30,8 @@ export class Stats extends DurableObject<object> {
     add('devices', 'label', 'TEXT');
     add('devices', 'place', 'TEXT');
     add('games', 'winner', 'TEXT');
-    // Days used to be UTC; games keep their start time, so move their day to Eastern once.
-    // (Visits from before the switch keep their UTC day.)
-    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)');
-    if (!ctx.storage.sql.exec('SELECT 1 FROM meta WHERE k = ?', 'et_days').toArray().length) {
-      for (const g of ctx.storage.sql.exec<{ id: string; started_at: number }>('SELECT id, started_at FROM games').toArray()) {
-        ctx.storage.sql.exec('UPDATE games SET day = ? WHERE id = ?', dayOf(g.started_at), g.id);
-      }
-      ctx.storage.sql.exec("INSERT INTO meta (k, v) VALUES ('et_days', '1')");
-    }
+    // Days used to be UTC: move what's stored to Eastern days, once.
+    migrateToEasternDays((q, ...args) => ctx.storage.sql.exec(q, ...args).toArray());
   }
 
   private seen(device: string, day: string, info: { name?: string; label?: string; place?: string } = {}) {
@@ -176,3 +170,4 @@ export class Stats extends DurableObject<object> {
     return { ...row, days, games };
   }
 }
+
