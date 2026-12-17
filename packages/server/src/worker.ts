@@ -13,7 +13,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
 import { RoomError, cpuStep, reactionOk, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, takeStats, type RoomData } from './room';
-import { deviceLabel, isDeviceId, parseBeacon, playerPage, statsPage, type StatEvent } from './stats';
+import { deviceLabel, isDeviceId, parseBeacon, type StatEvent } from './stats';
+import { playerPage, statsPage } from './statsView';
 import { Stats } from './statsStore';
 
 export { Stats };

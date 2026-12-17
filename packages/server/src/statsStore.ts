@@ -2,7 +2,8 @@
 // Free-plan friendly: a visit is two small writes, a game two more. See stats.ts for what is kept.
 
 import { DurableObject } from 'cloudflare:workers';
-import { dayOf, type DayRow, type PlayerDetail, type PlayerRow, type StatEvent, type Summary } from './stats';
+import { migrateToEasternDays } from './statsMigrate';
+import { dayOf, lastDays, type DayStat, type GroupStat, type PlayerDetail, type PlayerGame, type PlayerRow, type StatEvent, type Summary } from './stats';
 
 export class Stats extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -29,6 +30,8 @@ export class Stats extends DurableObject<object> {
     add('devices', 'label', 'TEXT');
     add('devices', 'place', 'TEXT');
     add('games', 'winner', 'TEXT');
+    // Days used to be UTC: move what's stored to Eastern days, once.
+    migrateToEasternDays((q, ...args) => ctx.storage.sql.exec(q, ...args).toArray());
   }
 
   private seen(device: string, day: string, info: { name?: string; label?: string; place?: string } = {}) {
@@ -67,62 +70,97 @@ export class Stats extends DurableObject<object> {
     }
   }
 
-  summary(days = 30, now = Date.now()): Summary {
+  summary(n = 30, now = Date.now()): Summary {
     const sql = this.ctx.storage.sql;
-    const since = dayOf(now - (days - 1) * 86_400_000);
-    const byDay = new Map<string, DayRow>();
-    const row = (day: string) => {
-      let r = byDay.get(day);
-      if (!r) byDay.set(day, (r = { day, visitors: 0, newVisitors: 0, rooms: 0, cpuStarted: 0, onlineStarted: 0, finished: 0, avgPlayers: null, avgMinutes: null }));
-      return r;
-    };
-    for (const r of sql.exec<{ day: string; n: number }>('SELECT day, COUNT(*) AS n FROM visits WHERE day >= ? GROUP BY day', since)) row(r.day).visitors = r.n;
-    for (const r of sql.exec<{ day: string; n: number }>('SELECT first_day AS day, COUNT(*) AS n FROM devices WHERE first_day >= ? GROUP BY first_day', since)) row(r.day).newVisitors = r.n;
-    for (const r of sql.exec<{ day: string; n: number }>('SELECT day, n FROM rooms WHERE day >= ?', since)) row(r.day).rooms = r.n;
-    for (const r of sql.exec<{ day: string; cpu: number; online: number; finished: number; players: number; ms: number | null }>(
-      `SELECT day, SUM(mode = 'cpu') AS cpu, SUM(mode = 'online') AS online, COUNT(finished_at) AS finished,
-              AVG(players) AS players, AVG(finished_at - started_at) AS ms
-       FROM games WHERE day >= ? GROUP BY day`,
+    const days = lastDays(n, now);
+    const since = days[0]!;
+    const by = new Map<string, DayStat>(days.map((day) => [day, { day, visitors: 0, started: 0, finished: 0, cpuGames: 0, onlineGames: 0 }]));
+    const at = (day: string) => by.get(day);
+    for (const r of sql.exec<{ day: string; n: number }>('SELECT day, COUNT(*) AS n FROM visits WHERE day >= ? GROUP BY day', since)) {
+      const d = at(r.day);
+      if (d) d.visitors = r.n;
+    }
+    for (const r of sql.exec<{ day: string; cpu: number; online: number }>(
+      "SELECT day, SUM(mode = 'cpu') AS cpu, SUM(mode = 'online') AS online FROM games WHERE day >= ? GROUP BY day",
       since,
     )) {
-      Object.assign(row(r.day), { cpuStarted: r.cpu, onlineStarted: r.online, finished: r.finished, avgPlayers: r.players, avgMinutes: r.ms === null ? null : r.ms / 60_000 });
+      const d = at(r.day);
+      if (d) Object.assign(d, { cpuGames: r.cpu, onlineGames: r.online });
     }
-    const g = sql
-      .exec<{ games: number; cpu: number; online: number; finished: number; wins: number; players: number | null; ms: number | null; turns: number | null }>(
-        `SELECT COUNT(*) AS games, COALESCE(SUM(mode = 'cpu'), 0) AS cpu, COALESCE(SUM(mode = 'online'), 0) AS online,
-                COUNT(finished_at) AS finished, COALESCE(SUM(won), 0) AS wins, AVG(players) AS players,
-                AVG(finished_at - started_at) AS ms, AVG(turns) AS turns FROM games`,
+    for (const r of sql.exec<{ day: string; started: number; finished: number }>(
+      `SELECT g.day AS day, COUNT(DISTINCT p.device) AS started,
+              COUNT(DISTINCT CASE WHEN g.finished_at IS NOT NULL THEN p.device END) AS finished
+       FROM plays p JOIN games g ON g.id = p.game_id WHERE g.day >= ? GROUP BY g.day`,
+      since,
+    )) {
+      const d = at(r.day);
+      if (d) Object.assign(d, { started: r.started, finished: r.finished });
+    }
+    const visited = sql.exec<{ n: number }>('SELECT COUNT(DISTINCT device) AS n FROM visits WHERE day >= ?', since).one().n;
+    const f = sql
+      .exec<{ started: number; finished: number }>(
+        `SELECT COUNT(DISTINCT p.device) AS started, COUNT(DISTINCT CASE WHEN g.finished_at IS NOT NULL THEN p.device END) AS finished
+         FROM plays p JOIN games g ON g.id = p.game_id WHERE g.day >= ?`,
+        since,
       )
       .one();
-    const visitors = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM devices').one().n;
-    const players = sql.exec<PlayerRow>(`${PLAYER_SQL} ORDER BY COALESCE(d.last_day, d.first_day) DESC, games DESC LIMIT 200`).toArray();
-    const unique = (n: number) => sql.exec<{ n: number }>('SELECT COUNT(DISTINCT device) AS n FROM visits WHERE day >= ?', dayOf(now - (n - 1) * 86_400_000)).one().n;
-    return {
-      unique7: unique(7),
-      unique30: unique(30),
-      players,
-      days: [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1)),
-      total: {
-        visitors,
-        games: g.games,
-        cpu: g.cpu,
-        online: g.online,
-        finished: g.finished,
-        humanWins: g.wins,
-        avgPlayers: g.players,
-        avgMinutes: g.ms === null ? null : g.ms / 60_000,
-        avgTurns: g.turns,
-      },
+
+    type Agg = { mode: string; players: number; n: number; fin: number; wins: number; turns: number | null; ms: number | null };
+    const aggs = sql
+      .exec<Agg>(
+        `SELECT mode, players, COUNT(*) AS n, COUNT(finished_at) AS fin, COALESCE(SUM(CASE WHEN finished_at IS NOT NULL THEN won END), 0) AS wins,
+                SUM(CASE WHEN finished_at IS NOT NULL THEN turns END) AS turns, SUM(finished_at - started_at) AS ms
+         FROM games WHERE day >= ? GROUP BY mode, players`,
+        since,
+      )
+      .toArray();
+    const group = (label: string, keep: (a: Agg) => boolean, kind?: GroupStat['kind']): GroupStat => {
+      const rows = aggs.filter(keep);
+      const sum = (k: 'n' | 'fin' | 'wins' | 'turns' | 'ms') => rows.reduce((t, r) => t + (r[k] ?? 0), 0);
+      const fin = sum('fin');
+      return {
+        label,
+        ...(kind ? { kind } : {}),
+        games: sum('n'),
+        finished: fin,
+        wins: sum('wins'),
+        avgTurns: fin ? sum('turns') / fin : null,
+        avgMinutes: fin ? sum('ms') / fin / 60_000 : null,
+      };
     };
+    const groups = [
+      group('All games', () => true, 'all'),
+      group('vs CPU', (a) => a.mode === 'cpu', 'cpu'),
+      group('Online', (a) => a.mode === 'online', 'online'),
+      ...[2, 3, 4, 5].map((k) => group(`${k} players`, (a) => a.players === k)),
+    ];
+
+    const players = sql
+      .exec<PlayerRow>(
+        `SELECT d.device AS device, d.name AS name, d.label AS label, d.place AS place, COALESCE(d.last_day, d.first_day) AS lastDay,
+                COUNT(*) AS games, SUM(g.mode = 'cpu') AS cpu, SUM(g.mode = 'online') AS online, COUNT(g.finished_at) AS finished,
+                SUM(g.finished_at IS NOT NULL AND g.winner = p.seat) AS wins
+         FROM plays p JOIN games g ON g.id = p.game_id JOIN devices d ON d.device = p.device
+         WHERE g.day >= ? GROUP BY d.device ORDER BY lastDay DESC, games DESC LIMIT 500`,
+        since,
+      )
+      .toArray();
+
+    return { today: days[n - 1]!, days: [...by.values()], funnel: { visited, started: f.started, finished: f.finished }, groups, players };
   }
 
   player(device: string): PlayerDetail | null {
     const sql = this.ctx.storage.sql;
-    const row = sql.exec<PlayerRow>(`${PLAYER_SQL} WHERE d.device = ?`, device).toArray()[0];
+    const row = sql
+      .exec<Omit<PlayerDetail, 'games' | 'days'>>(
+        'SELECT device, name, label, place, first_day AS firstDay, COALESCE(last_day, first_day) AS lastDay FROM devices WHERE device = ?',
+        device,
+      )
+      .toArray()[0];
     if (!row) return null;
     const days = sql.exec<{ day: string }>('SELECT day FROM visits WHERE device = ? ORDER BY day DESC LIMIT 60', device).toArray().map((r) => r.day);
     const games = sql
-      .exec<PlayerDetail['games'][number]>(
+      .exec<PlayerGame>(
         `SELECT g.started_at AS startedAt, g.finished_at AS finishedAt, g.mode, g.players, g.turns,
                 CASE WHEN g.finished_at IS NULL THEN NULL WHEN g.winner = p.seat THEN 1 ELSE 0 END AS won
          FROM plays p JOIN games g ON g.id = p.game_id WHERE p.device = ? ORDER BY g.started_at DESC LIMIT 100`,
@@ -133,11 +171,3 @@ export class Stats extends DurableObject<object> {
   }
 }
 
-const PLAYER_SQL = `
-  SELECT d.device, d.name, d.label, d.place, d.first_day AS firstDay, COALESCE(d.last_day, d.first_day) AS lastDay,
-    (SELECT COUNT(*) FROM visits v WHERE v.device = d.device) AS daysActive,
-    (SELECT COUNT(*) FROM plays p WHERE p.device = d.device) AS games,
-    (SELECT COUNT(*) FROM plays p JOIN games g ON g.id = p.game_id WHERE p.device = d.device AND g.mode = 'online') AS online,
-    (SELECT COUNT(*) FROM plays p JOIN games g ON g.id = p.game_id WHERE p.device = d.device AND g.finished_at IS NOT NULL) AS finished,
-    (SELECT COUNT(*) FROM plays p JOIN games g ON g.id = p.game_id WHERE p.device = d.device AND g.winner = p.seat) AS wins
-  FROM devices d`;
