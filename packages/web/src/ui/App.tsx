@@ -366,7 +366,7 @@ export function Game({ t }: { t: Table }) {
   if (mode.kind === 'steal') {
     // Behind the pick sheet the player cards stay put (the one you picked stays lit), so nothing jumps
     // underneath it while it slides up or away.
-    picker = { seats: seats.filter((s) => s.id !== YOU).map((seat) => ({ seat, ok: seat.id === mode.targetId })), onPick: () => undefined };
+    picker = { seats: seats.filter((s) => s.id !== YOU).map((seat) => ({ seat, ok: seat.id === mode.targetId })), onPick: () => undefined, chosen: mode.targetId };
   }
   if (mode.kind === 'pick') {
     const ok = pickTargets(mode);

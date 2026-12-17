@@ -34,53 +34,53 @@ export interface SheetProps {
   peekable?: boolean;
 }
 
-/** The player tile just tapped in the picker (Deal Breaker, Sly Deal...): its piece flies up into the sheet's title. */
-let pickedSeat: { id: PlayerId; icon: SVGElement; at: number } | null = null;
-export function notePickedSeat(id: PlayerId, tile: Element) {
-  const icon = tile.querySelector<SVGElement>('.face svg');
-  pickedSeat = icon ? { id, icon, at: performance.now() } : null;
+/** The player tile just tapped in the picker (Deal Breaker, Sly Deal, Forced Deal): the sheet opens out of it. */
+let pickedSeat: { id: PlayerId; tile: HTMLElement; at: number } | null = null;
+export function notePickedSeat(id: PlayerId, tile: HTMLElement) {
+  pickedSeat = { id, tile, at: performance.now() };
 }
 
-/**
- * Connects the pick to the sheet (Adam: something small, not bouncy): the tapped tile's piece glides from the
- * tile into the title while the sheet rises. A copy flies above everything; the real icons hide meanwhile.
- */
-function useSeatHandoff(playerId: PlayerId, target: React.RefObject<HTMLSpanElement | null>) {
+/** PROTOTYPE switch while Adam picks (?handoff=A|B in the URL, remembered): A = the tile opens up into the sheet,
+ *  B = the tick lands on the tile, then the sheet rises. */
+const handoff = () => {
+  const q = new URLSearchParams(location.search).get('handoff');
+  if (q) localStorage.setItem('landgrab.handoff', q.toUpperCase());
+  return localStorage.getItem('landgrab.handoff') || 'A';
+};
+
+/** Connects picking a player to their sheet (Adam: something small that links the two, not bouncy). */
+function useSeatHandoff(playerId: PlayerId, sheetRef: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const f = pickedSeat;
-    const icon = target.current;
-    if (!f || f.id !== playerId || !icon || performance.now() - f.at > 600 || !f.icon.isConnected) return;
+    const sheet = sheetRef.current;
+    if (!f || f.id !== playerId || !sheet || performance.now() - f.at > 600 || !f.tile.isConnected) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const sheet = icon.closest<HTMLElement>('.sheet');
-    if (!sheet) return;
-    // Where the title icon will be once the sheet has risen: jump its animation to the end, measure, put it back.
-    const anims = sheet.getAnimations();
-    const was = anims.map((a) => a.currentTime);
-    anims.forEach((a) => (a.currentTime = Math.max(0, Number(a.effect?.getComputedTiming().endTime ?? 0) - 1)));
-    const to = icon.getBoundingClientRect();
-    anims.forEach((a, i) => (a.currentTime = was[i] ?? 0));
-    const from = f.icon.getBoundingClientRect();
-    if (!to.width || !from.width) return;
-    const ghost = icon.firstElementChild!.cloneNode(true) as SVGElement;
-    Object.assign(ghost.style, { position: 'fixed', left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, zIndex: '1000', pointerEvents: 'none', transformOrigin: '50% 50%' });
-    document.body.appendChild(ghost);
-    icon.style.visibility = 'hidden';
-    f.icon.style.visibility = 'hidden';
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-    const a = ghost.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: 'none' }], {
-      duration: 360,
-      easing: 'cubic-bezier(.3,.7,.3,1)',
-    });
-    const done = () => {
-      ghost.remove();
-      icon.style.visibility = '';
-      f.icon.style.visibility = '';
-    };
-    a.onfinish = done;
+    const back = sheet.previousElementSibling as HTMLElement | null;
+    if (handoff() === 'B') {
+      // The tick lands on the tile first (the picked look), then the sheet rises as usual.
+      for (const el of [sheet, back]) if (el) Object.assign(el.style, { animationDelay: '200ms', animationFillMode: 'backwards' });
+      return () => {
+        for (const el of [sheet, back]) if (el) Object.assign(el.style, { animationDelay: '', animationFillMode: '' });
+      };
+    }
+    // A: the sheet opens out of the tile: a window the size of the tile grows to the full sheet, the
+    // sheet's own content fading in as it opens. One smooth move, no overshoot.
+    sheet.getAnimations().forEach((a) => a.cancel());
+    sheet.style.animation = 'none';
+    const to = sheet.getBoundingClientRect();
+    const t = f.tile.getBoundingClientRect();
+    const inset = (r: number) => `inset(${t.top - to.top}px ${to.right - t.right}px ${to.bottom - t.bottom}px ${t.left - to.left}px round ${r}px)`;
+    const D = 340;
+    const ease = 'cubic-bezier(.3,.7,.25,1)';
+    const anims = [
+      sheet.animate([{ clipPath: inset(5) }, { clipPath: 'inset(0px 0px 0px 0px round 14px)' }], { duration: D, easing: ease }),
+      ...[...sheet.children].map((c) =>
+        (c as HTMLElement).animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: D, easing: 'ease-out' }),
+      ),
+    ];
     return () => {
-      a.cancel();
-      done();
+      anims.forEach((a) => a.cancel());
+      sheet.style.animation = '';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -90,8 +90,8 @@ export function Sheet(props: SheetProps) {
   const { view, seats, playerId, selectable, selected } = props;
   const p = view.players.find((x) => x.id === playerId)!;
   const seat = seats.find((s) => s.id === playerId)!;
-  const titleIcon = useRef<HTMLSpanElement>(null);
-  useSeatHandoff(playerId, titleIcon);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useSeatHandoff(playerId, sheetRef);
   const width = Math.min(window.innerWidth, 480);
   const cw = Math.floor((width - 32 - 20) / 3);
   const groups = bankGroups(p.bank);
@@ -151,13 +151,11 @@ export function Sheet(props: SheetProps) {
   return (
     <>
       <div className="sheetBack" onClick={props.onClose} />
-      <div className="sheet" style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : undefined }}>
+      <div className="sheet" ref={sheetRef} style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : undefined }}>
         <div className="sheetHead" {...grabbers} style={{ touchAction: 'none' }}>
           {!props.peekable && <div className="grab" />}
           <div className="sheetTitle">
-            <span ref={titleIcon} style={{ display: 'flex' }}>
-              <PieceIcon piece={seat.piece} size={20} />
-            </span>
+            <PieceIcon piece={seat.piece} size={20} />
             {seat.name}
             {props.peekable && <SeeTable />}
             {props.onClose && (
