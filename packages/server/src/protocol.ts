@@ -25,6 +25,13 @@ export interface RtcSignal {
   candidate?: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null;
 }
 
+/** In-game reactions: four set phrases anyone can send at any time. The web app draws each one (icon + color). */
+export const REACTIONS = ['nice', 'haha', 'rude', 'hurry'] as const;
+export type ReactionId = (typeof REACTIONS)[number];
+export const isReaction = (r: unknown): r is ReactionId => (REACTIONS as readonly unknown[]).includes(r);
+/** Least time between two reactions from one player. The app rests its button for 3s; this leaves room for lag. */
+export const REACT_GAP_MS = 2500;
+
 export interface RoomInfo {
   code: string;
   hostId: PlayerId | null;
@@ -58,7 +65,9 @@ export type ClientMsg =
   /** Join, mute or leave (null) voice chat. Lasts as long as this connection. */
   | { t: 'voice'; state: VoiceState | null }
   /** Voice setup for one other player in voice; the room passes it on as-is. */
-  | { t: 'rtc'; to: PlayerId; data: RtcSignal };
+  | { t: 'rtc'; to: PlayerId; data: RtcSignal }
+  /** A reaction to show to the other players (game started only). Not saved. */
+  | { t: 'react'; r: ReactionId };
 
 export type ServerMsg =
   | { t: 'welcome'; you: PlayerId; token: string }
@@ -67,7 +76,9 @@ export type ServerMsg =
   /** You left or were removed; forget this room. */
   | { t: 'gone' }
   /** Voice setup from another player in voice. */
-  | { t: 'rtc'; from: PlayerId; data: RtcSignal };
+  | { t: 'rtc'; from: PlayerId; data: RtcSignal }
+  /** Another player sent a reaction. */
+  | { t: 'react'; from: PlayerId; r: ReactionId };
 
 export type ErrorCode = 'notFound' | 'full' | 'started' | 'notHost' | 'notSeated' | 'badMessage' | 'rule';
 

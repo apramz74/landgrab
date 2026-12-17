@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cpuIntent, nextActor, playersWithPlacements } from '@landgrab/engine';
-import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, statusFor, type RoomData } from '../src/room';
+import { RoomError, cpuStep, reactionOk, handle, join, newRoom, seatForToken, snapshotFor, statusFor, type RoomData } from '../src/room';
 
 const none = new Set<string>();
 
@@ -148,5 +148,20 @@ describe('voice', () => {
   it('voice messages never reach the game rules', () => {
     const { room, ids } = lobby(2);
     expect(() => handle(room, ids[0]!, { t: 'voice', state: 'on' })).toThrow(RoomError);
+  });
+});
+
+describe('reactions', () => {
+  it('go out from seated players once the game is on, at most one per 2.5s, known ones only', () => {
+    const { room, ids } = lobby(2);
+    const a = ids[0]!;
+    expect(reactionOk(room, a, 'haha', undefined, 0)).toBe(false); // lobby
+    handle(room, a, { t: 'start' });
+    expect(reactionOk(room, a, 'haha', undefined, 0)).toBe(true);
+    expect(reactionOk(room, a, 'lol', undefined, 0)).toBe(false);
+    expect(reactionOk(room, null, 'haha', undefined, 0)).toBe(false);
+    expect(reactionOk(room, 'p99', 'haha', undefined, 0)).toBe(false);
+    expect(reactionOk(room, a, 'rude', 1000, 3000)).toBe(false);
+    expect(reactionOk(room, a, 'rude', 1000, 3500)).toBe(true);
   });
 });

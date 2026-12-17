@@ -26,6 +26,8 @@ import { setMusicWanted } from '../game/music';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
 import { useCardFlight } from './flight';
+import { ReactButton, ReactionLayer, type ReactionEvent } from './Reactions';
+import type { ReactionId } from '@landgrab/server';
 
 type Mode =
   | { kind: 'idle' }
@@ -95,11 +97,17 @@ export interface Table {
   notice: Notice | null;
   settings: Settings;
   setSettings: (s: Settings) => void;
-  online: null | { code: string; host: boolean; hostName: string; link: Link; leave: () => void; voice: VoiceControls | null };
+  online: null | { code: string; host: boolean; hostName: string; link: Link; leave: () => void; voice: VoiceControls | null; reactions?: ReactionControls };
   /** After a win. Online, only the host can (it goes back to the lobby). */
   playAgain: (() => void) | null;
   newGame: (() => void) | null;
   goHome: () => void;
+}
+
+/** In-game reactions, online games only: what's come in (and what you sent), and sending one. */
+export interface ReactionControls {
+  list: ReactionEvent[];
+  send: (r: ReactionId, fromRect?: DOMRect) => void;
 }
 
 /** Voice chat, online games only. */
@@ -317,6 +325,17 @@ export function Game({ t }: { t: Table }) {
       </>
     );
     right = plays;
+  }
+
+  // Reactions: the smiley leads the banner in every state (online games only).
+  const reactions = t.online?.reactions;
+  if (reactions) {
+    title = (
+      <>
+        <ReactButton onSend={reactions.send} />
+        {title}
+      </>
+    );
   }
 
   // ---------- picker ----------
@@ -675,6 +694,7 @@ export function Game({ t }: { t: Table }) {
       {full && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
       {overlay}
       {flight.layer}
+      {reactions && <ReactionLayer list={reactions.list} />}
       <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
       {t.online && t.online.link !== 'open' ? (
         <div className="linkPill">Reconnecting…</div>

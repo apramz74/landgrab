@@ -56,7 +56,7 @@ export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer;
   const groups = bankGroups(p.bank);
   return (
     <div className={`row${turn ? ' turn' : ''}`} onClick={onTap}>
-      <div className="tab">
+      <div className="tab" data-seat-tab={p.id}>
         <PieceIcon piece={seat.piece} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
         {seat.name}
         {seat.offline && <Ph name="wifiSlash" size={13} color={turn ? '#fff' : '#8A8A84'} />}
@@ -119,7 +119,7 @@ export function Rail({ players, seatOf, current, selected, deciding, onSelect, v
         const v = voice?.inVoice.get(p.id);
         const talking = !!v && v === 'on' && !!voice?.talking.has(p.id);
         return (
-          <button key={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
+          <button key={p.id} data-seat-tab={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
             <span className="rn">
               <PieceIcon piece={seat.piece} size={13} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
               {seat.name}
