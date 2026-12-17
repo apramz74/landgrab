@@ -34,53 +34,26 @@ export interface SheetProps {
   peekable?: boolean;
 }
 
-/** The player tile just tapped in the picker (Deal Breaker, Sly Deal, Forced Deal): the sheet opens out of it. */
+/** The player tile just tapped in the picker (Deal Breaker, Sly Deal, Forced Deal). */
 let pickedSeat: { id: PlayerId; tile: HTMLElement; at: number } | null = null;
 export function notePickedSeat(id: PlayerId, tile: HTMLElement) {
   pickedSeat = { id, tile, at: performance.now() };
 }
 
-/** PROTOTYPE switch while Adam picks (?handoff=A|B in the URL, remembered): A = the tile opens up into the sheet,
- *  B = the tick lands on the tile, then the sheet rises. */
-const handoff = () => {
-  const q = new URLSearchParams(location.search).get('handoff');
-  if (q) localStorage.setItem('landgrab.handoff', q.toUpperCase());
-  return localStorage.getItem('landgrab.handoff') || 'A';
-};
-
-/** Connects picking a player to their sheet (Adam: something small that links the two, not bouncy). */
+/**
+ * Connects picking a player to their sheet (Adam picked B): the yellow tick lands on the tile you tapped,
+ * then after a short beat the sheet rises as usual.
+ */
 function useSeatHandoff(playerId: PlayerId, sheetRef: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const f = pickedSeat;
     const sheet = sheetRef.current;
-    if (!f || f.id !== playerId || !sheet || performance.now() - f.at > 600 || !f.tile.isConnected) return;
+    if (!f || f.id !== playerId || !sheet || performance.now() - f.at > 600) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const back = sheet.previousElementSibling as HTMLElement | null;
-    if (handoff() === 'B') {
-      // The tick lands on the tile first (the picked look), then the sheet rises as usual.
-      for (const el of [sheet, back]) if (el) Object.assign(el.style, { animationDelay: '200ms', animationFillMode: 'backwards' });
-      return () => {
-        for (const el of [sheet, back]) if (el) Object.assign(el.style, { animationDelay: '', animationFillMode: '' });
-      };
-    }
-    // A: the sheet opens out of the tile: a window the size of the tile grows to the full sheet, the
-    // sheet's own content fading in as it opens. One smooth move, no overshoot.
-    sheet.getAnimations().forEach((a) => a.cancel());
-    sheet.style.animation = 'none';
-    const to = sheet.getBoundingClientRect();
-    const t = f.tile.getBoundingClientRect();
-    const inset = (r: number) => `inset(${t.top - to.top}px ${to.right - t.right}px ${to.bottom - t.bottom}px ${t.left - to.left}px round ${r}px)`;
-    const D = 340;
-    const ease = 'cubic-bezier(.3,.7,.25,1)';
-    const anims = [
-      sheet.animate([{ clipPath: inset(5) }, { clipPath: 'inset(0px 0px 0px 0px round 14px)' }], { duration: D, easing: ease }),
-      ...[...sheet.children].map((c) =>
-        (c as HTMLElement).animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: D, easing: 'ease-out' }),
-      ),
-    ];
+    const els = [sheet, sheet.previousElementSibling as HTMLElement | null];
+    for (const el of els) if (el) Object.assign(el.style, { animationDelay: '200ms', animationFillMode: 'backwards' });
     return () => {
-      anims.forEach((a) => a.cancel());
-      sheet.style.animation = '';
+      for (const el of els) if (el) Object.assign(el.style, { animationDelay: '', animationFillMode: '' });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
