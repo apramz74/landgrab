@@ -32,7 +32,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
   );
 }
 
-export function MenuModal({ settings, online, onLeaveVoice = null, onSpeed, onDetailed, onNew, onHome, onClose }: { settings: Settings; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
+export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = null, onSpeed, onCpuLevel, onDetailed, onNew, onHome, onClose }: { settings: Settings; cpuLevel?: Settings['cpuLevel'] | null; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onCpuLevel?: (l: Settings['cpuLevel']) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
   const music = useMusicEnabled();
   const speeds: [string, number][] = [
@@ -59,6 +59,20 @@ export function MenuModal({ settings, online, onLeaveVoice = null, onSpeed, onDe
                 </button>
               ))}
             </div>
+            {cpuLevel && onCpuLevel && (
+              <>
+                <div className="label" style={{ textAlign: 'left' }}>
+                  CPU skill
+                </div>
+                <div className="seg">
+                  {LEVELS.map(([l, level]) => (
+                    <button key={level} className={cpuLevel === level ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onCpuLevel(level)}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
         {onLeaveVoice && (

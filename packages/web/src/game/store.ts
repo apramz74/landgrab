@@ -96,6 +96,8 @@ export function useGame() {
 
   const gameRef = useRef(game);
   gameRef.current = game;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const run = useCallback((by: PlayerId, intent: Intent): boolean => {
     const g = gameRef.current;
@@ -155,7 +157,17 @@ export function useGame() {
 
   const quit = useCallback(() => setGame(null), []);
 
-  return { game, settings, setSettings, act, start, quit, notice, error, clearError: () => setError(null) };
+  /** Change how well the CPUs play, mid-game. Saved with the game and used from their next move. */
+  const setCpuLevel = useCallback((level: CpuLevel) => {
+    const g = gameRef.current;
+    if (!g) return;
+    const next = { ...g, cpuLevel: level };
+    gameRef.current = next;
+    setGame(next);
+    setSettings({ ...settingsRef.current, cpuLevel: level }); // also the default for new games
+  }, [setSettings]);
+
+  return { game, settings, setSettings, setCpuLevel, act, start, quit, notice, error, clearError: () => setError(null) };
 }
 
 /** Board view and CPU speed, shared by local and online games. */

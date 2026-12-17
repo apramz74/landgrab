@@ -5,6 +5,7 @@ import {
   payableCards,
   viewFor,
   type CardId,
+  type CpuLevel,
   type Intent,
   type PlayerId,
   type PlayerView,
@@ -78,6 +79,8 @@ export function LocalApp({ onExit }: { onExit?: () => void }) {
         notice: g.notice,
         settings: g.settings,
         setSettings: g.setSettings,
+        cpuLevel: g.game.cpuLevel ?? 'easy',
+        setCpuLevel: g.setCpuLevel,
         online: null,
         playAgain: () => g.start(g.settings),
         newGame: () => g.start(g.settings),
@@ -98,6 +101,9 @@ export interface Table {
   notice: Notice | null;
   settings: Settings;
   setSettings: (s: Settings) => void;
+  /** Practice games only: how well the CPUs play, and a way to change it mid-game. */
+  cpuLevel?: CpuLevel;
+  setCpuLevel?: (l: CpuLevel) => void;
   online: null | { code: string; host: boolean; hostName: string; link: Link; leave: () => void; voice: VoiceControls | null; reactions?: ReactionControls };
   /** After a win. Online, only the host can (it goes back to the lobby). */
   playAgain: (() => void) | null;
@@ -776,6 +782,8 @@ export function Game({ t }: { t: Table }) {
       {menu && (
         <MenuModal
           settings={g.settings}
+          cpuLevel={t.online ? null : t.cpuLevel ?? null}
+          onCpuLevel={t.setCpuLevel}
           online={t.online ? { code: t.online.code } : null}
           onLeaveVoice={
             voice && voice.status !== 'off'
