@@ -138,10 +138,12 @@ export class Stats extends DurableObject<object> {
     const players = sql
       .exec<PlayerRow>(
         `SELECT d.device AS device, d.name AS name, d.label AS label, d.place AS place, COALESCE(d.last_day, d.first_day) AS lastDay,
-                COUNT(*) AS games, SUM(g.mode = 'cpu') AS cpu, SUM(g.mode = 'online') AS online, COUNT(g.finished_at) AS finished,
-                SUM(g.finished_at IS NOT NULL AND g.winner = p.seat) AS wins
-         FROM plays p JOIN games g ON g.id = p.game_id JOIN devices d ON d.device = p.device
-         WHERE g.day >= ? GROUP BY d.device ORDER BY lastDay DESC, games DESC LIMIT 500`,
+                COUNT(g.id) AS games, COALESCE(SUM(g.mode = 'cpu'), 0) AS cpu, COALESCE(SUM(g.mode = 'online'), 0) AS online,
+                COUNT(g.finished_at) AS finished, COALESCE(SUM(g.finished_at IS NOT NULL AND g.winner = p.seat), 0) AS wins
+         FROM devices d LEFT JOIN plays p ON p.device = d.device LEFT JOIN games g ON g.id = p.game_id AND g.day >= ?
+         WHERE COALESCE(d.last_day, d.first_day) >= ? OR g.id IS NOT NULL
+         GROUP BY d.device ORDER BY lastDay DESC, games DESC LIMIT 500`,
+        since,
         since,
       )
       .toArray();
