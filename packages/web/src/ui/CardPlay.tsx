@@ -186,7 +186,7 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
 
 /** The lift under way, so a popup that re-mounts mid-lift carries on instead of starting over. */
 let lifting: { cardId: CardId; at: number; dx: number; dy: number; s: number } | null = null;
-const LIFT_MS = 340;
+const LIFT_MS = 440;
 
 /** Opening the popup: the tapped card lifts out of the hand and grows into place (its choices ease in by CSS). */
 function LiftFromHand({ cardId, zoom }: { cardId: CardId; zoom: React.RefObject<HTMLDivElement | null> }) {
@@ -210,10 +210,14 @@ function LiftFromHand({ cardId, zoom }: { cardId: CardId; zoom: React.RefObject<
     const { dx, dy, s } = lifting;
     const a = el.animate(
       [
-        { transform: `translate(${dx}px, ${dy}px) rotate(3deg) scale(${s})`, boxShadow: '0 0 0 #1A1A1A' },
+        // Flicked up out of the hand: a quick snap that overshoots (bigger, tilted the other way, shadow
+        // further out, as if it's held higher), then it swings back and settles (Adam: playful, not a glide).
+        { transform: `translate(${dx}px, ${dy}px) rotate(4deg) scale(${s})`, boxShadow: '0 0 0 #1A1A1A', easing: 'cubic-bezier(.2,.85,.35,1)' },
+        { transform: 'translate(0, -6px) rotate(-2.5deg) scale(1.07)', boxShadow: '10px 12px 0 #1A1A1A', offset: 0.55, easing: 'cubic-bezier(.4,0,.5,1)' },
+        { transform: 'rotate(1deg) scale(.985)', boxShadow: '5px 5px 0 #1A1A1A', offset: 0.8, easing: 'cubic-bezier(.4,0,.5,1)' },
         { transform: 'none', boxShadow: '6px 6px 0 #1A1A1A' },
       ],
-      { duration: LIFT_MS, easing: 'cubic-bezier(.35,.5,.25,1.05)' },
+      { duration: LIFT_MS },
     );
     a.currentTime = now - lifting.at;
     return () => a.cancel();
