@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { handle, join, newRoom, takeStats } from '../src/room';
-import { parseBeacon, statsPage } from '../src/stats';
+import { addDays, dayOf, lastDays, parseBeacon, type Summary } from '../src/stats';
+import { statsPage } from '../src/statsView';
 
 const UUID = '3f1c2a9e-1111-4a2b-9c3d-0123456789ab';
 
@@ -35,11 +36,6 @@ describe('online game stats', () => {
   });
 });
 
-it('stats page escapes nothing it shouldn’t and renders empty', () => {
-  const html = statsPage({ players: [], days: [], total: { visitors: 0, games: 0, cpu: 0, online: 0, finished: 0, humanWins: 0, avgPlayers: null, avgMinutes: null, avgTurns: null } });
-  expect(html).toContain('Nothing yet');
-});
-
 it('labels devices and names players', async () => {
   const { deviceLabel, playerName } = await import('../src/stats');
   expect(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')).toBe('iPhone Safari');
@@ -48,11 +44,35 @@ it('labels devices and names players', async () => {
   expect(playerName({ device: UUID, name: 'Adam', label: 'iPhone Safari', place: null })).toBe('Adam #3f1c');
 });
 
-it('draws both daily charts at the top, one column per day', () => {
-  const html = statsPage({ players: [], days: [{ day: '2026-12-15', visitors: 3, newVisitors: 1, rooms: 0, cpuStarted: 2, onlineStarted: 1, finished: 0, avgPlayers: 3, avgMinutes: null }], total: { visitors: 3, games: 3, cpu: 2, online: 1, finished: 0, humanWins: 0, avgPlayers: 3, avgMinutes: null, avgTurns: null } }, 'k', Date.parse('2026-12-15T10:00:00Z'));
-  expect(html.indexOf('Games per day')).toBeLessThan(html.indexOf('Last 7 days'));
-  expect(html).toContain('Unique players per day');
-  expect(html).toContain('0 different in 30 days');
-  expect(html.match(/class="hit"/g)).toHaveLength(60);
-  expect(html).toContain('2026-12-15: 3 games started');
+function summary(over: Partial<Summary> = {}): Summary {
+  const days = lastDays(30, Date.parse('2026-12-17T15:00:00Z')).map((day) => ({ day, visitors: 0, started: 0, finished: 0, cpuGames: 0, onlineGames: 0 }));
+  return { today: '2026-12-17', days, funnel: { visited: 0, started: 0, finished: 0 }, groups: [], players: [], ...over };
+}
+
+it('counts days in Eastern time', () => {
+  expect(dayOf(Date.parse('2026-12-17T04:30:00Z'))).toBe('2026-12-16'); // 11:30 PM Dec 16 in New York
+  expect(dayOf(Date.parse('2026-12-17T05:30:00Z'))).toBe('2026-12-17');
+  expect(dayOf(Date.parse('2026-07-04T03:30:00Z'))).toBe('2026-07-03'); // summer: UTC-4
+  expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  const d = lastDays(30, Date.parse('2026-12-17T15:00:00Z'));
+  expect([d[0], d[29], d.length]).toEqual(['2026-11-18', '2026-12-17', 30]);
+});
+
+it('renders the dashboard, empty or not', () => {
+  expect(statsPage(summary())).toContain('Nobody has played yet');
+  const s = summary({
+    funnel: { visited: 40, started: 22, finished: 15 },
+    groups: [{ label: 'All games', kind: 'all', games: 3, finished: 2, wins: 1, avgTurns: 30, avgMinutes: 12 }],
+    players: [{ device: UUID, name: '<b>Sam</b>', label: 'iPhone Safari', place: 'Austin, Texas, US', lastDay: '2026-12-16', games: 3, cpu: 2, online: 1, finished: 2, wins: 1 }],
+  });
+  s.days[29]!.cpuGames = 2;
+  s.days[29]!.onlineGames = 1;
+  const html = statsPage(s, 'k');
+  expect(html).toContain('NOV 18 – DEC 17 · ET');
+  expect(html).toContain('55%'); // 22 of 40 started
+  expect(html).toContain('68%'); // 15 of 22 finished
+  expect(html).toContain('Yesterday');
+  expect(html).toContain('&lt;b&gt;Sam&lt;/b&gt;');
+  expect(html).not.toContain('<b>Sam</b>');
+  expect(html.match(/class="plot"/g)).toHaveLength(3);
 });
