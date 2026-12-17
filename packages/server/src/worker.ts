@@ -12,7 +12,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
-import { RoomError, cpuStep, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, takeStats, type RoomData } from './room';
+import { RoomError, cpuStep, reactionOk, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, takeStats, type RoomData } from './room';
 import { deviceLabel, isDeviceId, parseBeacon, playerPage, statsPage, type StatEvent } from './stats';
 import { Stats } from './statsStore';
 
@@ -150,6 +150,8 @@ const RTC_MAX = 16_000;
 
 export class Room extends DurableObject<Env> {
   private room: RoomData | null = null;
+  /** When each player last sent a reaction (memory only: a restart just forgets the wait). */
+  private reactAt = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -201,6 +203,16 @@ export class Room extends DurableObject<Env> {
       return this.send(ws, { t: 'error', code: 'badMessage', message: 'Bad message.' });
     }
     const att = ws.deserializeAttachment() as Attachment;
+    // Reactions go straight to everyone else's screens; nothing is saved.
+    if (msg.t === 'react') {
+      const now = Date.now();
+      if (!reactionOk(room, att.playerId, msg.r, this.reactAt.get(att.playerId ?? ''), now)) return;
+      this.reactAt.set(att.playerId!, now);
+      for (const s of this.ctx.getWebSockets()) {
+        if (s !== ws && (s.deserializeAttachment() as Attachment | null)?.playerId) this.send(s, { t: 'react', from: att.playerId!, r: msg.r });
+      }
+      return;
+    }
     // Voice chat lives on the connection only: nothing is saved, and the game isn't touched.
     if (msg.t === 'voice' || msg.t === 'rtc') {
       if (!att.playerId || !room.seats.some((s) => s.id === att.playerId)) return;
