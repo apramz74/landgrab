@@ -556,3 +556,27 @@ button { font-family: inherit; color: inherit; }
 .rxBubble .ic svg { width: 16px; height: 16px; }
 .rxTail { position: absolute; top: -6.5px; width: 11px; height: 11px; border-left: 1.5px solid #1A1A1A; border-top: 1.5px solid #1A1A1A; transform: rotate(45deg); box-sizing: border-box; }
 @media (prefers-reduced-motion: reduce) { .rxPill { animation: none; } .rxCool { animation: none; opacity: .15; } }
+/* A bubble in a lower row hangs from its tab on a stem (same color, ink sides). */
+.rxStem { position: absolute; display: none; width: 8px; box-sizing: border-box; border: 1.5px solid #1A1A1A; border-bottom: none; border-radius: 4px 4px 0 0; box-shadow: 2px 0 0 #1A1A1A; }
+
+/* ---------- picking a target: smoother steps ---------- */
+.actChip { position: relative; display: inline-block; width: 24px; height: 33px; flex-shrink: 0; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.9); z-index: 1; }
+.actChipIn { position: absolute; left: 0; top: 0; transform: scale(calc(24 / 81)); transform-origin: 0 0; }
+.modeBar .actChip { width: 20px; height: 28px; margin: -6px 0; }
+.modeBar .actChipIn { transform: scale(calc(20 / 81)); }
+.pickCard { animation: pickIn .32s cubic-bezier(.3,.7,.3,1) both; animation-delay: calc(var(--i, 0) * 50ms + 120ms); transition: transform .12s; }
+.pickCard:active { transform: scale(.95); }
+@keyframes pickIn { from { transform: translateY(28px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet { animation: sheetUp .32s cubic-bezier(.2,.85,.25,1); }
+.sheetBack { animation: fadeIn .25s ease-out; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } }
+.leaving { pointer-events: none; }
+.leaving .sheet { animation: sheetDown .26s cubic-bezier(.5,0,.75,0) forwards; }
+.leaving .sheetBack { animation: fadeOut .26s ease-in forwards; }
+@keyframes sheetDown { to { transform: translateY(100%); } }
+@keyframes fadeOut { to { opacity: 0; } }
+.chunk.picked { transform: translateY(-4px); }
+.chunk { transition: transform .18s cubic-bezier(.3,.7,.3,1); }
+.wide { transition: background-color .18s, color .18s; }
+@media (prefers-reduced-motion: reduce) { .pickCard, .sheet, .sheetBack, .leaving .sheet, .leaving .sheetBack { animation: none; } }
