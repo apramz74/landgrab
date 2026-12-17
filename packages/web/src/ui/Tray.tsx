@@ -5,6 +5,7 @@ import { trayBusy } from './flight';
 import type { CardId } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { HandCard, PieceIcon, Tick } from './cards';
+import { notePickedSeat } from './Sheet';
 
 /** Play dots. `pop` lights one dot with a little bounce (a played card just arrived in it). */
 export function Pips({ used, total, pop }: { used: number; total: number; pop?: { dot: number; key: number } | null }) {
@@ -79,7 +80,7 @@ export function Tray(p: TrayProps) {
         {p.picker ? (
           <div style={grid}>
             {p.picker.seats.map(({ seat, ok }, i) => (
-              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch, ['--i' as string]: i }} onClick={() => p.picker!.onPick(seat.id)}>
+              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch, ['--i' as string]: i }} onClick={(e) => { notePickedSeat(seat.id, e.currentTarget); p.picker!.onPick(seat.id); }}>
                 <div className="face">
                   <PieceIcon piece={seat.piece} size={Math.round(cw * 0.45)} strokeWidth={1.8} />
                 </div>

@@ -1,5 +1,5 @@
 // The detail sheet: one player's assets, big enough to read. Also used to pay and to pick what to steal.
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { FlatBroke, FlipButton, Sideways, bankGroups, bankedCards } from './Board';
@@ -34,10 +34,64 @@ export interface SheetProps {
   peekable?: boolean;
 }
 
+/** The player tile just tapped in the picker (Deal Breaker, Sly Deal...): its piece flies up into the sheet's title. */
+let pickedSeat: { id: PlayerId; icon: SVGElement; at: number } | null = null;
+export function notePickedSeat(id: PlayerId, tile: Element) {
+  const icon = tile.querySelector<SVGElement>('.face svg');
+  pickedSeat = icon ? { id, icon, at: performance.now() } : null;
+}
+
+/**
+ * Connects the pick to the sheet (Adam: something small, not bouncy): the tapped tile's piece glides from the
+ * tile into the title while the sheet rises. A copy flies above everything; the real icons hide meanwhile.
+ */
+function useSeatHandoff(playerId: PlayerId, target: React.RefObject<HTMLSpanElement | null>) {
+  useLayoutEffect(() => {
+    const f = pickedSeat;
+    const icon = target.current;
+    if (!f || f.id !== playerId || !icon || performance.now() - f.at > 600 || !f.icon.isConnected) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const sheet = icon.closest<HTMLElement>('.sheet');
+    if (!sheet) return;
+    // Where the title icon will be once the sheet has risen: jump its animation to the end, measure, put it back.
+    const anims = sheet.getAnimations();
+    const was = anims.map((a) => a.currentTime);
+    anims.forEach((a) => (a.currentTime = Math.max(0, Number(a.effect?.getComputedTiming().endTime ?? 0) - 1)));
+    const to = icon.getBoundingClientRect();
+    anims.forEach((a, i) => (a.currentTime = was[i] ?? 0));
+    const from = f.icon.getBoundingClientRect();
+    if (!to.width || !from.width) return;
+    const ghost = icon.firstElementChild!.cloneNode(true) as SVGElement;
+    Object.assign(ghost.style, { position: 'fixed', left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, zIndex: '1000', pointerEvents: 'none', transformOrigin: '50% 50%' });
+    document.body.appendChild(ghost);
+    icon.style.visibility = 'hidden';
+    f.icon.style.visibility = 'hidden';
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const a = ghost.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: 'none' }], {
+      duration: 360,
+      easing: 'cubic-bezier(.3,.7,.3,1)',
+    });
+    const done = () => {
+      ghost.remove();
+      icon.style.visibility = '';
+      f.icon.style.visibility = '';
+    };
+    a.onfinish = done;
+    return () => {
+      a.cancel();
+      done();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 export function Sheet(props: SheetProps) {
   const { view, seats, playerId, selectable, selected } = props;
   const p = view.players.find((x) => x.id === playerId)!;
   const seat = seats.find((s) => s.id === playerId)!;
+  const titleIcon = useRef<HTMLSpanElement>(null);
+  useSeatHandoff(playerId, titleIcon);
   const width = Math.min(window.innerWidth, 480);
   const cw = Math.floor((width - 32 - 20) / 3);
   const groups = bankGroups(p.bank);
@@ -101,7 +155,9 @@ export function Sheet(props: SheetProps) {
         <div className="sheetHead" {...grabbers} style={{ touchAction: 'none' }}>
           {!props.peekable && <div className="grab" />}
           <div className="sheetTitle">
-            <PieceIcon piece={seat.piece} size={20} />
+            <span ref={titleIcon} style={{ display: 'flex' }}>
+              <PieceIcon piece={seat.piece} size={20} />
+            </span>
             {seat.name}
             {props.peekable && <SeeTable />}
             {props.onClose && (
