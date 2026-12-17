@@ -279,7 +279,7 @@ button { font-family: inherit; color: inherit; }
 .notice .msg { flex: 1; font-size: 17px; font-weight: 700; line-height: 1.2; }
 .notice .vis { display: flex; flex-shrink: 0; }
 /* Just Say No: light blue card that drops in, then a short, soft wiggle as the no-sign stamps in. */
-.notice.loud { background: #AEDBF0; animation: drop .28s ease-out, noWiggle .55s .28s ease-in-out; }
+.notice.loud { background: #AEDBF0; animation: drop .28s ease-out, noWiggle .4s .28s ease-in-out; }
 .notice.loud .pc { background: #fff; }
 .notice.loud .vis { animation: noStamp .42s .2s cubic-bezier(.2,1.3,.4,1) both; }
 @keyframes noWiggle {
