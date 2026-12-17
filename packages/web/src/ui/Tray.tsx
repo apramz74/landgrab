@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { trayBusy } from './flight';
 import type { CardId } from '@landgrab/engine';
 import type { Seat } from '../game/store';
-import { HandCard, PieceIcon } from './cards';
+import { HandCard, PieceIcon, Tick } from './cards';
 
 /** Play dots. `pop` lights one dot with a little bounce (a played card just arrived in it). */
 export function Pips({ used, total, pop }: { used: number; total: number; pop?: { dot: number; key: number } | null }) {
@@ -92,8 +92,9 @@ export function Tray(p: TrayProps) {
         ) : (
           <div className="handGrid" style={grid}>
             {p.hand.map((id) => (
-              <div key={id} data-hand={id} style={p.hidden === id ? { visibility: 'hidden' } : undefined}>
-                <HandCard id={id} w={cw} selected={p.selected?.has(id)} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+              <div key={id} data-hand={id} className={p.selected?.has(id) ? 'isPicked' : undefined} style={p.hidden === id ? { visibility: 'hidden', position: 'relative' } : { position: 'relative' }}>
+                <HandCard id={id} w={cw} faded={p.fadedAll || p.ghost === id} onClick={() => p.onCard(id)} />
+                {p.selected?.has(id) && <Tick />}
               </div>
             ))}
           </div>

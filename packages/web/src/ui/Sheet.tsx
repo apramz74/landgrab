@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { FlatBroke, FlipButton, Sideways, bankGroups, bankedCards } from './Board';
-import { Bill, HandCard, PieceIcon, headerH } from './cards';
+import { Bill, HandCard, PieceIcon, Tick, headerH } from './cards';
 import { SeeTable } from './Peek';
 
 export interface SheetProps {
@@ -60,8 +60,9 @@ export function Sheet(props: SheetProps) {
     const can = selectable ? selectable(id) : false;
     const locked = !!selectable && !can;
     return (
-      <div key={id} className={`slot${locked ? ' locked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
-        <HandCard id={id} w={cw} selected={selected?.has(id)} faded={locked} asColor={asColor} showValue />
+      <div key={id} className={`slot${locked ? ' locked' : ''}${selected?.has(id) ? ' isPicked' : ''}`} style={style} onClick={can && !passive ? () => props.onTap?.(id) : undefined}>
+        <HandCard id={id} w={cw} faded={locked} asColor={asColor} showValue />
+        {selected?.has(id) && <Tick />}
         {!passive && props.onFlip && props.canFlip?.(id) && <FlipButton onClick={() => props.onFlip!(id)} />}
       </div>
     );
@@ -148,6 +149,7 @@ export function Sheet(props: SheetProps) {
                   style={onCol ? { cursor: 'pointer' } : undefined}
                 >
                   {ids.map((id, i) => slot(id, set.color, i ? { marginTop: isOpen ? 8 : headerH(cw) + 2 - ch } : undefined, passive))}
+                  {props.selectedSetId === set.id && <Tick />}
                 </div>
               );
             })}
@@ -182,7 +184,7 @@ export function Sheet(props: SheetProps) {
                     onClick={can && props.onPileTap ? () => props.onPileTap!(ids) : undefined}
                   >
                     {ids.map((id, i) => {
-                      // Picked bills sit on top of the pile (drawn last), outlined.
+                      // Picked bills sit on top of the pile (drawn last); the pile gets the tick.
                       const isPicked = i >= ids.length - picked;
                       return (
                         <Bill
@@ -191,11 +193,11 @@ export function Sheet(props: SheetProps) {
                           w={pileW}
                           h={pileH}
                           fs={Math.round(pileH * 0.42)}
-                          outline={isPicked}
-                          style={{ position: 'absolute', left: 0, top: (ids.length - 1 - i) * off, zIndex: i }}
+                          style={{ position: 'absolute', left: 0, top: (ids.length - 1 - i) * off - (isPicked ? 4 : 0), zIndex: i, transition: 'top .18s cubic-bezier(.3,.7,.3,1)' }}
                         />
                       );
                     })}
+                    {picked > 0 && <Tick />}
                   </div>
                 );
               })}

@@ -252,7 +252,7 @@ button { font-family: inherit; color: inherit; }
 .seg.pieces button { height: 48px; }
 .setRow { display: flex; gap: 10px; }
 .chunk { display: flex; gap: 10px; border-radius: 10px; }
-.chunk.picked { outline: 3px solid #1A1A1A; outline-offset: 5px; }
+.chunk.picked { position: relative; } /* picked = Tick + lift, see PICKED at the end */
 .setsGrid .setRow + .setRow { margin-top: 0; }
 .lock { position: absolute; right: 8px; width: 20px; height: 20px; border-radius: 10px; background: #A9A9A4; display: flex; align-items: center; justify-content: center; }
 
@@ -570,8 +570,6 @@ button { font-family: inherit; color: inherit; }
 .leaving .sheetBack { animation: fadeOut .26s ease-in forwards; }
 @keyframes sheetDown { to { transform: translateY(100%); } }
 @keyframes fadeOut { to { opacity: 0; } }
-.chunk.picked { transform: translateY(-4px); }
-.chunk { transition: transform .18s cubic-bezier(.3,.7,.3,1); }
 .wide { transition: background-color .18s, color .18s; }
 @media (prefers-reduced-motion: reduce) { .pickCard, .sheet, .sheetBack, .leaving .sheet, .leaving .sheetBack { animation: none; } }
 /* Card popup: the dim fades in while the card lifts out of the hand; the choices follow, one after another. */
@@ -585,3 +583,13 @@ button { font-family: inherit; color: inherit; }
 .popup > .link { animation-delay: .26s; }
 @keyframes popIn { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .dim.full, .popup .question, .popup .tiles > *, .popup > .link { animation: none; } }
+
+/* PICKED (Adam picked option C): a yellow check badge at the top-right corner and a small lift. Replaces the
+   black outline on picked sets, cards and bills. `translate` (not transform) so stack tilts stay as they are. */
+.isPicked, .chunk.picked { translate: 0 -4px; }
+.slot, .chunk, [data-hand] { transition: translate .18s cubic-bezier(.3,.7,.3,1); }
+.stackCol .slot { transition: margin-top .34s cubic-bezier(.2,.8,.3,1), transform .34s cubic-bezier(.2,.8,.3,1), translate .18s cubic-bezier(.3,.7,.3,1); }
+.tick { position: absolute; top: -9px; right: -9px; width: 26px; height: 26px; border-radius: 50%; background: #F5E12E; border: 1.5px solid #1A1A1A; box-shadow: 2px 2px 0 #1A1A1A; display: flex; align-items: center; justify-content: center; z-index: 20; pointer-events: none; animation: tickIn .22s cubic-bezier(.3,.7,.3,1.4) backwards; }
+.chunk.picked > .tick { top: -12px; right: -12px; }
+@keyframes tickIn { from { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .tick { animation: none; } .isPicked, .chunk.picked { transition: none; } }
