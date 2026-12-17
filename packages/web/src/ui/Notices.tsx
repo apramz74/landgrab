@@ -11,6 +11,8 @@ interface Item {
   by: Seat;
   text: string;
   vis: ReactNode;
+  /** Just Say No gets the loud version: blue card with a shake. */
+  loud?: boolean;
 }
 
 const SHOW_MS = 3200;
@@ -64,7 +66,7 @@ export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => S
         vis: e.cardIds.length ? fan(e.cardIds) : null,
       });
     } else if (e.type === 'justSayNo') {
-      out.push({ by: seatOf(e.playerId), text: `${Nm(e.playerId)} said no!`, vis: <Ph name="justSayNo" size={34} color="#D7262E" /> });
+      out.push({ by: seatOf(e.playerId), loud: true, text: `${Nm(e.playerId)} said no!`, vis: <Ph name="justSayNo" size={34} color="#D7262E" /> });
     }
   }
   return out;
@@ -124,7 +126,7 @@ export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice 
             else slots.current.delete(n.id);
           }}
         >
-          <div className="notice" onClick={() => dismiss(n.id)}>
+          <div className={n.loud ? 'notice loud' : 'notice'} onClick={() => dismiss(n.id)}>
             <div className="pc">
               <PieceIcon piece={n.by.piece} size={22} />
             </div>
