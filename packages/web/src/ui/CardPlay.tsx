@@ -162,7 +162,8 @@ export function CardPlay({ cardId, view, legal, act, pick, close, zoomW }: CardP
   const controlsH = popupControlsH(tiles.length, !!question);
 
   return (
-    <div className="popup" onClick={close}>
+    <div className="popup" data-peek onClick={close}>
+      <div className="grab onDark" />
       <div onClick={(e) => e.stopPropagation()} className="zoom">
         <HandCard id={cardId} w={zoomW(controlsH)} />
       </div>

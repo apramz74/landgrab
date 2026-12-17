@@ -23,6 +23,7 @@ import { HandCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
 import { WinnerModal } from './Winner';
 import { setMusicWanted } from '../game/music';
+import { Peek } from './Peek';
 import { Sheet } from './Sheet';
 import { Pips, Tray } from './Tray';
 import { useCardFlight } from './flight';
@@ -168,6 +169,8 @@ export function Game({ t }: { t: Table }) {
     const t = setTimeout(clearVoiceError, 4000);
     return () => clearTimeout(t);
   }, [voiceError, clearVoiceError]);
+  // The action screen currently swiped down to peek at the board, by its key (see `peek` below).
+  const [tuckedKey, setTuckedKey] = useState<string | null>(null);
   const [laterPlace, setLaterPlace] = useState<Set<CardId>>(new Set());
   // The zoomed card shrinks on short screens so the popup's buttons always fit.
   const boardRef = useRef<HTMLDivElement>(null);
@@ -354,6 +357,9 @@ export function Game({ t }: { t: Table }) {
 
   // ---------- overlays, most urgent first ----------
   let overlay: React.ReactNode = null;
+  // Action screens can be swiped down to peek at the board (Adam): what the tucked bar says, its button,
+  // and a key so a new action always opens in full.
+  let peek: { key: string; bar: React.ReactNode; action: string } | null = null;
   let dim: 'none' | 'light' | 'dark' = 'none';
   // Card popups cover the whole screen, hand included, so they always have room.
   let full = false;
@@ -373,10 +379,21 @@ export function Game({ t }: { t: Table }) {
       />
     );
   } else if (discarding) {
+    peek = { key: `discard${view.turnNumber}`, bar: <span>Discard {discardNeed} to end your turn</span>, action: 'Discard' };
     overlay = <DiscardSheet key={view.turnNumber} hand={view.hand} need={discardNeed} onDiscard={(cardIds) => act({ type: 'discard', cardIds })} />;
   } else if (askAccept) {
     const iAmActor = pending!.actor === YOU;
     const other = iAmActor ? seatOf(askAccept.targetId ?? pending!.targets.find((t) => t.waitingOn === 'actor')!.playerId) : seatOf(pending!.actor);
+    peek = {
+      key: `jsn${pending!.actor}${pending!.cardIds.join()}${iAmActor ? 'a' : ''}`,
+      bar: (
+        <>
+          <PieceIcon piece={other.piece} size={17} />
+          <span>{iAmActor ? `${other.name} said no` : `${other.name}: ${cardName(pending!.cardIds[0]!)}`}</span>
+        </>
+      ),
+      action: 'Answer',
+    };
     overlay = (
       <SayNoModal
         seat={other}
@@ -389,11 +406,24 @@ export function Game({ t }: { t: Table }) {
     const payable = payableCards(me);
     const total = [...sel].reduce((n, c) => n + card(c).value, 0);
     const enough = total >= owe || (sel.size === payable.length && payable.length > 0);
+    peek = {
+      key: `pay${pending!.actor}${pending!.cardIds.join()}`,
+      bar: (
+        <>
+          <PieceIcon piece={seatOf(pending!.actor).piece} size={17} />
+          <span>
+            <b>{nameOf(pending!.actor)}</b> charges you <Money v={owe} />
+          </span>
+        </>
+      ),
+      action: 'Pay',
+    };
     overlay = (
       <Sheet
         view={view}
         seats={seats}
         playerId={YOU}
+        peekable
         modeBar={
           <>
             <PieceIcon piece={seatOf(pending!.actor).piece} size={15} color="#fff" fill="#1A1A1A" />
@@ -432,8 +462,10 @@ export function Game({ t }: { t: Table }) {
     const mine = places.filter((p) => p.cardId === cardId);
     const choices = groupPlacements(mine, (id) => me.sets.find((s) => s.id === id));
     full = true;
+    peek = { key: `place${cardId}`, bar: <span>Place your new {cardName(cardId)}</span>, action: 'Place' };
     overlay = (
-      <div className="popup">
+      <div className="popup" data-peek>
+        <div className="grab onDark" />
         <div className="zoom">
           <HandCard id={cardId} w={zoomW(popupControlsH(choices.length, true))} />
         </div>
@@ -452,6 +484,7 @@ export function Game({ t }: { t: Table }) {
     );
   } else if (mode.kind === 'card') {
     full = true;
+    peek = { key: `card${mode.cardId}`, bar: <span>{cardName(mode.cardId)}</span>, action: 'Back' };
     overlay = (
       <CardPlay
         cardId={mode.cardId}
@@ -509,6 +542,7 @@ export function Game({ t }: { t: Table }) {
       />
     );
   } else if (mode.kind === 'steal') {
+    peek = { key: `steal${mode.cardId}`, bar: <span>{cardName(mode.cardId)}</span>, action: 'Back' };
     overlay = stealSheet(mode);
   }
 
@@ -528,6 +562,7 @@ export function Game({ t }: { t: Table }) {
           onSwitch={() => undefined}
           canSwitchTo={(id) => id === YOU}
           onClose={cancel}
+          peekable
           modeBar={<b>Forced deal</b>}
           selectable={(c) => gives.has(c)}
           selected={sel}
@@ -593,6 +628,7 @@ export function Game({ t }: { t: Table }) {
         }}
         canSwitchTo={(id) => eligible.has(id)}
         onClose={cancel}
+        peekable
         modeBar={<b>{cardName(m.cardId)}</b>}
         selectable={selectable}
         selected={kind === 'dealBreaker' ? undefined : sel}
@@ -604,7 +640,12 @@ export function Game({ t }: { t: Table }) {
     );
   }
 
+  const tucked = !!peek && tuckedKey === peek.key;
+  // While peeking, the board is just for looking: a tap mustn't open something that replaces the action.
+  const looking = tucked;
+
   const onCard = (id: CardId) => {
+    if (looking) return;
     // Off your turn the hand is just for looking (Adam: tapping does nothing).
     if (!myTurn || discarding) return;
     const c = card(id);
@@ -633,8 +674,8 @@ export function Game({ t }: { t: Table }) {
                     seat={seatOf(p.id)}
                     cw={cw}
                     canFlip={p.id === YOU ? (id) => card(id).kind === 'wild' && legal.some((i) => i.type === 'rearrange' && i.cardId === id) : undefined}
-                    onFlip={(id) => setMode({ kind: 'rearrange', cardId: id })}
-                    onView={(id, color) => setMode({ kind: 'view', cardId: id, color })}
+                    onFlip={(id) => !looking && setMode({ kind: 'rearrange', cardId: id })}
+                    onView={(id, color) => !looking && setMode({ kind: 'view', cardId: id, color })}
                     hidden={p.id === YOU ? flight.hidden : undefined}
                     settling={p.id === YOU ? flight.settling : undefined}
                   />
@@ -649,7 +690,7 @@ export function Game({ t }: { t: Table }) {
                 seat={seatOf(p.id)}
                 turn={p.id === view.currentPlayer}
                 deciding={deciding.has(p.id)}
-                onTap={() => setMode({ kind: 'detail', playerId: p.id })}
+                onTap={() => !looking && setMode({ kind: 'detail', playerId: p.id })}
               />
             ))
           )}
@@ -672,8 +713,14 @@ export function Game({ t }: { t: Table }) {
         ghost={mode.kind === 'card' || mode.kind === 'pick' ? mode.cardId : null}
         picker={picker}
       />
-      {full && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
-      {overlay}
+      {full && !tucked && <div className="dim full" style={{ zIndex: 7 }} onClick={() => (mode.kind === 'card' ? setMode(IDLE) : undefined)} />}
+      {peek ? (
+        <Peek tucked={tucked} setTucked={(on) => setTuckedKey(on ? peek!.key : null)} bar={peek.bar} action={peek.action}>
+          {overlay}
+        </Peek>
+      ) : (
+        overlay
+      )}
       {flight.layer}
       <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
       {t.online && t.online.link !== 'open' ? (

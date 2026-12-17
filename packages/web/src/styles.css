@@ -190,12 +190,10 @@ button { font-family: inherit; color: inherit; }
   z-index: 21; background: #fff; border-radius: 14px 14px 0 0;
   display: flex; flex-direction: column; overflow: hidden;
   animation: up .22s ease-out;
+  transition: transform .18s ease-out;
 }
 @keyframes up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 .sheetHead { padding: 8px 16px 10px; border-bottom: 1px solid #E2E4E2; }
-.sheetTuck { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 14px 14px 0 0; padding-top: 8px; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 0 #6B6B66; cursor: pointer; touch-action: none; animation: up .2s ease-out; }
-.sheetTuck .modeBar { margin-top: 2px; }
-.sheetTuck .sheetTitle { padding: 4px 16px 14px; }
 .grab { width: 36px; height: 4px; border-radius: 2px; background: #D2D6D8; margin: 0 auto 8px; }
 .sheetTitle { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .x { margin-left: auto; width: 30px; height: 30px; border-radius: 15px; background: #EEF0EE; border: 0; font-size: 16px; font-weight: 700; }
@@ -498,3 +496,34 @@ button { font-family: inherit; color: inherit; }
 @keyframes pipPop { 0% { transform: scale(2.3); box-shadow: 0 0 0 3px #F5E12E; } 60% { transform: scale(.85); } 100% { transform: none; box-shadow: 0 0 0 0 #F5E12E; } }
 .settle { animation: settle .24s ease-out; }
 @keyframes settle { from { transform: scale(.94); opacity: .3; } to { transform: none; opacity: 1; } }
+
+/* ---------- peek: swipe an action screen down to look at the board ---------- */
+.peekWrap { display: contents; }
+.peekWrap .sheet, .peekWrap .modal, .peekWrap .popup { translate: 0 var(--peekY, 0px); transition: translate .3s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+.peekWrap .sheetBack, .peekWrap .modalWrap { transition: background-color .3s, opacity .3s; }
+.peekWrap.dragging .sheet, .peekWrap.dragging .modal, .peekWrap.dragging .popup { transition: none; }
+.peekWrap.dragging .sheetBack { opacity: var(--peekFade); transition: none; }
+.peekWrap.dragging .modalWrap { background-color: rgba(26,26,26,calc(.68 * var(--peekFade))); transition: none; }
+.peekWrap.tucked .sheet, .peekWrap.tucked .modal, .peekWrap.tucked .popup { translate: 0 110dvh; pointer-events: none; }
+.peekWrap.tucked .popup { opacity: 0; }
+.peekWrap.tucked .sheetBack { opacity: 0; pointer-events: none; }
+.peekWrap.tucked .modalWrap { background-color: transparent; pointer-events: none; }
+[data-peek] { touch-action: none; }
+.popup[data-peek] .grab, .modal .grab { flex: none; }
+.grab.onDark { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 50%; margin: 0 0 0 -18px; background: rgba(255,255,255,.55); }
+.modal .grab { margin: -12px auto 6px; }
+.peekHead { margin: -10px -16px 0; padding: 10px 16px 0; }
+.peekBar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 25;
+  background: #fff; border-top: 1.5px solid #1A1A1A; border-radius: 14px 14px 0 0;
+  box-shadow: 0 -4px 0 rgba(26,26,26,.12);
+  padding: 8px 12px calc(env(safe-area-inset-bottom) + 12px) 16px; cursor: pointer;
+  animation: peekIn .28s cubic-bezier(.2,.8,.2,1); transition: transform .2s ease-out;
+}
+@keyframes peekIn { from { transform: translateY(100%); } to { transform: none; } }
+.peekRow { display: flex; align-items: center; gap: 12px; }
+.peekTxt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.peekTxt > span { overflow: hidden; text-overflow: ellipsis; }
+.peekTxt b { font-weight: 800; }
+.peekBtn { flex: none; background: #1A1A1A; color: #fff; border-radius: 6px; padding: 10px 14px; font-weight: 800; letter-spacing: .12em; font-size: 13px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px; }
+.peekBtn::before { content: ''; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 6px solid #fff; }

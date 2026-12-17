@@ -16,30 +16,32 @@ export function DiscardSheet({ hand, need, onDiscard }: { hand: CardId[]; need: 
       <div className="sheetBack" />
       <div className="sheet">
         <div className="sheetBody" style={{ paddingTop: 10 }}>
-          <div className="grab" />
-          <div className="toss">
-            <div className="txt">
-              <h2>TOO MANY</h2>
-              <p>
-                Discard {need} to end your turn
-              </p>
-            </div>
-            <div className="slots">
-              {Array.from({ length: need }, (_, i) => {
-                const id = picked[i];
-                return id ? (
-                  <div key={id} className="tossed" style={{ transform: `rotate(${i % 2 ? 2 : -3}deg)` }} onClick={() => setPicked(picked.filter((x) => x !== id))}>
-                    <HandCard id={id} w={slotW} />
-                    <span className="unpick" aria-label="Put back">
-                      <svg width="10" height="10" viewBox="0 0 10 10" stroke="#fff" strokeWidth="1.8" strokeLinecap="round">
-                        <path d="M2 2l6 6M8 2l-6 6" />
-                      </svg>
-                    </span>
-                  </div>
-                ) : (
-                  <div key={`e${i}`} className="slotEmpty" style={{ width: slotW, height: slotH }} />
-                );
-              })}
+          <div data-peek className="peekHead">
+            <div className="grab" />
+            <div className="toss">
+              <div className="txt">
+                <h2>TOO MANY</h2>
+                <p>
+                  Discard {need} to end your turn
+                </p>
+              </div>
+              <div className="slots">
+                {Array.from({ length: need }, (_, i) => {
+                  const id = picked[i];
+                  return id ? (
+                    <div key={id} className="tossed" style={{ transform: `rotate(${i % 2 ? 2 : -3}deg)` }} onClick={() => setPicked(picked.filter((x) => x !== id))}>
+                      <HandCard id={id} w={slotW} />
+                      <span className="unpick" aria-label="Put back">
+                        <svg width="10" height="10" viewBox="0 0 10 10" stroke="#fff" strokeWidth="1.8" strokeLinecap="round">
+                          <path d="M2 2l6 6M8 2l-6 6" />
+                        </svg>
+                      </span>
+                    </div>
+                  ) : (
+                    <div key={`e${i}`} className="slotEmpty" style={{ width: slotW, height: slotH }} />
+                  );
+                })}
+              </div>
             </div>
           </div>
           <div className="label">Keep</div>
