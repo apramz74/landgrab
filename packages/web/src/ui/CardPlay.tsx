@@ -213,8 +213,8 @@ function LiftFromHand({ cardId, zoom }: { cardId: CardId; zoom: React.RefObject<
         // Flicked up out of the hand: a quick snap that overshoots (bigger, tilted the other way, shadow
         // further out, as if it's held higher), then it swings back and settles (Adam: playful, not a glide).
         { transform: `translate(${dx}px, ${dy}px) rotate(4deg) scale(${s})`, boxShadow: '0 0 0 #1A1A1A', easing: 'cubic-bezier(.2,.85,.35,1)' },
-        { transform: 'translate(0, -6px) rotate(-2.5deg) scale(1.07)', boxShadow: '10px 12px 0 #1A1A1A', offset: 0.55, easing: 'cubic-bezier(.4,0,.5,1)' },
-        { transform: 'rotate(1deg) scale(.985)', boxShadow: '5px 5px 0 #1A1A1A', offset: 0.8, easing: 'cubic-bezier(.4,0,.5,1)' },
+        { transform: 'translate(0, -3px) rotate(-1.2deg) scale(1.035)', boxShadow: '8px 9px 0 #1A1A1A', offset: 0.55, easing: 'cubic-bezier(.4,0,.5,1)' },
+        { transform: 'rotate(.4deg) scale(.995)', boxShadow: '5.5px 5.5px 0 #1A1A1A', offset: 0.8, easing: 'cubic-bezier(.4,0,.5,1)' },
         { transform: 'none', boxShadow: '6px 6px 0 #1A1A1A' },
       ],
       { duration: LIFT_MS },

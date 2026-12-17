@@ -583,8 +583,8 @@ button { font-family: inherit; color: inherit; }
 .popup > .link { animation-delay: .34s; }
 /* Choices bounce in (not glide): rise past their spot, a touch big, then settle. */
 @keyframes popIn {
-  0% { transform: translateY(16px) scale(.92); opacity: 0; animation-timing-function: cubic-bezier(.2,.8,.3,1); }
-  55% { transform: translateY(-3px) scale(1.025); opacity: 1; animation-timing-function: cubic-bezier(.4,0,.5,1); }
+  0% { transform: translateY(14px) scale(.95); opacity: 0; animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+  55% { transform: translateY(-1.5px) scale(1.01); opacity: 1; animation-timing-function: cubic-bezier(.4,0,.5,1); }
   100% { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .dim.full, .popup .question, .popup .tiles > *, .popup > .link { animation: none; } }
