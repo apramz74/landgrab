@@ -556,8 +556,6 @@ button { font-family: inherit; color: inherit; }
 .rxBubble .ic svg { width: 16px; height: 16px; }
 .rxTail { position: absolute; top: -6.5px; width: 11px; height: 11px; border-left: 1.5px solid #1A1A1A; border-top: 1.5px solid #1A1A1A; transform: rotate(45deg); box-sizing: border-box; }
 @media (prefers-reduced-motion: reduce) { .rxPill { animation: none; } .rxCool { animation: none; opacity: .15; } }
-/* A bubble in a lower row hangs from its tab on a stem (same color, ink sides). */
-.rxStem { position: absolute; display: none; width: 8px; box-sizing: border-box; border: 1.5px solid #1A1A1A; border-bottom: none; border-radius: 4px 4px 0 0; box-shadow: 2px 0 0 #1A1A1A; }
 
 /* ---------- picking a target: smoother steps ---------- */
 .actChip { position: relative; display: inline-block; width: 24px; height: 33px; flex-shrink: 0; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.9); z-index: 1; }
@@ -580,3 +578,14 @@ button { font-family: inherit; color: inherit; }
 .chunk { transition: transform .18s cubic-bezier(.3,.7,.3,1); }
 .wide { transition: background-color .18s, color .18s; }
 @media (prefers-reduced-motion: reduce) { .pickCard, .sheet, .sheetBack, .leaving .sheet, .leaving .sheetBack { animation: none; } }
+/* Card popup: the dim fades in while the card lifts out of the hand; the choices follow, one after another. */
+.dim.full { animation: fadeIn .22s ease-out; }
+.popup .question, .popup .tiles > *, .popup > .link { animation: popIn .26s cubic-bezier(.3,.7,.3,1) backwards; }
+.popup .question { animation-delay: .1s; }
+.popup .tiles > :nth-child(1) { animation-delay: .12s; }
+.popup .tiles > :nth-child(2) { animation-delay: .17s; }
+.popup .tiles > :nth-child(3) { animation-delay: .22s; }
+.popup .tiles > :nth-child(n+4) { animation-delay: .27s; }
+.popup > .link { animation-delay: .26s; }
+@keyframes popIn { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dim.full, .popup .question, .popup .tiles > *, .popup > .link { animation: none; } }
