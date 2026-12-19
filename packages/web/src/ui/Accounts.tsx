@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext, createContext, useCallback, useRef, type ReactNode } from 'react';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { UserCircle, Lock, Trophy, AppleLogo, GoogleLogo, Scan } from '@phosphor-icons/react';
-import { owned, ranks, thresholds, NAME_MAX, PIECES } from '@landgrab/server';
+import { owned, rewardsFor, ranks, thresholds, NAME_MAX } from '@landgrab/server';
 import { deviceId } from '../game/stats';
 import { loadProfile } from '../game/online';
 import { type Piece } from '../theme';
@@ -237,7 +237,7 @@ function Progress({ points, rank }: { points: number; rank: number }) {
                   <br />
                   {thresholds[i]} pts
                 </div>
-                {i ? 6 : 9} pieces
+                {rewardsFor(i).length} pieces
                 <br />
                 {i ? 'Tab band' : 'Monthly board'}
               </div>
@@ -261,7 +261,7 @@ function Receipt({ counts, points, cpu }: Score) {
   const { open } = useAccount();
   const n = counts.reduce((a, b) => a + b, 0),
     rank = thresholds.filter((t) => points >= t).length - 1;
-  const pieces = owned(rank).slice(9);
+  const pieces = owned(rank).slice(owned().length);
   return (
     <>
       <h1>
@@ -435,9 +435,9 @@ function Tiles({
 }) {
   const { me } = useAccount();
   return (
-    <div className="acGrid">
+    <div className={pieces.length % 5 === 0 ? 'acGrid fiveAcross' : 'acGrid'}>
       {pieces.map((p) => (
-        <button key={p} className={pick === p ? 'ink' : ''} aria-label={p} disabled={locked || taken?.has(p)} onClick={() => select(p)}>
+        <button key={p} className={pick === p ? 'ink' : ''} aria-label={p} aria-pressed={pick === p} disabled={locked || taken?.has(p)} onClick={() => select(p)}>
           <PieceIcon piece={p} size={25} color={pick === p ? 'white' : '#222'} />
           {me?.piece === p && <small>Default</small>}
           {locked && <Lock size={12} weight="fill" />}
@@ -460,71 +460,97 @@ function Collection({ me }: { me: Row }) {
               <Bar points={me.points} rank={i} />
             </>
           )}
-          <Tiles pieces={owned(i).slice(i < 0 ? 0 : owned(i - 1).length)} pick={me.piece} locked={i > me.rank} select={(piece) => update({ piece }, refresh)} />
+          <Tiles pieces={rewardsFor(i)} pick={me.piece} locked={i > me.rank} select={(piece) => update({ piece }, refresh)} />
         </div>
       ))}
     </>
   );
 }
+const signupBonus = rewardsFor(0);
+const iconName = (p: Piece) => p.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+
 export function Picker({ piece, choose, taken, name }: { piece: Piece; choose: (p: Piece) => void; taken?: Set<Piece>; name?: string }) {
   const { me, open, refresh } = useAccount();
   const [pick, set] = useState<Piece>();
   const [save, check] = useState(false);
   const pieces = owned(me?.rank);
-  const more = PIECES.length - pieces.length;
   if (!me)
     return (
       <div className="league">
-        <b>Your piece</b>
-        <Tiles pieces={offline ? owned(0) : pieces} pick={piece} select={choose} taken={taken} />
+        <b>Your icon</b>
+        <Tiles pieces={pieces} pick={piece} select={choose} taken={taken} />
         {!offline && (
-          <div className="locked">
-            <div>
-              {PIECES.slice(9, 15).map((p) => (
-                <PieceIcon key={p} piece={p} size={23} />
-              ))}
-            </div>
-            <b>
-              <Lock /> {more} more pieces
-            </b>
-            <small>9 the moment you sign up. The rest as you climb.</small>
-            <button className="outline" onClick={() => open('signup', { name: name || loadProfile().name, piece })}>
-              Sign up to unlock
-            </button>
-          </div>
+          <button className="iconOffer" onClick={() => open('signup', { name: name || loadProfile().name, piece })}>
+            <span className="offerBadge">
+              <Ph name="hourglass" size={15} color="white" /> Sign-up bonus
+            </span>
+            <span className="offerReward">
+              Unlock {signupBonus.length} icons
+              <span className="offerIcons" aria-hidden="true">
+                {signupBonus.map((p) => (
+                  <PieceIcon key={p} piece={p} size={22} />
+                ))}
+              </span>
+            </span>
+            <span className="offerAction">
+              Sign up <span aria-hidden="true">›</span>
+            </span>
+          </button>
         )}
       </div>
     );
   return (
     <div className="league">
-      Playing as
       <button
-        className="acLine asPlayer"
+        className="iconChoice"
+        aria-haspopup="dialog"
         onClick={() => {
           check(false);
           set(piece);
         }}
       >
-        <Mini row={{ ...me, piece }} />
-        <strong>
-          {name || me.name}
-          <small>
-            {piece} {me.piece === piece ? '· your default' : ''}
-          </small>
-        </strong>
-        Change ›
+        <span className="iconPreview">
+          <PieceIcon piece={piece} size={30} color="white" />
+        </span>
+        <span className="iconLabel">
+          <small>This game</small>
+          {iconName(piece)}
+        </span>
+        <span className="changeIcon">
+          Change icon <span aria-hidden="true">›</span>
+        </span>
       </button>
       {pick && (
         <div className="authShade" onClick={() => set(undefined)}>
-          <section className="accountPage" onClick={(e) => e.stopPropagation()}>
-            <h2>Piece for this game</h2>
-            <Tiles pieces={pieces} pick={pick} select={set} taken={taken} />
-            {!!more && <small>{more} more unlock at higher ranks.</small>}
-            {pick !== me.piece && (
-              <label>
-                <input type="checkbox" checked={save} onChange={(e) => check(e.target.checked)} /> Make {pick} my default
-              </label>
-            )}
+          <section
+            className="accountPage iconSheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Icon for this game"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') set(undefined);
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="acLine">
+              <h2>Icon for this game</h2>
+              <button className="plain" aria-label="Close" autoFocus onClick={() => set(undefined)}>
+                <Ph name="x" size={20} />
+              </button>
+            </div>
+            <Tiles
+              pieces={pieces}
+              pick={pick}
+              select={(p) => {
+                set(p);
+                check(false);
+              }}
+              taken={taken}
+            />
+            <label className="iconDefault">
+              <input type="checkbox" disabled={pick === me.piece} checked={pick === me.piece || save} onChange={(e) => check(e.target.checked)} />
+              {pick === me.piece ? iconName(pick) + ' is your default' : 'Make ' + iconName(pick) + ' my default'}
+            </label>
             <button
               className="lemon"
               disabled={taken?.has(pick)}
@@ -534,7 +560,7 @@ export function Picker({ piece, choose, taken, name }: { piece: Piece; choose: (
                 set(undefined);
               }}
             >
-              Use {pick}
+              <PieceIcon piece={pick} size={22} /> Use {iconName(pick)}
             </button>
           </section>
         </div>
@@ -543,5 +569,5 @@ export function Picker({ piece, choose, taken, name }: { piece: Piece; choose: (
   );
 }
 export function initialPiece(p: Piece) {
-  return offline || owned().includes(p) ? p : 'boat';
+  return owned().includes(p) ? p : 'boat';
 }

@@ -95,15 +95,15 @@ export const PIECES = [
   'boot',
   'boat',
   'horse',
-  'train',
-  'plane',
-  'anchor',
-  'piggyBank',
   'rocket',
   'tractor',
   'avocado',
   'umbrella',
   'fish',
+  'train',
+  'plane',
+  'anchor',
+  'piggyBank',
   'cactus',
   'bird',
   'key',
@@ -129,7 +129,10 @@ export const PIECES = [
 ] as const;
 export const ranks = ['Renter', 'Landlord', 'Tycoon', 'Capitalist'];
 export const thresholds = [0, 60, 200, 400];
-export const owned = (rank = -1) => PIECES.slice(0, rank < 0 ? 9 : 18 + rank * 6);
+// Cumulative access in catalog order: starter, sign-up, Landlord, Tycoon, Capitalist.
+const unlockEnds = [5, 10, 20, 28, PIECES.length] as const;
+export const owned = (rank = -1) => PIECES.slice(0, unlockEnds[rank + 1] ?? unlockEnds[0]);
+export const rewardsFor = (rank: number) => PIECES.slice(rank < 0 ? 0 : unlockEnds[rank], unlockEnds[rank + 1]);
 
 /** Old piece names that were replaced (lighthouse became avocado, 2026-12-15). */
 export const renamedPiece = (p: string): string => (p === 'lighthouse' ? 'avocado' : p);

@@ -318,6 +318,9 @@ body .league.authShade,
   gap: 9px 6px;
   margin: 12px 0;
 }
+.acGrid.fiveAcross {
+  grid-template-columns: repeat(5, 1fr);
+}
 .acGrid button {
   position: relative;
   aspect-ratio: 1;
@@ -339,28 +342,134 @@ body .league.authShade,
   bottom: 1px;
   right: 1px;
 }
-.locked {
-  border: 2px dashed #94999a;
-  border-radius: 12px;
-  padding: 11px;
-  text-align: center;
-  display: grid;
-  gap: 5px;
-  justify-items: center;
-}
-.locked div {
-  display: flex;
-  gap: 12px;
-  opacity: 0.25;
-}
-.locked button {
-  font-size: 12px;
-  padding: 6px 12px;
-}
-.league .asPlayer {
+.league .iconOffer {
+  position: relative;
   width: 100%;
-  padding: 14px;
-  margin-top: 6px;
+  margin-top: 24px;
+  padding: 17px 0 10px;
+  background: #ffed8c;
+  text-align: left;
+  gap: 0;
+}
+.offerBadge {
+  position: absolute;
+  top: -12px;
+  left: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  transform: rotate(-3deg);
+  color: white;
+  background: #ce2935;
+  border: 1.5px solid #191919;
+  border-radius: 5px;
+  font-size: 11px;
+  letter-spacing: 0.09em;
+}
+.offerReward {
+  flex: 1;
+  padding-inline: 14px;
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: 0.015em;
+}
+.offerIcons {
+  display: flex;
+  gap: 9px;
+  margin-top: 7px;
+}
+.offerAction,
+.changeIcon {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+.offerAction span, .changeIcon span {
+  font-size: 20px;
+  line-height: 1;
+}
+@media (max-height: 740px) {
+  .setup:has(.iconOffer) {
+    gap: 14px;
+    padding-block: calc(env(safe-area-inset-top) + 18px) 16px;
+  }
+}
+.offerAction {
+  align-self: stretch;
+  padding-inline: clamp(10px, 4vw, 22px);
+  border-left: 2px dashed #191919;
+}
+.league .iconChoice {
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.iconPreview {
+  display: grid;
+  place-items: center;
+  background: #191919;
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  flex: none;
+}
+.iconLabel {
+  flex: 1;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.iconLabel small,
+.changeIcon {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+.iconLabel small {
+  font-weight: 600;
+  color: #565654;
+}
+.iconSheet .acGrid {
+  margin: 0;
+}
+.iconSheet .plain {
+  width: 40px;
+  height: 40px;
+}
+.iconDefault {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.iconDefault input {
+  accent-color: #191919;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+@media (max-width: 370px) {
+  .offerIcons {
+    gap: 5px;
+  }
+  .offerReward {
+    font-size: 16px;
+    padding-inline: 10px;
+  }
+  .offerAction {
+    font-size: 12px;
+  }
+  .league .iconChoice {
+    gap: 8px;
+    padding: 8px;
+  }
+  .changeIcon,
+  .iconLabel small {
+    font-size: 11px;
+  }
 }
 .standings {
   overflow: auto;
