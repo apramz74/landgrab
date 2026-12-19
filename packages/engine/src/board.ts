@@ -2,7 +2,7 @@
 // Functions that take a GameState or PlayerState may mutate it: apply() works on a copy.
 
 import { COLOR_DEFS, HOTEL_BONUS, HOUSE_BONUS, canBeColor, card, cardValue, isAnyWild } from './cards';
-import type { CardId, Color, GameConfig, GameState, PlayerId, PlayerState, PropertySet, SetId } from './types';
+import type { CardId, Color, GameConfig, GameEvent, GameState, PlayerId, PlayerState, PropertySet, SetId } from './types';
 
 export class RuleViolation extends Error {
   constructor(
@@ -140,6 +140,44 @@ export function canPlace(player: PlayerState, cardId: CardId): boolean {
   return player.sets.some((s) => hasRealProperty(s) && s.cards.length < setSize(s.color));
 }
 
+/**
+ * A multicolor wild can never sit on the table by itself. After every move, any multicolor wild
+ * that lost its last real property (or arrived where its owner has none) and has no set it can
+ * join goes to the discard pile.
+ */
+export function discardStrandedWilds(state: GameState, ev: GameEvent[]): void {
+  for (const player of state.players) {
+    const gone = player.toPlace.filter((c) => isAnyWild(c) && !canPlace(player, c));
+    if (!gone.length) continue;
+    player.toPlace = player.toPlace.filter((c) => !gone.includes(c));
+    state.discardPile.push(...gone);
+    ev.push({ type: 'wildDiscarded', playerId: player.id, cardIds: gone });
+  }
+}
+
+/**
+ * Which multicolor wilds this player would lose to the discard pile if `remove` left their side of
+ * the table and `receive` arrived. The UI uses it to warn before a payment or a deal.
+ */
+export function wildsLostIf(
+  player: Pick<PlayerState, 'sets' | 'bank' | 'looseBuildings' | 'toPlace'>,
+  remove: readonly CardId[],
+  receive: readonly CardId[] = [],
+): CardId[] {
+  const p = clone(player) as PlayerState;
+  const scratch = { nextSetNumber: 0 } as GameState;
+  for (const c of remove) {
+    if (p.toPlace.includes(c)) p.toPlace = p.toPlace.filter((x) => x !== c);
+    else if (p.sets.some((s) => s.cards.includes(c) || s.house === c || s.hotel === c) || p.bank.includes(c) || p.looseBuildings.includes(c)) takeFromTable(p, c);
+  }
+  for (const c of receive) {
+    const def = card(c);
+    if (def.kind === 'property') placeProperty(scratch, p, c, def.color, undefined);
+    else if (def.kind === 'wild') p.toPlace.push(c);
+  }
+  return p.toPlace.filter((c) => isAnyWild(c) && !canPlace(p, c));
+}
+
 /** Takes a property card out of whichever of the player's sets holds it. */
 export function removeProperty(player: PlayerState, cardId: CardId): void {
   const set = player.sets.find((s) => s.cards.includes(cardId));
@@ -156,7 +194,8 @@ export function removeProperty(player: PlayerState, cardId: CardId): void {
  */
 export function tidyBuildings(player: PlayerState): void {
   // A multicolor wild needs a real property in its set. If the last one leaves, the wilds
-  // go back to their owner to place again (see canPlace) and the set is gone.
+  // go back to their owner to place again (see canPlace) and the set is gone; any with
+  // nowhere to go are discarded at the end of the move (discardStrandedWilds).
   for (const set of player.sets) {
     if (set.cards.length > 0 && !hasRealProperty(set)) {
       player.toPlace.push(...set.cards);

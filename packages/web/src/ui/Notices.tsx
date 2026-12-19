@@ -19,6 +19,8 @@ interface Item {
 
 const SHOW_MS = 3200;
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 function fan(ids: string[]) {
   return (
     <div className="vis" style={{ marginRight: 4 }}>
@@ -66,6 +68,13 @@ export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => S
         by: seatOf(e.from),
         text: e.cardIds.length === 0 ? `${Nm(e.from)} had nothing to pay.` : `${Nm(e.from)} paid ${nm(e.to)}.`,
         vis: e.cardIds.length ? fan(e.cardIds) : null,
+      });
+    } else if (e.type === 'wildDiscarded') {
+      const n = e.cardIds.length;
+      out.push({
+        by: seatOf(e.playerId),
+        text: `${cap(whose(e.playerId))}lone Wild Card${n === 1 ? ' was' : 's were'} discarded.`,
+        vis: fan(e.cardIds),
       });
     } else if (e.type === 'justSayNo') {
       out.push({

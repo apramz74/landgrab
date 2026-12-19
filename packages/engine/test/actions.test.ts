@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { apply } from '../src';
 import { p, rejects, run, table } from './helpers';
 
 const debt = { type: 'debtCollector', cardId: 'act-debtCollector-1', targetId: 'b' } as const;
@@ -179,13 +180,41 @@ describe('Sly Deal', () => {
     expect(p(s, 'a').sets[0]).toMatchObject({ color: 'green', cards: ['prop-green-1', 'wild-any-1'] });
   });
 
-  it('taking the anchor unplaces the multicolor wild left behind', () => {
+  it('taking the anchor discards the multicolor wild left behind', () => {
+    const r = apply(
+      table([{ hand: ['act-slyDeal-1'] }, { sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] }]),
+      'a',
+      { type: 'slyDeal', cardId: 'act-slyDeal-1', takeCardId: 'prop-red-1' },
+    );
+    if (!r.ok) throw new Error(r.error.message);
+    const s = r.state;
+    expect(p(s, 'b').sets).toEqual([]);
+    expect(p(s, 'b').toPlace).toEqual([]);
+    expect(s.discardPile).toContain('wild-any-1');
+    expect(r.events).toContainEqual({ type: 'wildDiscarded', playerId: 'b', cardIds: ['wild-any-1'] });
+  });
+
+  it('a multicolor wild taken by a player with no set for it is discarded', () => {
     const s = run(
       table([{ hand: ['act-slyDeal-1'] }, { sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] }]),
+      ['a', { type: 'slyDeal', cardId: 'act-slyDeal-1', takeCardId: 'wild-any-1' }],
+    );
+    expect(p(s, 'a').toPlace).toEqual([]);
+    expect(p(s, 'a').sets).toEqual([]);
+    expect(s.discardPile).toContain('wild-any-1');
+  });
+
+  it('a lone wild left behind keeps its place if another set can take it', () => {
+    const s = run(
+      table([
+        { hand: ['act-slyDeal-1'] },
+        { sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }, { color: 'green', cards: ['prop-green-1'] }] },
+      ]),
       ['a', { type: 'slyDeal', cardId: 'act-slyDeal-1', takeCardId: 'prop-red-1' }],
     );
-    expect(p(s, 'b').sets).toEqual([]);
+    // b still has a green set, so the wild waits to be placed there instead of being discarded.
     expect(p(s, 'b').toPlace).toEqual(['wild-any-1']);
+    expect(s.discardPile).not.toContain('wild-any-1');
   });
 });
 

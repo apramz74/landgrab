@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply } from '../src';
+import { apply, wildsLostIf } from '../src';
 import { p, rejects, run, table } from './helpers';
 
 const redSet = { color: 'red' as const, cards: ['prop-red-1', 'prop-red-2'] }; // rent 3
@@ -114,19 +114,14 @@ describe('paying', () => {
     run(s, ['b', { type: 'pay', cardIds: ['money-1-1', 'prop-red-1'] }]);
   });
 
-  it('paying away the anchor leaves the multicolor wild unplaced until a new anchor', () => {
+  it('paying away the anchor discards the multicolor wild left on its own', () => {
     let s = owe5({ bank: ['money-5-1'], sets: [{ color: 'red', cards: ['prop-red-1', 'wild-any-1'] }] });
+    expect(wildsLostIf(p(s, 'b'), ['prop-red-1'])).toEqual(['wild-any-1']);
+    expect(wildsLostIf(p(s, 'b'), ['money-5-1'])).toEqual([]);
     s = run(s, ['b', { type: 'pay', cardIds: ['prop-red-1', 'money-5-1'] }]);
     expect(p(s, 'b').sets).toEqual([]);
-    expect(p(s, 'b').toPlace).toEqual(['wild-any-1']);
-    s = run(s, ['a', { type: 'endTurn' }]);
-    // b has nowhere to put it, so it does not block the turn.
-    s.players[1]!.hand.push('prop-green-1');
-    s.drawPile = s.drawPile.filter((c) => c !== 'prop-green-1');
-    s = run(s, ['b', { type: 'playProperty', cardId: 'prop-green-1', color: 'green' }]);
-    rejects(s, 'b', { type: 'endTurn' }, 'place_first');
-    s = run(s, ['b', { type: 'placeReceived', cardId: 'wild-any-1', color: 'green' }]);
-    expect(p(s, 'b').sets[0]!.cards).toEqual(['prop-green-1', 'wild-any-1']);
+    expect(p(s, 'b').toPlace).toEqual([]);
+    expect(s.discardPile).toContain('wild-any-1');
   });
 
   it('a paid wild waits for its receiver to place it', () => {

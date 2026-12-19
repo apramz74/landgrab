@@ -88,7 +88,8 @@ export interface PlayerState {
   /**
    * Wilds this player owns but has not placed: received by payment or a deal, or multicolor wilds
    * whose set lost its last real property. A multicolor wild can only be placed in a set with a
-   * real property, so it may wait here until one exists. Unplaced cards don't count toward sets.
+   * real property; one with nowhere to go is discarded at the end of the move (discardStrandedWilds).
+   * Unplaced cards don't count toward sets.
    */
   toPlace: CardId[];
 }
@@ -200,6 +201,8 @@ export type GameEvent =
   | { type: 'propertyMoved'; from: PlayerId; to: PlayerId; cardIds: CardId[] }
   | { type: 'placed'; playerId: PlayerId; cardId: CardId; setId: SetId }
   | { type: 'discarded'; playerId: PlayerId; cardIds: CardId[] }
+  /** Multicolor wilds left with no real property: they never stay on the table alone. */
+  | { type: 'wildDiscarded'; playerId: PlayerId; cardIds: CardId[] }
   | { type: 'turnEnded'; playerId: PlayerId }
   | { type: 'gameWon'; playerId: PlayerId };
 

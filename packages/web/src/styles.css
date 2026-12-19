@@ -293,6 +293,8 @@ button { font-family: inherit; color: inherit; }
 }
 @keyframes noStamp { from { transform: scale(1.6) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.wildWarn { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px; background: #FFF3D6; border: 1.5px solid #1A1A1A; border-radius: 10px; font-size: 13px; line-height: 1.3; }
+.wildWarn b { color: #D7262E; }
 .payBar { display: flex; align-items: center; gap: 16px; }
 .payBar .subtotal { font-size: 26px; font-weight: 800; min-width: 52px; }
 .payBar .wide { flex: 1; width: auto; }

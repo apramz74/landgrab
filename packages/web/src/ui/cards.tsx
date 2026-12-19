@@ -290,7 +290,7 @@ export function HandCard({ id, w = 81, faded, onClick, style, asColor, showRent 
           <Band bg={RAINBOW} color={INK} h={headerH(w)} fs={lfs} style={{ borderBottom: `1.5px solid ${INK}` }} />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: fs * 0.4, padding: '0 6px', textAlign: 'center' }}>
             <div style={{ fontSize: fs, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', lineHeight: 1.1 }}>Property<br />wild card</div>
-            {w >= 110 && !plain && <div style={{ fontSize: Math.round(w * 0.075), color: '#55554F', lineHeight: 1.25 }}>Counts as any color. Joins a set that already has a property.</div>}
+            {w >= 110 && !plain && <div style={{ fontSize: Math.round(w * 0.075), color: '#55554F', lineHeight: 1.25 }}>Any color. Must sit with a property: left alone, it's discarded.</div>}
           </div>
           <Band bg={RAINBOW} color={INK} h={headerH(w)} fs={lfs} style={{ borderTop: `1.5px solid ${INK}` }} />
         </>
