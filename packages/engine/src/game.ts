@@ -5,6 +5,7 @@ import {
   canPlace,
   clone,
   check,
+  discardStrandedWilds,
   currentPlayer,
   fail,
   findProperty,
@@ -122,6 +123,7 @@ export function apply(state: GameState, playerId: PlayerId, intent: Intent): App
   const events: GameEvent[] = [];
   try {
     handle(next, playerId, intent, events);
+    discardStrandedWilds(next, events);
   } catch (e) {
     if (e instanceof RuleViolation) return { ok: false, error: { code: e.code, message: e.message } };
     throw e;

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   card,
+  colorsOf,
   legalIntents,
   payableCards,
+  wildsLostIf,
   viewFor,
   type CardId,
   type CpuLevel,
@@ -20,7 +22,7 @@ import type { Link } from '../game/online';
 import { PlayerRow, Dots, MicIcon, Rail, Spotlight } from './Board';
 import type { VoiceSnapshot } from '../game/voice';
 import { CardPlay, SetButton, popupControlsH } from './CardPlay';
-import { HandCard, Money, PieceIcon, Ph, cardName } from './cards';
+import { HandCard, MiniCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
 import { WinnerModal } from './Winner';
 import { setMusicWanted } from '../game/music';
@@ -483,6 +485,8 @@ export function Game({ t }: { t: Table }) {
           })
         }
         footer={
+          <>
+          <WildWarning ids={wildsLostIf(me, [...sel])} />
           <div className="payBar">
             <span className="subtotal">
               <Money v={total} />
@@ -491,6 +495,7 @@ export function Game({ t }: { t: Table }) {
               Pay
             </button>
           </div>
+          </>
         }
       />
     );
@@ -605,9 +610,12 @@ export function Game({ t }: { t: Table }) {
           selected={sel}
           onTap={(c) => setSel(new Set([c]))}
           footer={
-            <button className="wide" disabled={sel.size !== 1} onClick={() => act({ type: 'forcedDeal', cardId: m.cardId, takeCardId: m.takeId!, giveCardId: [...sel][0]! })}>
-              Give
-            </button>
+            <>
+              <WildWarning ids={sel.size === 1 ? wildsLostIf(me, [...sel], [m.takeId!]) : []} />
+              <button className="wide" disabled={sel.size !== 1} onClick={() => act({ type: 'forcedDeal', cardId: m.cardId, takeCardId: m.takeId!, giveCardId: [...sel][0]! })}>
+                Give
+              </button>
+            </>
           }
         />
       );
@@ -649,9 +657,12 @@ export function Game({ t }: { t: Table }) {
             Next
           </button>
         ) : (
-          <button className="wide" disabled={!takeId} onClick={() => act({ type: 'slyDeal', cardId: m.cardId, takeCardId: takeId! })}>
-            Take
-          </button>
+          <>
+            <WildWarning ids={takeId ? wildsLostIf(me, [], [takeId]) : []} taking />
+            <button className="wide" disabled={!takeId} onClick={() => act({ type: 'slyDeal', cardId: m.cardId, takeCardId: takeId! })}>
+              Take
+            </button>
+          </>
         );
     }
     return (
@@ -843,3 +854,22 @@ function groupPlacements<T extends { color: import('@landgrab/engine').Color; se
   return out;
 }
 
+
+/**
+ * A multicolor wild never stays on the table alone. Shown above a Pay, Give or Take button when that
+ * choice would leave one of yours with no property to sit with, so it would go to the discard pile.
+ */
+function WildWarning({ ids, taking }: { ids: CardId[]; taking?: boolean }) {
+  if (!ids.length) return null;
+  const one = ids.length === 1;
+  return (
+    <div className="wildWarn" role="alert">
+      <MiniCard id={ids[0]!} color={colorsOf(ids[0]!)[0]!} />
+      <span>
+        {taking
+          ? <>You have no set for this wild card, so it <b>will be discarded</b>.</>
+          : <>{one ? 'Your Property Wild Card' : `Your ${ids.length} Property Wild Cards`} would be left alone, so {one ? 'it' : 'they'} <b>will be discarded</b>.</>}
+      </span>
+    </div>
+  );
+}
