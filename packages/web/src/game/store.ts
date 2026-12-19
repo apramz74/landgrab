@@ -12,6 +12,7 @@ const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica'];
 const SAVE_KEY = 'landgrab.v1';
 
 export interface Seat {
+  rank?: number;
   id: PlayerId;
   name: string;
   piece: Piece;
@@ -139,13 +140,16 @@ export function useGame() {
     return () => clearTimeout(t);
   }, [state, seats, run, settings.speed, cpuLevel]);
 
-  const start = useCallback((s: Settings) => {
-    setSettings(s);
-    setNotice(null);
-    const g = newGame(s);
-    sendStat({ t: 'start', id: g.statId, players: g.seats.length, device: deviceId() });
-    setGame(g);
-  }, [setSettings]);
+  const start = useCallback(
+    (s: Settings) => {
+      setSettings(s);
+      setNotice(null);
+      const g = newGame(s);
+      sendStat({ t: 'start', level: s.cpuLevel, id: g.statId, players: g.seats.length, device: deviceId() });
+      setGame(g);
+    },
+    [setSettings],
+  );
 
   // Usage stats: report the end of a game once. The server ignores repeats (say after a reload).
   const reported = useRef<string | null>(null);

@@ -17,9 +17,16 @@ import { deviceLabel, isDeviceId, parseBeacon, type StatEvent } from './stats';
 import { playerPage, statsPage } from './statsView';
 import { Stats } from './statsStore';
 
-export { Stats };
+import { League, cookie } from './league';
+import { owned } from './protocol';
+export { Stats, League };
+const league = (env: Env) => env.LEAGUE.get(env.LEAGUE.idFromName('global'));
 
 export interface Env {
+  LEAGUE: DurableObjectNamespace<League>;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  APPLE_CLIENT_ID?: string;
   ROOMS: DurableObjectNamespace<Room>;
   ASSETS: Fetcher;
   STATS: DurableObjectNamespace<Stats>;
@@ -80,6 +87,7 @@ function randomCode(): string {
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/account/')) return league(env).fetch(req);
     if (url.pathname === '/stats') {
       const key = url.searchParams.get('key') ?? '';
       if (!env.STATS_KEY || !sameKey(key, env.STATS_KEY)) return new Response('Not found', { status: 404 });
@@ -113,6 +121,10 @@ export default {
         const place = [cf?.city, cf?.region, cf?.country].filter(Boolean).join(', ');
         if (place) e.place = place;
       }
+      if (e.t === 'start' && e.people?.[0] && cookie(req, 'league')) {
+        const account = await league(env).seat(cookie(req, 'league'));
+        if (account) e.people[0].account = account.id;
+      }
       ctx.waitUntil(recordStat(env, e));
       return new Response(null, { status: 204 });
     }
@@ -133,6 +145,7 @@ export default {
       if (!isCode(code)) return new Response('Bad room code', { status: 400 });
       if (m[2]) return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room${m[2]}${url.search}`);
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+      if (req.headers.has('Origin') && req.headers.get('Origin') !== url.origin) return new Response(null, { status: 403 });
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
     }
     if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
@@ -141,6 +154,7 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 interface Attachment {
+  session?: string;
   playerId: string | null;
   /** This connection is in voice chat. */
   voice?: VoiceState;
@@ -188,7 +202,7 @@ export class Room extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: client });
     }
     const playerId = seatForToken(this.room, url.searchParams.get('token'));
-    server.serializeAttachment({ playerId } satisfies Attachment);
+    server.serializeAttachment({ playerId, session: cookie(req, 'league') } satisfies Attachment);
     if (playerId) this.broadcast();
     else this.send(server, snapshotFor(this.room, null, this.online()));
     return new Response(null, { status: 101, webSocket: client });
@@ -235,11 +249,19 @@ export class Room extends DurableObject<Env> {
       if (msg.t === 'join') {
         if (att.playerId) return;
         const token = crypto.randomUUID();
-        const you = join(room, msg.name, msg.piece, token, msg.device);
+        const account = att.session ? await league(this.env).seat(att.session) : null;
+        if ((ws.deserializeAttachment() as Attachment).playerId || ws.readyState !== WebSocket.OPEN) return;
+        const piece = owned(account?.rank).find((p) => p === msg.piece) ?? 'boat';
+        const you = join(room, msg.name, piece, token, msg.device);
+        if (account) {
+          (room.accounts ??= {})[you] = account.id;
+          room.seats.find((s) => s.id === you)!.rank = account.rank;
+        }
         ws.serializeAttachment({ playerId: you } satisfies Attachment);
         this.send(ws, { t: 'welcome', you, token });
       } else {
         if (!att.playerId || !room.seats.some((s) => s.id === att.playerId)) throw new RoomError('notSeated', 'Join the game first.');
+        if (msg.t === 'seat' && !owned(room.seats.find((s) => s.id === att.playerId)?.rank).some((p) => p === msg.piece)) return;
         const out = handle(room, att.playerId, msg);
         for (const id of out.gone ?? []) {
           for (const s of this.socketsOf(id)) {

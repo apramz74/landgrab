@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { PIECE_LIST, type Piece } from '../theme';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useAccount, Picker, initialPiece } from './Accounts';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
 import { setMusicEnabled, useMusicEnabled } from '../game/music';
@@ -35,6 +35,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
 export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = null, onSpeed, onCpuLevel, onDetailed, onNew, onHome, onClose }: { settings: Settings; cpuLevel?: Settings['cpuLevel'] | null; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onCpuLevel?: (l: Settings['cpuLevel']) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
   const music = useMusicEnabled();
+  const { me, open } = useAccount();
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
@@ -107,6 +108,17 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
             Off
           </button>
         </div>
+        {!['single', 'demo'].includes(import.meta.env.MODE) && (
+          <button
+            className="hard"
+            onClick={() => {
+              onClose();
+              open(me ? 'account' : 'signup');
+            }}
+          >
+            Account
+          </button>
+        )}
         {onNew && (
           <button className="hard" onClick={onNew}>
             New game
@@ -137,7 +149,9 @@ const LEVELS: [string, Settings['cpuLevel']][] = [
 ];
 
 export function Setup({ settings, canResume, onStart, onResume, onBack }: { settings: Settings; canResume: boolean; onStart: (s: Settings) => void; onResume: () => void; onBack?: () => void }) {
-  const [s, setS] = useState(settings);
+  const { me } = useAccount();
+  const [s, setS] = useState({ ...settings, piece: me?.piece ?? initialPiece(settings.piece) });
+  useEffect(() => setS((s) => ({ ...s, piece: me?.piece ?? initialPiece(s.piece) })), [me?.piece]);
   const row = (label: string, body: ReactNode) => (
     <div>
       <div className="label">{label}</div>
@@ -171,16 +185,7 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
           ))}
         </div>,
       )}
-      {row(
-        'Your piece',
-        <div className="seg pieces">
-          {PIECE_LIST.map((p: Piece) => (
-            <button key={p} className={s.piece === p ? 'on' : ''} onClick={() => setS({ ...s, piece: p })} aria-label={p} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <PieceIcon piece={p} size={24} color={s.piece === p ? '#fff' : '#1A1A1A'} fill={s.piece === p ? '#1A1A1A' : '#fff'} />
-            </button>
-          ))}
-        </div>,
-      )}
+      <Picker piece={s.piece} choose={(piece) => setS({ ...s, piece })} />
       <div style={{ flex: 1 }} />
       {canResume && (
         <button className="hard" onClick={onResume}>

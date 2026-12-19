@@ -53,11 +53,12 @@ function Pile({ v, n }: { v: number; n: number }) {
   );
 }
 
+import { band, Chip } from './Accounts';
 export function PlayerRow({ p, seat, turn, deciding, onTap }: { p: PublicPlayer; seat: Seat; turn: boolean; deciding: boolean; onTap: () => void }) {
   const groups = bankGroups(p.bank);
   return (
     <div className={`row${turn ? ' turn' : ''}`} onClick={onTap}>
-      <div className="tab" data-seat-tab={p.id}>
+      <div className="tab" style={band(seat.rank)} data-seat-tab={p.id}>
         <PieceIcon piece={seat.piece} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
         {seat.name}
         {seat.offline && <Ph name="wifiSlash" size={13} color={turn ? '#fff' : '#8A8A84'} />}
@@ -120,7 +121,7 @@ export function Rail({ players, seatOf, current, selected, deciding, onSelect, v
         const v = voice?.inVoice.get(p.id);
         const talking = !!v && v === 'on' && !!voice?.talking.has(p.id);
         return (
-          <button key={p.id} data-seat-tab={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
+          <button key={p.id} style={band(seat.rank)} data-seat-tab={p.id} className={`railTab${turn ? ' turn' : ''}${p.id === selected ? ' sel' : ''}${talking ? ' talk' : ''}`} onClick={() => onSelect(p.id)}>
             <span className="rn">
               <PieceIcon piece={seat.piece} size={13} color={turn ? '#fff' : '#1A1A1A'} fill={turn ? '#1A1A1A' : '#fff'} />
               {seat.name}
@@ -241,7 +242,7 @@ export function Spotlight({
     <div className="spot">
       <div className="spotHead">
         <PieceIcon piece={seat.piece} size={18} />
-        {seat.name}
+        {seat.name} {!!seat.rank && <Chip rank={seat.rank} />}
       </div>
       <div className="spotGrid" style={{ gridTemplateColumns: `repeat(4, ${cw}px)` }}>
         {p.sets.map((s) => column(s.id, [...s.cards, ...(s.house ? [s.house] : []), ...(s.hotel ? [s.hotel] : [])], s.color))}

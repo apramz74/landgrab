@@ -1,11 +1,12 @@
 // Usage stats, without any Cloudflare code: what an event looks like, checking what browsers send,
 // and drawing the private /stats page. The Stats Durable Object in statsStore.ts keeps the numbers.
 //
-// Nothing personal is kept: a visitor is a random id the browser makes up and keeps in localStorage,
+// A visitor is a random id the browser makes up and keeps in localStorage,
 // and a game is its player counts, its CPU/online mode, how long it ran and whether a person won.
 
 /** A person in a game: their browser's random id, their seat, and the name they typed (online only). */
 export interface Person {
+  account?: string;
   device: string;
   seat: string;
   name?: string;
@@ -16,9 +17,9 @@ export type StatEvent =
   | { t: 'visit'; device: string; name?: string; label?: string; place?: string }
   /** Someone made an online room (it may never start). */
   | { t: 'room' }
-  | { t: 'start'; id: string; mode: 'cpu' | 'online'; players: number; humans: number; people?: Person[] }
+  | { t: 'start'; level?: string; id: string; mode: 'cpu' | 'online'; players: number; humans: number; people?: Person[] }
   /** won: a person (not a CPU) won. winner: the winning seat. */
-  | { t: 'finish'; id: string; won: boolean; turns: number; winner?: string };
+  | { t: 'finish'; left?: string[]; id: string; won: boolean; turns: number; winner?: string };
 
 const ID = /^[A-Za-z0-9-]{8,64}$/;
 export const isDeviceId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -48,6 +49,7 @@ export function parseBeacon(body: unknown): StatEvent | null {
     const players = int(b.players, 2, 5);
     if (!players) return null;
     const e: StatEvent = { t: 'start', id, mode: 'cpu', players, humans: 1 };
+    if (['easy', 'normal', 'hard'].includes(String(b.level))) e.level = String(b.level);
     if (isDeviceId(b.device)) e.people = [{ device: b.device, seat: 'you' }];
     return e;
   }

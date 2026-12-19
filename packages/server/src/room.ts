@@ -33,6 +33,7 @@ export interface RoomData {
   /** The current game, for usage stats: which of its start and finish have been reported. */
   stat?: { id: string; started: boolean; finished: boolean };
   /** Seat id → the random browser id that took it, for usage stats. Server-side only. */
+  accounts?: Record<PlayerId, string>;
   devices?: Record<PlayerId, string>;
 }
 
@@ -168,6 +169,7 @@ export function handle(room: RoomData, by: PlayerId, msg: ClientMsg): Outcome {
         const seat = room.seats.find((s) => s.id === by)!;
         seat.cpu = true;
         seat.left = true;
+        delete seat.rank;
         for (const [t, pid] of Object.entries(room.tokens)) if (pid === by) delete room.tokens[t];
         if (room.hostId === by) room.hostId = room.seats.find((s) => !s.cpu)?.id ?? null;
       }
@@ -245,14 +247,21 @@ export function takeStats(room: RoomData): StatEvent[] {
     st.started = true;
     const people = room.seats.flatMap((s) => {
       const device = !s.cpu ? room.devices?.[s.id] : undefined;
-      return device ? [{ device, seat: s.id, name: s.name }] : [];
+      return device ? [{ ...(room.accounts?.[s.id] ? { account: room.accounts[s.id] } : {}), device, seat: s.id, name: s.name }] : [];
     });
     out.push({ t: 'start', id: st.id, mode: 'online', players: room.seats.length, humans: room.seats.filter((s) => !s.cpu).length, people });
   }
   if (g.phase === 'gameOver' && !st.finished) {
     st.finished = true;
     const w = room.seats.find((s) => s.id === g.winner);
-    out.push({ t: 'finish', id: st.id, won: !!w && !w.cpu, turns: g.turnNumber, winner: g.winner ?? undefined });
+    out.push({
+      t: 'finish',
+      ...(room.seats.some((s) => s.left) ? { left: room.seats.filter((s) => s.left).map((s) => s.id) } : {}),
+      id: st.id,
+      won: !!w && !w.cpu,
+      turns: g.turnNumber,
+      winner: g.winner ?? undefined,
+    });
   }
   return out;
 }

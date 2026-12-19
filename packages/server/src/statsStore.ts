@@ -1,14 +1,16 @@
 // One Durable Object (named "global") that keeps the usage numbers in its SQLite storage.
 // Free-plan friendly: a visit is two small writes, a game two more. See stats.ts for what is kept.
 
+import type { Env } from './worker';
 import { DurableObject } from 'cloudflare:workers';
 import { migrateToEasternDays } from './statsMigrate';
 import { dayOf, lastDays, type DayStat, type GroupStat, type PlayerDetail, type PlayerGame, type PlayerRow, type StatEvent, type Summary } from './stats';
 
-export class Stats extends DurableObject<object> {
-  constructor(ctx: DurableObjectState, env: object) {
+export class Stats extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS pending_scores (id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, first_day TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, device TEXT NOT NULL, PRIMARY KEY (day, device));
       CREATE TABLE IF NOT EXISTS rooms (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
@@ -29,6 +31,9 @@ export class Stats extends DurableObject<object> {
     add('devices', 'name', 'TEXT');
     add('devices', 'label', 'TEXT');
     add('devices', 'place', 'TEXT');
+    add('games', 'level', 'TEXT');
+    add('plays', 'account', 'TEXT');
+    add('plays', 'departed', 'INTEGER DEFAULT 0');
     add('games', 'winner', 'TEXT');
     // Days used to be UTC: move what's stored to Eastern days, once.
     migrateToEasternDays((q, ...args) => ctx.storage.sql.exec(q, ...args).toArray());
@@ -55,19 +60,76 @@ export class Stats extends DurableObject<object> {
         sql.exec('INSERT INTO rooms (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1', day);
         return;
       case 'start':
-        sql.exec(
-          'INSERT OR IGNORE INTO games (id, mode, players, humans, day, started_at) VALUES (?, ?, ?, ?, ?, ?)',
-          e.id, e.mode, e.players, e.humans, day, now,
-        );
+        if (
+          !sql.exec(
+            'INSERT OR IGNORE INTO games (id, mode, players, humans, day, started_at, level) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            e.id,
+            e.mode,
+            e.players,
+            e.humans,
+            day,
+            now,
+            e.level ?? null,
+          ).rowsWritten
+        )
+          return;
         for (const p of e.people ?? []) {
-          sql.exec('INSERT OR IGNORE INTO plays (game_id, device, seat) VALUES (?, ?, ?)', e.id, p.device, p.seat);
+          sql.exec('INSERT OR IGNORE INTO plays (game_id, device, seat, account) VALUES (?, ?, ?, ?)', e.id, p.device, p.seat, p.account ?? null);
           this.seen(p.device, day, { name: p.name });
         }
         return;
       case 'finish':
-        sql.exec('UPDATE games SET finished_at = ?, won = ?, turns = ?, winner = ? WHERE id = ? AND finished_at IS NULL', now, e.won ? 1 : 0, e.turns, e.winner ?? null, e.id);
+        if (
+          !sql.exec(
+            'UPDATE games SET finished_at = ?, won = ?, turns = ?, winner = ? WHERE id = ? AND finished_at IS NULL',
+            now,
+            e.won ? 1 : 0,
+            e.turns,
+            e.winner ?? null,
+            e.id,
+          ).rowsWritten
+        )
+          return;
+        for (const seat of e.left ?? []) sql.exec('UPDATE plays SET departed=1 WHERE game_id=? AND seat=?', e.id, seat);
+        const results = this.results(null, e.id).filter((r) => r.account);
+        if (results.length) {
+          sql.exec('INSERT OR IGNORE INTO pending_scores VALUES (?)', e.id);
+          // Persist the retry before trying immediate delivery. League deduplicates by game.
+          this.ctx.waitUntil(this.deliver(e.id, results));
+        }
         return;
     }
+  }
+
+  private async deliver(id: string, results: import('./points').Result[]) {
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 30000);
+    try {
+      await this.env.LEAGUE.get(this.env.LEAGUE.idFromName('global')).record(results);
+      this.ctx.storage.sql.exec('DELETE FROM pending_scores WHERE id=?', id);
+    } catch {
+      // The alarm retries from the original Stats rows.
+    }
+  }
+
+  async alarm() {
+    const pending = this.ctx.storage.sql.exec<{ id: string }>('SELECT id FROM pending_scores LIMIT 25').toArray();
+    if (!pending.length) return;
+    await this.ctx.storage.setAlarm(Date.now() + 30000);
+    for (const { id } of pending) await this.deliver(id, this.results(null, id));
+  }
+
+  results(device: string | null, game?: string) {
+    return this.ctx.storage.sql
+      .exec<import('./points').Result>(
+        `
+    SELECT g.id,p.device,p.account,g.finished_at AS at,g.turns,g.level,
+    g.humans<2 AS cpu,coalesce(g.winner=p.seat,case when g.mode='cpu' then g.won else 0 end) AS won
+    FROM plays p JOIN games g ON p.game_id=g.id
+    WHERE g.finished_at IS NOT NULL AND g.turns>=8 AND NOT p.departed AND ${device ? 'p.device=? AND p.account IS NULL' : 'g.id=?'}
+    ORDER BY g.finished_at`,
+        device ?? game!,
+      )
+      .toArray();
   }
 
   summary(n = 30, now = Date.now()): Summary {

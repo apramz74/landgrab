@@ -39,8 +39,12 @@ export function Ph({ name, size, color = INK }: { name: string; size: number; co
   return <svg width={size} height={size} viewBox="0 0 256 256" fill={color} style={{ flexShrink: 0, display: 'block' }} dangerouslySetInnerHTML={{ __html: PH[name] ?? '' }} />;
 }
 
+import { Cat, Tree, Bicycle, Sun, Coffee, PawPrint, CastleTurret, AirplaneTilt, Diamond, Guitar, Lightning, Planet, Crown, Trophy, FlyingSaucer, Butterfly, TreasureChest, Fire } from '@phosphor-icons/react';
+const extras = { Cat, Tree, Bicycle, Sun, Coffee, PawPrint, CastleTurret, AirplaneTilt, Diamond, Guitar, Lightning, Planet, Crown, Trophy, FlyingSaucer, Butterfly, TreasureChest, Fire };
 // fill and strokeWidth are kept for callers; Phosphor fill icons use one color.
 export function PieceIcon({ piece, size = 15, color = INK }: { piece: Piece | string; size?: number; color?: string; fill?: string; strokeWidth?: number }) {
+  const Icon = Object.hasOwn(extras, piece) ? extras[piece as keyof typeof extras] : undefined;
+  if (Icon) return <Icon weight="fill" color={color} size={size} />;
   return <Ph name={pieceOf(piece)} size={size} color={color} />;
 }
 
