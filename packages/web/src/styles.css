@@ -3,7 +3,7 @@ html, body, #root { margin: 0; height: 100%; }
 body {
   font-family: 'Jost', system-ui, sans-serif;
   color: #1A1A1A;
-  background: var(--table,#E4ECEF);
+  background: #E4ECEF;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
@@ -28,7 +28,7 @@ button { font-family: inherit; color: inherit; }
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  background: var(--table,#E4ECEF);
+  background: #E4ECEF;
 }
 
 /* ---------- board ---------- */
@@ -315,7 +315,7 @@ button { font-family: inherit; color: inherit; }
 .ledger small { font-size: .7em; margin-left: .03em; }
 
 /* ---------- detailed board view (rail + spotlight) ---------- */
-.rail { display: flex; gap: 6px; padding: calc(env(safe-area-inset-top) + 10px) 42px 10px 0; margin-top: calc(-1 * (env(safe-area-inset-top) + 10px)); position: sticky; top: calc(-1 * (env(safe-area-inset-top) + 10px)); z-index: 3; background: var(--table,#E4ECEF); }
+.rail { display: flex; gap: 6px; padding: calc(env(safe-area-inset-top) + 10px) 42px 10px 0; margin-top: calc(-1 * (env(safe-area-inset-top) + 10px)); position: sticky; top: calc(-1 * (env(safe-area-inset-top) + 10px)); z-index: 3; background: #E4ECEF; }
 .spotSection { scroll-margin-top: 50px; padding-bottom: 14px; border-bottom: 1px solid #C9D3D7; }
 .spotSection:last-child { border-bottom: none; }
 .railTab { flex: 1 1 0; min-width: 0; height: 30px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 6px; padding: 7px 4px; display: flex; align-items: center; justify-content: center; color: #1A1A1A; }

@@ -4,14 +4,13 @@ import { UserCircle, Lock, Trophy, AppleLogo, GoogleLogo, Scan } from '@phosphor
 import { owned, ranks, thresholds, NAME_MAX, PIECES } from '@landgrab/server';
 import { deviceId } from '../game/stats';
 import { loadProfile } from '../game/online';
-import { useMusicEnabled, setMusicEnabled } from '../game/music';
 import { type Piece } from '../theme';
 import { Ph, PieceIcon } from './cards';
 import './accounts.css';
 
 type Score = { counts: number[]; points: number; cpu: number };
 type Row = { rank: number; name: string; piece: Piece; place: number; points: number; mine?: boolean };
-type Data = { me?: Row & Score; guest?: Score; devices?: string[]; m?: number; apple?: boolean; google?: boolean };
+type Data = { me?: Row & Score; guest?: Score; m?: number; apple?: boolean; google?: boolean };
 type Page = 'signup' | 'login' | 'receipt' | 'account' | 'pieces' | 'board' | null;
 const offline = ['single', 'demo'].includes(import.meta.env.MODE);
 const Context = createContext<Data & { open: (page: Page, guest?: { name?: string; piece: Piece }) => void; refresh: () => Promise<void> }>({
@@ -128,8 +127,10 @@ export function Chip({ rank }: { rank: number }) {
 export const band = (rank?: number) => (rank ? { boxShadow: 'inset 0 5px ' + colors[rank] } : undefined);
 function Mini({ row }: { row: Row }) {
   return (
-    <span className="miniProfile" style={band(row.rank)}>
-      <PieceIcon piece={row.piece} size={23} />
+    <span className="miniProfile">
+      <span style={band(row.rank)}>
+        <PieceIcon piece={row.piece} size={23} />
+      </span>
       <b>{row.points} pts</b>
     </span>
   );
@@ -185,7 +186,8 @@ function Pop({ label, title, children }: { label: ReactNode; title: string; chil
   const [show, toggle] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const rect = anchor.current?.getBoundingClientRect();
-  const above = rect && rect.top > innerHeight / 2;
+  // Keep the claim button clear when there is space above the stamp.
+  const above = rect && (rect.top >= 300 || rect.top > innerHeight - rect.bottom);
   return (
     <>
       <button className="plain" ref={anchor} onClick={() => toggle(!show)}>
@@ -324,10 +326,8 @@ async function update(body: object, refresh: () => Promise<void>) {
   }
 }
 function Profile({ me }: { me: Row & Score }) {
-  const { open, refresh, m, devices } = useAccount();
-  const music = useMusicEnabled();
+  const { open, refresh, m } = useAccount();
   const date = new Date(2000, m! % 12, 1);
-  const short = date.toLocaleString('en', { month: 'short' });
   async function exit(op: string) {
     if (op === 'delete' && !confirm('Permanently delete your account and all league points?')) return;
     try {
@@ -349,17 +349,6 @@ function Profile({ me }: { me: Row & Score }) {
         </div>
         <Progress {...me} />
       </div>
-      <div className="acLine">
-        {['Online', 'vs CPU'].map((mode, i) => (
-          <div key={mode} className="paper stat">
-            {mode} · {short}
-            <h2>
-              {me.counts[i * 2]} W – {me.counts[i * 2 + 1]} L
-            </h2>
-            {!!i && <small>{me.cpu} of 100 pts</small>}
-          </div>
-        ))}
-      </div>
       <button className="lemon" onClick={() => open('pieces')}>
         Your pieces{' '}
         {owned(me.rank)
@@ -379,24 +368,6 @@ function Profile({ me }: { me: Row & Score }) {
       >
         Edit name
       </button>
-      <label className="acLine">
-        Table color{' '}
-        <input
-          type="color"
-          defaultValue={localStorage.getItem('tableColor') || '#e4ecef'}
-          onChange={(e) => {
-            localStorage.setItem('tableColor', e.target.value);
-            document.documentElement.style.setProperty('--table', e.target.value);
-          }}
-        />
-      </label>
-      <button onClick={() => setMusicEnabled(!music)}>Music · {music ? 'On' : 'Off'}</button>
-      <details>
-        <summary>Linked devices ({devices?.length})</summary>
-        {devices?.map((d, i) => (
-          <p key={i}>{d}</p>
-        ))}
-      </details>
       <button onClick={() => exit('logout')}>Sign out</button>
       <small>{privacy}</small>
       <button className="plain" onClick={() => exit('delete')}>

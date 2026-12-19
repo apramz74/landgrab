@@ -16,7 +16,7 @@ Passkeys work on localhost or HTTPS with a supported authenticator. Register the
 * Eight turns minimum. A room with one human earns CPU points. A seat handed to the CPU midgame earns nothing. Pre-migration records cannot identify early departures. Practice results remain client-reported with a combined 100-point monthly CPU limit.
 * Eastern months are calculated from finish timestamps. No scheduled reset is needed. Rank is the highest of this month's earned rank, last month's minus one, and two months ago minus two. Ties on points are ordered by account creation. Last month's board uses current display names and pieces available at that rank.
 * Nine starter pieces, nine member pieces and six more at each higher rank. The 18 new Phosphor icons are provisional. Falling below a piece's rank hides it until re-earned and uses the boat as a fallback. Rooms take the player's rank on joining. There are no extra milestone or seasonal pieces, podium badges, gameplay perks or end-game unlock animations in this version.
-* Account deletion removes the League profile, sessions, links and results. Existing private usage statistics are separate and retained. The table color and music preference are local to this browser.
+* Account deletion removes the League profile, sessions, links and results. Existing private usage statistics are separate and retained. Music stays in the game menu. Guests without a saved name see Guest and can claim eligible device history without entering a name. Edit name is available after sign-up.
 
 ## Local verification
 

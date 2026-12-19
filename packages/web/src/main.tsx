@@ -33,9 +33,6 @@ function parse(): Route {
 const pathOf = (r: Route) => (r.kind === 'room' ? `/${r.code}` : r.kind === 'local' ? '/cpu' : r.kind === 'code' ? '/join' : '/');
 
 import { Accounts } from './ui/Accounts';
-try {
-  document.documentElement.style.setProperty('--table', localStorage.getItem('tableColor') || '#E4ECEF');
-} catch {}
 function Root() {
   const [route, setRoute] = useState<Route>(parse);
   useEffect(() => {

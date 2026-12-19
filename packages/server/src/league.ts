@@ -200,10 +200,6 @@ export class League extends DurableObject<Env> {
         return json({
           me: profile,
           m,
-          devices: this.db
-            .exec('SELECT label FROM devices WHERE uid=?', id)
-            .toArray()
-            .map((r) => r.label),
         });
       }
       return json({}, 404);

@@ -102,7 +102,12 @@
   min-width: 0;
 }
 .miniProfile {
-  position: relative;
+  display: grid;
+  flex: none;
+  margin-right: 6px;
+}
+.miniProfile > span {
+  grid-area: 1 / 1;
   display: grid;
   place-items: center;
   width: 34px;
@@ -111,14 +116,13 @@
   border-radius: 5px;
   transform: rotate(-8deg);
   background: white;
-  flex: none;
-  margin-right: 10px;
 }
 .miniProfile b {
-  position: absolute;
-  left: 4px;
-  bottom: -6px;
-  transform: rotate(8deg);
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 1;
+  margin: 0 0 -5px 9px;
+  line-height: 1.35;
   border: 1.5px solid;
   border-radius: 20px;
   background: #ffe443;
@@ -171,16 +175,6 @@ body .league.authShade,
   border-radius: 14px;
   box-shadow: 3px 4px #191919;
 }
-.paper.stat {
-  flex: 1;
-  font-size: 14px;
-  min-height: 104px;
-  padding: 12px;
-}
-.stat h2 {
-  margin: 6px 0;
-  font-size: 18px;
-}
 .disc {
   display: grid;
   place-items: center;
@@ -230,9 +224,10 @@ body .league.authShade,
   border-radius: 0;
   padding: 24px 20px;
   line-height: 2;
-  mask:
-    conic-gradient(from -45deg at bottom, #000 90deg, transparent 0) bottom/16px 9px repeat-x,
-    linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat;
+  /* Paint the torn edge without clipping the anchored popovers. */
+  background:
+    conic-gradient(from -45deg at bottom, white 90deg, transparent 0) bottom/16px 9px repeat-x,
+    linear-gradient(white 0 0) top/100% calc(100% - 8px) no-repeat;
 }
 .receipt h2 {
   border-top: 2px dashed;
