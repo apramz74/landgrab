@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   card,
+  isAction,
   legalIntents,
   payableCards,
   viewFor,
@@ -766,7 +767,13 @@ export function Game({ t }: { t: Table }) {
       )}
       {flight.layer}
       {reactions && <ReactionLayer list={reactions.list} />}
-      <Notices notice={g.notice} seatOf={seatOf} players={view.players} you={YOU} />
+      <Notices
+        notice={g.notice}
+        seatOf={seatOf}
+        players={view.players}
+        you={YOU}
+        noPlaysHint={!!view.config.jsnUsesPlayOnOwnTurn && myTurn && view.playsLeft === 0 && view.hand.some((c) => isAction(c, 'justSayNo'))}
+      />
       {t.online && t.online.link !== 'open' ? (
         <div className="linkPill">Reconnecting…</div>
       ) : voice?.error ? (
