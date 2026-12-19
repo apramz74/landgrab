@@ -71,7 +71,7 @@ export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => S
       const n = e.cardIds.length;
       out.push({
         by: seatOf(e.playerId),
-        text: `${cap(whose(e.playerId))}Property Wild Card${n === 1 ? ' was' : 's were'} discarded: ${n === 1 ? 'it' : 'they'} can't stay on ${n === 1 ? 'its' : 'their'} own.`,
+        text: `${cap(whose(e.playerId))}Wild Card${n === 1 ? ' was' : 's were'} discarded because ${n === 1 ? 'it was' : 'they were'} alone.`,
         vis: fan(e.cardIds),
       });
     } else if (e.type === 'justSayNo') {
