@@ -282,6 +282,8 @@ button { font-family: inherit; color: inherit; }
 .notice.loud { background: #AEDBF0; animation: noAppear .12s ease-out, noShake .42s ease-in-out; }
 .notice.loud .pc { background: #fff; }
 .notice.loud .vis { animation: noStamp .36s .05s cubic-bezier(.2,1.3,.4,1) both; }
+/* Small chip under a Just Say No notice when you couldn't say no back (no plays left). Leaves with its notice. */
+.noticeHint { pointer-events: auto; width: fit-content; margin: -4px auto 0; position: relative; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 20px; box-shadow: 3px 3px 0 #1A1A1A; padding: 7px 14px 7px 10px; font-size: 15px; font-weight: 700; line-height: 1.2; display: flex; align-items: center; gap: 7px; animation: drop .28s .2s ease-out backwards; }
 @keyframes noAppear { from { opacity: 0; } }
 @keyframes noShake {
   20% { transform: translateX(-6px); }
