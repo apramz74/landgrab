@@ -13,6 +13,8 @@ interface Item {
   vis: ReactNode;
   /** Just Say No gets the loud version: blue card with a shake. */
   loud?: boolean;
+  /** Small chip under the notice (e.g. you had no plays left to say no back). */
+  hint?: string;
 }
 
 const SHOW_MS = 3200;
@@ -32,7 +34,7 @@ function fan(ids: string[]) {
   );
 }
 
-export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => Seat, players: PublicPlayer[], YOU: PlayerId): Omit<Item, 'id'>[] {
+export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => Seat, players: PublicPlayer[], YOU: PlayerId, noPlaysHint = false): Omit<Item, 'id'>[] {
   const nm = (id: PlayerId) => (id === YOU ? 'you' : seatOf(id).name);
   const Nm = (id: PlayerId) => (id === YOU ? 'You' : seatOf(id).name);
   const whose = (id: PlayerId) => (id === YOU ? 'your ' : `${seatOf(id).name}'s `);
@@ -75,13 +77,20 @@ export function describeNotices(events: GameEvent[], seatOf: (id: PlayerId) => S
         vis: fan(e.cardIds),
       });
     } else if (e.type === 'justSayNo') {
-      out.push({ by: seatOf(e.playerId), loud: true, text: `${Nm(e.playerId)} said no!`, vis: <Ph name="justSayNo" size={34} color="#D7262E" /> });
+      out.push({
+        by: seatOf(e.playerId),
+        loud: true,
+        text: `${Nm(e.playerId)} said no!`,
+        vis: <Ph name="justSayNo" size={34} color="#D7262E" />,
+        hint: noPlaysHint && e.playerId !== YOU ? 'No plays left to say no back' : undefined,
+      });
     }
   }
   return out;
 }
 
-export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice | null; seatOf: (id: PlayerId) => Seat; players: PublicPlayer[]; you: PlayerId }) {
+/** `noPlaysHint`: you hold a Just Say No but have no plays left on your own turn, so you can't say no back (jsnUsesPlayOnOwnTurn). */
+export function Notices({ notice, seatOf, players, you, noPlaysHint = false }: { notice: StoreNotice | null; seatOf: (id: PlayerId) => Seat; players: PublicPlayer[]; you: PlayerId; noPlaysHint?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const next = useRef(0);
   const seen = useRef<number | null>(null);
@@ -99,9 +108,9 @@ export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice 
       setItems((xs) => xs.filter((x) => x.id !== id));
     };
     const slot = slots.current.get(id);
-    const el = slot?.firstElementChild as HTMLElement | null | undefined;
-    if (!slot || !el || typeof slot.animate !== 'function') return remove();
-    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-30px)', opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' });
+    const els = slot ? ([...slot.children] as HTMLElement[]) : [];
+    if (!slot || !els.length || typeof slot.animate !== 'function') return remove();
+    for (const el of els) el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-30px)', opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' });
     const h = slot.offsetHeight;
     const fold = slot.animate(
       [
@@ -116,7 +125,7 @@ export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice 
   useEffect(() => {
     if (!notice || seen.current === notice.id) return;
     seen.current = notice.id;
-    const fresh = describeNotices(notice.events, seatOf, players, you).map((n) => ({ ...n, id: ++next.current }));
+    const fresh = describeNotices(notice.events, seatOf, players, you, noPlaysHint).map((n) => ({ ...n, id: ++next.current }));
     if (!fresh.length) return;
     setItems((xs) => [...xs, ...fresh].slice(-3));
     for (const f of fresh) setTimeout(() => dismiss(f.id), SHOW_MS);
@@ -142,6 +151,12 @@ export function Notices({ notice, seatOf, players, you }: { notice: StoreNotice 
             <div className="msg">{withMoney(n.text)}</div>
             {n.vis}
           </div>
+          {n.hint && (
+            <div className="noticeHint" onClick={() => dismiss(n.id)}>
+              <Ph name="justSayNo" size={18} color="#D7262E" />
+              {n.hint}
+            </div>
+          )}
         </div>
       ))}
     </div>
