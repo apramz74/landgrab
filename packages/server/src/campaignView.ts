@@ -26,10 +26,10 @@ export const campaignStyles = `
 .sources .source-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:2px 4px 2px 8px;border-top:1px solid #dce4e9}
 .sources .no-links{padding:6px 0 16px;color:#55636d;font-size:14px}
 .sources .source-row:last-child{margin-bottom:7px}
-.sources .selected{background:#e4f0ff;border-radius:4px;box-shadow:inset 3px 0 #1e4c9a}
+.sources .selected{background:#F4F6F1;border-radius:6px}
 .sources .choose{padding:0;text-align:left;font-size:14px;font-weight:700;min-height:44px}
 .sources .choose:hover{text-decoration:underline}
-.sources .selected .choose{color:#1e4c9a}
+.sources .selected .choose{font-weight:800}
 .sources .symbol{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:6px;color:#1e4c9a;background:#e4f0ff}
 .sources .instagram{background:#fce6f3;color:#c2187a}
 .sources svg{width:17px;height:17px;flex:none}
