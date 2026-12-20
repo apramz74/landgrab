@@ -159,6 +159,43 @@ function Name({ row }: { row: Row }) {
     </>
   );
 }
+/** The settings menu's account card: who you are (or Guest), with the same pieces and icons as the home strip. */
+export function MenuAccount({ before }: { before: () => void }) {
+  const { open, refresh, me, guest, authenticate, pending } = useAccount();
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  if (offline) return null;
+  const go = (page: Page) => {
+    before();
+    open(page);
+  };
+  return (
+    <div className="league menuAccount">
+      {me ? (
+        <>
+          <button className="plain" onClick={() => go('account')}>
+            <Name row={me} />
+          </button>
+          <button className="lemon" onClick={() => go('board')}>
+            <Trophy weight="fill" /> #{me.place}
+          </button>
+        </>
+      ) : (
+        <>
+          <UserCircle size={38} style={{ flex: 'none', border: '1px dashed', borderRadius: '50%' }} />
+          <strong>
+            {loadProfile().name || 'Guest'}
+            <small>Save your stats</small>
+          </strong>
+          <button className="lemon" disabled={pending} onClick={() => (guest?.points ? go('receipt') : authenticate('signup'))}>
+            {guest?.points ? guest.points + ' pts waiting' : 'Sign up'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 export function Strip() {
   const { open, refresh, me, guest, authenticate, pending } = useAccount();
   useEffect(() => {
