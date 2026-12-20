@@ -105,3 +105,7 @@ export interface RoomStatus {
   waitingOn: { name: string; you: boolean } | null;
   host: boolean;
 }
+
+// Campaign paths always include a digit and are longer than four-letter room codes.
+export const isCampaignCode = (s: unknown): s is string =>
+  typeof s === 'string' && /^[a-z2-9]{5}$/.test(s) && /[2-9]/.test(s);

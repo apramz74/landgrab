@@ -46,7 +46,7 @@ it('labels devices and names players', async () => {
 
 function summary(over: Partial<Summary> = {}): Summary {
   const days = lastDays(30, Date.parse('2026-12-17T15:00:00Z')).map((day) => ({ day, visitors: 0, started: 0, finished: 0, cpuGames: 0, onlineGames: 0 }));
-  return { today: '2026-12-17', days, funnel: { visited: 0, started: 0, finished: 0 }, groups: [], players: [], ...over };
+  return { source: '', campaigns: [], today: '2026-12-17', days, funnel: { visited: 0, started: 0, finished: 0 }, groups: [], players: [], ...over };
 }
 
 it('counts days in Eastern time', () => {

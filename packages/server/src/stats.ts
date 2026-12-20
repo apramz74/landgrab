@@ -1,9 +1,10 @@
 // Usage stats, without any Cloudflare code: what an event looks like, checking what browsers send,
 // and drawing the private /stats page. The Stats Durable Object in statsStore.ts keeps the numbers.
 //
-// Nothing personal is kept: a visitor is a random id the browser makes up and keeps in localStorage,
-// and a game is its player counts, its CPU/online mode, how long it ran and whether a person won.
+// A random browser id in localStorage links visits, first-touch campaign and games.
+// Visits can also include the player's chosen name, browser label and approximate location.
 
+import { isCampaignCode } from './protocol';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
 
 /** A person in a game: their browser's random id, their seat, and the name they typed (online only). */
@@ -15,7 +16,7 @@ export interface Person {
 
 export type StatEvent =
   /** The app was opened on a device. label: browser and device, like "iPhone Safari". place: rough location. */
-  | { t: 'visit'; device: string; name?: string; label?: string; place?: string }
+  | { t: 'visit'; device: string; campaign?: string; name?: string; label?: string; place?: string }
   /** Someone made an online room (it may never start). */
   | { t: 'room' }
   | { t: 'start'; id: string; mode: 'cpu' | 'online'; players: number; humans: number; people?: Person[] }
@@ -42,7 +43,10 @@ export function parseBeacon(body: unknown): StatEvent | null {
   if (b.t === 'visit') {
     if (!isDeviceId(b.device)) return null;
     const name = cleanName(b.name);
-    return name ? { t: 'visit', device: b.device, name } : { t: 'visit', device: b.device };
+    const visit: StatEvent = { t: 'visit', device: b.device };
+    if (name) visit.name = name;
+    if (isCampaignCode(b.campaign)) visit.campaign = b.campaign;
+    return visit;
   }
   if (typeof b.id !== 'string' || !ID.test(b.id)) return null;
   const id = `cpu-${b.id}`;
@@ -101,6 +105,7 @@ export interface GroupStat {
 
 /** A player over the dashboard's window. */
 export type PlayerRow = {
+  campaignName?: string | null;
   device: string;
   name: string | null;
   label: string | null;
@@ -125,6 +130,7 @@ export type PlayerGame = {
 
 /** One player, all time, for their own page. */
 export interface PlayerDetail {
+  campaignName?: string | null;
   device: string;
   name: string | null;
   label: string | null;
@@ -136,7 +142,11 @@ export interface PlayerDetail {
   days: string[];
 }
 
+export type CampaignRow = { code: string; name: string; visited: number; started: number; finished: number };
+
 export interface Summary {
+  source: string;
+  campaigns: CampaignRow[];
   /** Today, Eastern. */
   today: string;
   /** The window, oldest first. */

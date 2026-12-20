@@ -4,6 +4,8 @@
 // visits and games by it, labelled with the name they typed for online games (if any).
 // Also loads Cloudflare Web Analytics (cookieless page views and visitors) on the live site.
 
+import { isCampaignCode } from '@landgrab/server';
+
 const MODE = import.meta.env.MODE;
 const ON = MODE !== 'single' && MODE !== 'demo';
 const DEVICE_KEY = 'landgrab.device';
@@ -36,6 +38,16 @@ export function sendStat(body: Record<string, unknown>) {
 /** Once per page load. */
 export function startStats() {
   if (!ON) return;
+  const code = location.pathname.slice(1).replace(/\/$/, '').toLowerCase();
+  const campaign = isCampaignCode(code) ? code : undefined;
+  // Remove the short link before the app routes or the analytics script loads.
+  if (campaign) {
+    try {
+      history.replaceState(history.state, '', '/');
+    } catch {
+      /* an embedded browser may disallow history changes */
+    }
+  }
   const device = deviceId();
   // The name typed for online games, if any, so the stats page can show who this is.
   let name: string | undefined;
@@ -44,7 +56,7 @@ export function startStats() {
   } catch {
     /* no saved name */
   }
-  if (device) sendStat({ t: 'visit', device, ...(name ? { name } : {}) });
+  if (device) sendStat({ t: 'visit', device, campaign, ...(name ? { name } : {}) });
   if (import.meta.env.PROD && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
     const s = document.createElement('script');
     s.defer = true;

@@ -67,6 +67,21 @@ root directory blank (repo root), build command `npm run build -w @landgrab/web`
 `npx wrangler deploy --config packages/server/wrangler.jsonc`. The Worker's name in Cloudflare must match `name` in that file (`landgrab`).
 By hand: `npx wrangler login`, then `npm run deploy -w @landgrab/server`.
 
+## Campaign links
+
+In the private stats dashboard, choose **New link**, enter a campaign name and copy the short URL.
+Share only the public link. Its five-character code includes a digit so it cannot be a room invite.
+The app sends the code on the usual visit event and removes it from the address bar.
+
+**Traffic source** filters the last 30 days of activity, funnel, game stats and players by the browser's
+first recorded source. The campaign comparison stays visible for switching between sources.
+Only a registered link on a new browser's first visit gets credit. Direct returns keep that source.
+Existing browsers and untagged first visits stay unattributed. Switching browsers or clearing site
+data can count the same person again. Forwarded links credit the original campaign.
+
+Visitors, starters and finishers count distinct browsers. A multiplayer game counts once under each
+participating source and once overall. Games without a browser ID appear only in All traffic.
+
 ## Play it (phase 2: you against 1 to 6 CPUs)
 
 ```sh
