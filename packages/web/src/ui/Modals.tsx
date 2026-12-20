@@ -3,7 +3,6 @@ import { useAccount, useGameIcon, initialPiece } from './Accounts';
 import { PLAYER_COUNTS } from '@landgrab/engine';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
-import { setMusicEnabled, useMusicEnabled } from '../game/music';
 import { SeeTable } from './Peek';
 
 /** Just Say No prompt, design D: one big red button, letting it go is a quiet link. */
@@ -35,7 +34,6 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
 
 export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = null, onSpeed, onCpuLevel, onDetailed, onNew, onHome, onClose }: { settings: Settings; cpuLevel?: Settings['cpuLevel'] | null; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onCpuLevel?: (l: Settings['cpuLevel']) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
-  const music = useMusicEnabled();
   const { me, open, authenticate, pending } = useAccount();
   const speeds: [string, number][] = [
     ['Slow', 1600],
@@ -45,6 +43,11 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
   return (
     <div className="modalWrap" onClick={onClose}>
       <div className="modal gameMenu" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
+        <button className="modalX" aria-label="Close" onClick={onClose}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </button>
         {online ? (
           <div className="menuCode">
             Game <b>{online.code}</b>
@@ -98,17 +101,6 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
             Detailed
           </button>
         </div>
-        <div className="label" style={{ textAlign: 'left' }}>
-          Music
-        </div>
-        <div className="seg">
-          <button className={music ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => setMusicEnabled(true)}>
-            On
-          </button>
-          <button className={!music ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => setMusicEnabled(false)}>
-            Off
-          </button>
-        </div>
         {!['single', 'demo'].includes(import.meta.env.MODE) &&
           (me ? (
             <button
@@ -135,19 +127,12 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
             New game
           </button>
         )}
-        {online ? (
+        {online && (
           // Leaving hands your seat to a CPU for the rest of the game, so it asks first.
           <button className={`hard${sure ? ' red' : ''}`} onClick={() => (sure ? onHome() : setSure(true))}>
             {sure ? 'Leave? A CPU takes over' : 'Leave game'}
           </button>
-        ) : (
-          <button className="hard" onClick={onHome}>
-            Change players
-          </button>
         )}
-        <button className="link dark" onClick={onClose}>
-          Close
-        </button>
       </div>
     </div>
   );
