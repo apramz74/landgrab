@@ -76,8 +76,13 @@ The app sends the code on the usual visit event and removes it from the address 
 **Traffic source** filters the last 30 days of activity, funnel, game stats and players by the browser's
 first recorded source. Choose a campaign name in **Campaign links** to filter the dashboard.
 Only a registered link on a new browser's first visit gets credit. Direct returns keep that source.
-Existing browsers and untagged first visits stay unattributed. Switching browsers or clearing site
-data can count the same person again. Forwarded links credit the original campaign.
+Existing browsers and untagged first visits stay unattributed. Forwarded links credit the original campaign.
+
+The private dashboard counts a signed-in player once per account across browsers. A player who
+never entered a name appears as **Guest #A3F2** with a stable short label. Open the row for
+all-time totals, recent games, active days and the browsers used. Different browsers may have
+different traffic sources, so the same account can appear in multiple filters and only once in All traffic.
+Guests are counted separately by browser. Clearing site data creates a new browser ID.
 
 Use the trash button next to a link and confirm to remove it. Old URLs still open the game, but
 new visitors using them receive no campaign credit. Previous players keep their original source.

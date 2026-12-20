@@ -2,7 +2,7 @@ import { useState, useEffect, useContext, createContext, useCallback, useRef, ty
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { UserCircle, Lock, Trophy, Trash } from '@phosphor-icons/react';
 import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES, RING } from '@landgrab/server';
-import { deviceId } from '../game/stats';
+import { deviceId, opening } from '../game/stats';
 import { loadProfile } from '../game/online';
 import { type Piece } from '../theme';
 import { Ph, PieceIcon } from './cards';
@@ -27,7 +27,7 @@ const Context = createContext<Data & AccountActions>({
 });
 export const useAccount = () => useContext(Context);
 const colors = ['#fff', '#1F9A4C', '#D7262E', '#EEC46A'];
-const privacy = 'We save your player name, linked devices and game results. Your name, icon, rank and points appear on the leaderboard.';
+const privacy = 'We save your player name, linked devices, visits and game results. Your name, icon, rank and points appear on the leaderboard.';
 async function api(op: string, body: object = {}) {
   const res = await fetch('/api/account/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) throw Error('Request failed');
@@ -80,7 +80,7 @@ export function Accounts({ children }: { children: ReactNode }) {
     try {
       const { opts } = await api('begin', { ...loadProfile(), ...profile, provider: 'passkey', signup, device: deviceId() });
       const response = signup ? await startRegistration({ optionsJSON: opts }) : await startAuthentication({ optionsJSON: opts });
-      const account = await api('verify', { response });
+      const account = await api('verify', { response, opening });
       // A focus event when the native prompt closes can start a stale guest refresh.
       ++revision.current;
       set(account);
@@ -390,7 +390,7 @@ function Profile({ me }: { me: Row & Score }) {
           <Lock weight="fill" size={20} aria-hidden />
           <div>
             <b>Saved to your account</b>
-            <small>Player name, linked devices and game results</small>
+            <small>Player name, linked devices, visits and game results</small>
           </div>
         </div>
         <div>

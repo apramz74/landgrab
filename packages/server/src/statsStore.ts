@@ -5,7 +5,7 @@ import type { Env } from './worker';
 import { PLAYER_COUNTS } from '@landgrab/engine';
 import { DurableObject } from 'cloudflare:workers';
 import { migrateToEasternDays } from './statsMigrate';
-import { dayOf, lastDays, type CampaignRow, type DayStat, type GroupStat, type PlayerDetail, type PlayerGame, type PlayerRow, type StatEvent, type Summary } from './stats';
+import { dayOf, lastDays, type CampaignRow, type DayStat, type GroupStat, type PlayerDetail, type PlayerDevice, type PlayerGame, type PlayerRow, type StatEvent, type Summary } from './stats';
 
 export class Stats extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -16,6 +16,11 @@ export class Stats extends DurableObject<Env> {
       INSERT OR IGNORE INTO campaigns (code, name) VALUES ('k8x2m', 'IG Stories Launch');
       CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, first_day TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, device TEXT NOT NULL, PRIMARY KEY (day, device));
+      CREATE TABLE IF NOT EXISTS account_visits (
+        day TEXT NOT NULL, device TEXT NOT NULL, account TEXT NOT NULL, PRIMARY KEY (day, device, account)
+      );
+      CREATE INDEX IF NOT EXISTS visits_device ON visits (device, day);
+      CREATE INDEX IF NOT EXISTS visits_account ON account_visits (account, day);
       CREATE TABLE IF NOT EXISTS rooms (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS games (
         id TEXT PRIMARY KEY, mode TEXT NOT NULL, players INTEGER NOT NULL, humans INTEGER NOT NULL,
@@ -37,6 +42,8 @@ export class Stats extends DurableObject<Env> {
     add('devices', 'place', 'TEXT');
     add('games', 'level', 'TEXT');
     add('plays', 'account', 'TEXT');
+    add('visits', 'opening', 'TEXT');
+    ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS plays_account ON plays (account, game_id)');
     add('plays', 'departed', 'INTEGER DEFAULT 0');
     add('devices', 'campaign', 'TEXT');
     ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS devices_campaign ON devices (campaign, device)');
@@ -94,8 +101,21 @@ export class Stats extends DurableObject<Env> {
     const day = dayOf(now);
     switch (e.t) {
       case 'visit':
-        this.seen(e.device, day, e);
-        sql.exec('INSERT OR IGNORE INTO visits (day, device) VALUES (?, ?)', day, e.device);
+        this.seen(e.device, day, { ...e, name: e.account ? undefined : e.name });
+        if (e.account) {
+          sql.exec('INSERT OR IGNORE INTO account_visits (day, device, account) VALUES (?, ?, ?)', day, e.device, e.account);
+          // Replace only a single guest opening that led straight to authentication.
+          // Keep other guest visits and games on shared browsers separate.
+          if (e.opening) sql.exec(
+            `DELETE FROM visits WHERE day=? AND device=? AND opening=? AND NOT EXISTS (
+              SELECT 1 FROM plays p JOIN games g ON g.id=p.game_id WHERE p.device=? AND p.account IS NULL AND g.day=?
+            )`, day, e.device, e.opening, e.device, day,
+          );
+        } else {
+          sql.exec(`INSERT INTO visits (day, device, opening) VALUES (?, ?, ?)
+                    ON CONFLICT(day, device) DO UPDATE SET opening=NULL WHERE opening IS NOT excluded.opening`,
+            day, e.device, e.opening ?? null);
+        }
         return;
       case 'room':
         sql.exec('INSERT INTO rooms (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1', day);
@@ -116,7 +136,7 @@ export class Stats extends DurableObject<Env> {
           return;
         for (const p of e.people ?? []) {
           sql.exec('INSERT OR IGNORE INTO plays (game_id, device, seat, account) VALUES (?, ?, ?, ?)', e.id, p.device, p.seat, p.account ?? null);
-          this.seen(p.device, day, { name: p.name });
+          this.seen(p.device, day, { name: p.account ? undefined : p.name });
         }
         return;
       case 'finish':
@@ -186,16 +206,35 @@ export class Stats extends DurableObject<Env> {
     if (source && source !== 'none' && !campaigns.some(c => c.code === source)) source = '';
     const args = source ? [source === 'none' ? null : source] : [];
     const match = source ? ' AND d.campaign IS ?' : '';
-    const device = source ? ' AND device IN (SELECT device FROM devices d WHERE d.campaign IS ?)' : '';
+    // The prefix cannot occur in a browser ID. Keep campaign attribution on each original browser.
+    const activity = `WITH events AS (
+      SELECT day, device, NULL AS account, NULL AS game, NULL AS seat FROM visits WHERE day>=?
+      UNION ALL SELECT day, device, account, NULL, NULL FROM account_visits WHERE day>=?
+      UNION ALL SELECT g.day, p.device, p.account, g.id, p.seat FROM games g JOIN plays p ON p.game_id=g.id WHERE g.day>=?
+    ), activity AS (
+      SELECT e.*, COALESCE('a:' || e.account, e.device) AS player, d.name, d.label, d.place, d.campaign,
+             g.mode, g.finished_at, g.winner
+      FROM events e JOIN devices d ON d.device=e.device LEFT JOIN games g ON g.id=e.game WHERE 1=1${match}
+    )`;
+    const bindings = [since, since, since, ...args];
     // A shared game counts once per participating source, and only once in All traffic.
     const game = source ? ` AND EXISTS (
       SELECT 1 FROM plays p JOIN devices d ON d.device = p.device WHERE p.game_id = games.id AND d.campaign IS ?
     )` : '';
     const by = new Map<string, DayStat>(days.map((day) => [day, { day, visitors: 0, started: 0, finished: 0, cpuGames: 0, onlineGames: 0 }]));
     const at = (day: string) => by.get(day);
-    for (const r of sql.exec<{ day: string; n: number }>(`SELECT day, COUNT(*) AS n FROM visits WHERE day >= ?${device} GROUP BY day`, since, ...args)) {
-      const d = at(r.day);
-      if (d) d.visitors = r.n;
+    const funnel = { visited: 0, started: 0, finished: 0 };
+    const counts = `COUNT(DISTINCT CASE WHEN game IS NULL THEN player END) AS visitors,
+                    COUNT(DISTINCT CASE WHEN game IS NOT NULL THEN player END) AS started,
+                    COUNT(DISTINCT CASE WHEN finished_at IS NOT NULL THEN player END) AS finished`;
+    for (const r of sql.exec<{ day: string | null; visitors: number; started: number; finished: number }>(
+      `${activity} SELECT day, ${counts} FROM activity GROUP BY day UNION ALL SELECT NULL, ${counts} FROM activity`, ...bindings,
+    )) {
+      if (r.day === null) Object.assign(funnel, { visited: r.visitors, started: r.started, finished: r.finished });
+      else {
+        const d = at(r.day);
+        if (d) Object.assign(d, r);
+      }
     }
     for (const r of sql.exec<{ day: string; cpu: number; online: number }>(
       `SELECT day, SUM(mode = 'cpu') AS cpu, SUM(mode = 'online') AS online FROM games WHERE day >= ?${game} GROUP BY day`,
@@ -204,24 +243,6 @@ export class Stats extends DurableObject<Env> {
       const d = at(r.day);
       if (d) Object.assign(d, { cpuGames: r.cpu, onlineGames: r.online });
     }
-    for (const r of sql.exec<{ day: string; started: number; finished: number }>(
-      `SELECT g.day AS day, COUNT(DISTINCT p.device) AS started,
-              COUNT(DISTINCT CASE WHEN g.finished_at IS NOT NULL THEN p.device END) AS finished
-       FROM plays p JOIN games g ON g.id = p.game_id WHERE g.day >= ?${device} GROUP BY g.day`,
-      since, ...args,
-    )) {
-      const d = at(r.day);
-      if (d) Object.assign(d, { started: r.started, finished: r.finished });
-    }
-    const visited = sql.exec<{ n: number }>(`SELECT COUNT(DISTINCT device) AS n FROM visits WHERE day >= ?${device}`, since, ...args).one().n;
-    const f = sql
-      .exec<{ started: number; finished: number }>(
-        `SELECT COUNT(DISTINCT p.device) AS started, COUNT(DISTINCT CASE WHEN g.finished_at IS NOT NULL THEN p.device END) AS finished
-         FROM plays p JOIN games g ON g.id = p.game_id WHERE g.day >= ?${device}`,
-        since, ...args,
-      )
-      .one();
-
     type Agg = { mode: string; players: number; n: number; fin: number; wins: number; turns: number | null; ms: number | null };
     const aggs = sql
       .exec<Agg>(
@@ -252,42 +273,60 @@ export class Stats extends DurableObject<Env> {
       ...PLAYER_COUNTS.map((k) => group(`${k} players`, (a) => a.players === k)),
     ];
 
-    const players = sql
-      .exec<PlayerRow>(
-        `SELECT d.device AS device, d.name AS name, c.name AS campaignName, d.label AS label, d.place AS place, COALESCE(d.last_day, d.first_day) AS lastDay,
-                COUNT(g.id) AS games, COALESCE(SUM(g.mode = 'cpu'), 0) AS cpu, COALESCE(SUM(g.mode = 'online'), 0) AS online,
-                COUNT(g.finished_at) AS finished, COALESCE(SUM(g.finished_at IS NOT NULL AND g.winner = p.seat), 0) AS wins
-         FROM devices d LEFT JOIN campaigns c ON c.code = d.campaign LEFT JOIN plays p ON p.device = d.device LEFT JOIN games g ON g.id = p.game_id AND g.day >= ?
-         WHERE (COALESCE(d.last_day, d.first_day) >= ? OR g.id IS NOT NULL)${match}
-         GROUP BY d.device ORDER BY lastDay DESC, games DESC LIMIT 500`,
-        since, since, ...args,
-      )
-      .toArray();
+    const players = sql.exec<PlayerRow>(
+      `${activity}
+       SELECT a.account, MIN(a.device) AS device, COUNT(DISTINCT a.device) AS deviceCount,
+              CASE WHEN a.account IS NULL THEN MAX(a.name) END AS name,
+              CASE WHEN COUNT(DISTINCT COALESCE(a.campaign,'')) > 1 THEN 'Multiple sources' ELSE MAX(c.name) END AS campaignName,
+              MAX(a.label) AS label, MAX(a.place) AS place, MAX(a.day) AS lastDay, COUNT(DISTINCT a.day) AS activeDays,
+              COUNT(DISTINCT game) AS games, COUNT(DISTINCT CASE WHEN mode='cpu' THEN game END) AS cpu,
+              COUNT(DISTINCT CASE WHEN mode='online' THEN game END) AS online,
+              COUNT(DISTINCT CASE WHEN finished_at IS NOT NULL THEN game END) AS finished,
+              COUNT(DISTINCT CASE WHEN finished_at IS NOT NULL AND winner=seat THEN game END) AS wins
+       FROM activity a LEFT JOIN campaigns c ON c.code=a.campaign
+       GROUP BY player ORDER BY lastDay DESC, games DESC LIMIT 500`, ...bindings,
+    ).toArray();
 
-    return { source, campaigns, today: days[n - 1]!, days: [...by.values()], funnel: { visited, started: f.started, finished: f.finished }, groups, players };
+    return { source, campaigns, today: days[n - 1]!, days: [...by.values()], funnel, groups, players };
   }
 
-  player(device: string): PlayerDetail | null {
+  player(id: string, account = false): PlayerDetail | null {
     const sql = this.ctx.storage.sql;
-    const row = sql
-      .exec<Omit<PlayerDetail, 'games' | 'days'>>(
-        `SELECT device, name, label, place, first_day AS firstDay, COALESCE(last_day, first_day) AS lastDay,
-                (SELECT name FROM campaigns WHERE code = devices.campaign) AS campaignName
-         FROM devices WHERE device = ?`,
-        device,
-      )
-      .toArray()[0];
-    if (!row) return null;
-    const days = sql.exec<{ day: string }>('SELECT day FROM visits WHERE device = ? ORDER BY day DESC LIMIT 60', device).toArray().map((r) => r.day);
-    const games = sql
-      .exec<PlayerGame>(
-        `SELECT g.started_at AS startedAt, g.finished_at AS finishedAt, g.mode, g.players, g.turns,
-                CASE WHEN g.finished_at IS NULL THEN NULL WHEN g.winner = p.seat THEN 1 ELSE 0 END AS won
-         FROM plays p JOIN games g ON g.id = p.game_id WHERE p.device = ? ORDER BY g.started_at DESC LIMIT 100`,
-        device,
-      )
-      .toArray();
-    return { ...row, days, games };
+    const visits = account ? 'account_visits WHERE account=?' : 'visits WHERE device=?';
+    const plays = account ? 'p.account=?' : 'p.device=? AND p.account IS NULL';
+    const activity = `WITH events AS (
+      SELECT device,day,NULL AS game FROM ${visits}
+      UNION ALL SELECT p.device,g.day,g.id FROM plays p JOIN games g ON g.id=p.game_id WHERE ${plays}
+    )`;
+    const devices = sql.exec<PlayerDevice>(
+      `${activity} SELECT e.device, d.label, d.place, c.name AS campaignName, MIN(e.day) AS firstDay,
+         MAX(e.day) AS lastDay, COUNT(DISTINCT e.game) AS games
+       FROM events e JOIN devices d ON d.device=e.device LEFT JOIN campaigns c ON c.code=d.campaign
+       GROUP BY e.device ORDER BY lastDay DESC, e.device`, id, id,
+    ).toArray();
+    const first = devices[0];
+    if (!first) return null;
+    const name = account ? null : sql.exec<{ name: string | null }>('SELECT name FROM devices WHERE device=?', id).one().name;
+    const active = sql.exec<{ day: string; n: number }>(
+      `${activity} SELECT day, COUNT(*) OVER () AS n FROM events GROUP BY day ORDER BY day DESC LIMIT 60`, id, id,
+    ).toArray();
+    const days = active.map(r => r.day);
+    const games = sql.exec<PlayerGame & { total: number; finished: number; wins: number }>(
+      `WITH history AS (
+         SELECT g.started_at AS startedAt, g.finished_at AS finishedAt, g.mode, g.players, g.turns,
+           CASE WHEN g.finished_at IS NULL THEN NULL ELSE MAX(CASE WHEN g.winner=p.seat THEN 1 ELSE 0 END) END AS won
+         FROM plays p JOIN games g ON g.id=p.game_id WHERE ${plays} GROUP BY g.id
+       ) SELECT *, COUNT(*) OVER () AS total, COUNT(won) OVER () AS finished, COALESCE(SUM(won) OVER (),0) AS wins
+         FROM history ORDER BY startedAt DESC LIMIT 100`, id,
+    ).toArray();
+    const totals = {
+      games: games[0]?.total ?? 0, finished: games[0]?.finished ?? 0, wins: games[0]?.wins ?? 0,
+      activeDays: active[0]?.n ?? 0,
+    };
+    return {
+      account: account ? id : null, device: first.device, name, label: first.label, place: first.place,
+      campaignName: first.campaignName, firstDay: devices.map(d => d.firstDay).sort()[0]!, lastDay: first.lastDay,
+      devices, days, games, totals,
+    };
   }
 }
-

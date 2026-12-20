@@ -19,6 +19,12 @@ Home, the guest receipt, the icon picker and the game menu launch the browser’
 * Five starter icons, five sign-up bonus icons, ten more at Landlord, then eight each at Tycoon and Capitalist. If all five starter icons are taken in a six- or seven-player room, extra guests choose a ringed copy for that game. The 18 new Phosphor icons are provisional. Falling below a piece's rank hides it until re-earned and uses the boat as a fallback. Rooms take the player's rank on joining. There are no extra milestone or seasonal pieces, podium badges, gameplay perks or end-game unlock animations in this version.
 * Account deletion removes the League profile, sessions, links and results. Existing private usage statistics are separate and retained. Music stays in the game menu. Guests without a saved name see Guest and can claim eligible device history without entering a name. Edit name is available after sign-up.
 
+## Private usage statistics
+
+* Signed-in page opens, passkey verification and game starts use the server account ID. The private dashboard reads the current display name from League. Deleted accounts retain historical totals under a deleted-account label.
+* A successful login replaces the guest visit for that same page opening when it was the only one that day and no guest game was played. Visits are counted per Eastern day. Earlier anonymous visits and games stay separate, including games credited to the leaderboard at signup. Existing signed-in games already have an account ID.
+* Device counts refer to browser storage IDs. Traffic filters follow each browser’s original campaign. The detail page shows all sources, with totals over all time and lists of the latest 100 games and 60 active days.
+
 ## Local verification
 
 Run npm ci, npm run typecheck, npm test and npm run build from the root. Start npm run dev -w @landgrab/server and open http://localhost:8787. Play a qualifying practice game, claim the receipt with a passkey, pick a default and override it in Host. Sign out and back in to check the saved default and that history was credited only once. Check the monthly board and account deletion with test data. Before release, check cancel and retry, Face ID on an iPhone, Android screen unlock and login on a second device with a synced passkey.

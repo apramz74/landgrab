@@ -147,7 +147,10 @@ td{text-align:right;padding:9px 6px;border-top:1.5px solid #E6EAEE;font-weight:6
 tr.pin td{border-top:none;background:#F4F6F1;font-weight:800}tr.pin td:first-child{border-radius:6px 0 0 6px;padding-left:8px}tr.pin td:last-child{border-radius:0 6px 6px 0;padding-right:8px}
 tr.gap td{border-top:1.5px solid ${INK}}
 .gname{display:flex;align-items:center;gap:7px;font-weight:700}.gname i{width:11px;height:11px;border:1.5px solid ${INK};border-radius:3px}
-.who b{display:block;font-weight:700;font-size:14px}.who b.anon{font-weight:600;color:#3d4246}.who small{display:block;font-weight:500;font-size:11px;color:${GREY}}a.who{display:block;text-decoration:none}
+.who b{display:block;font-weight:700;font-size:14px}.who b.anon{font-weight:600;color:#3d4246}.who small{display:block;font-weight:500;font-size:11px;color:${GREY}}a.who{display:block;text-decoration:none;overflow-wrap:anywhere}.who .member{color:#1E4C9A;font-weight:700}
+.who:hover b{text-decoration:underline}.note{color:#4d5862;font-size:13px;margin:0 2px 10px}
+.kv b,h1{overflow-wrap:anywhere}.kv div{min-width:0}.device-list small{display:block;color:#636e76;font-weight:500}
+@media(max-width:380px){.page{padding-inline:10px}.players th{letter-spacing:0}.players td,.players th{padding-inline:2px}.players .who b{font-size:12px}}
 .split .o{color:#B5600E}.split .b{color:${C.online}}
 .empty{color:${GREY};font-weight:500;text-align:left}
 .back{font-weight:700;font-size:12px;letter-spacing:.12em;color:${GREY};text-decoration:none}
@@ -251,13 +254,16 @@ function groupRow(g: GroupStat, i: number): string {
 }
 
 function playerRow(p: PlayerRow, today: string, key: string, source: string): string {
-  const href = `/stats?key=${encodeURIComponent(key)}&player=${encodeURIComponent(p.device)}${source ? `&source=${encodeURIComponent(source)}` : ''}`;
+  const href = `/stats?key=${encodeURIComponent(key)}&player=${encodeURIComponent(p.account ? 'a:' + p.account : p.device)}${source ? `&source=${encodeURIComponent(source)}` : ''}`;
   const city = p.place?.split(',')[0];
-  const title = p.name ? `<b>${esc(p.name)}</b>` : `<b class="anon">${esc(p.label ?? 'Unknown')}</b>`;
-  const sub = p.name ? [p.label, city].filter(Boolean).join(' · ') : city ?? '';
+  const display = p.account ? playerName(p) : p.name ?? p.label ?? 'Unknown';
+  const title = `<b${p.account || p.name ? '' : ' class="anon"'}>${esc(display)}</b>`;
+  const sub = p.account
+    ? `Account · ${p.deviceCount} ${p.deviceCount === 1 ? 'browser' : 'browsers'}`
+    : [p.name && p.label, city].filter(Boolean).join(' · ');
   const rate = p.finished ? p.wins / p.finished : -1;
-  return `<tr><td data-v="${esc((p.name ?? p.label ?? '').toLowerCase())}"><a class="who" href="${esc(href)}">${title}<small>${esc(sub)}</small>${p.campaignName ? `<small>${esc(p.campaignName)}</small>` : ''}</a></td>
-<td data-v="${p.games}">${p.games}</td><td class="split hide-s" data-v="${p.online}"><span class="o">${p.cpu}</span> / <span class="b">${p.online}</span></td>
+  return `<tr><td data-v="${esc(display.toLowerCase())}"><a class="who" href="${esc(href)}">${title}<small${p.account ? ' class="member"' : ''}>${esc(sub)}</small>${p.campaignName ? `<small>${esc(p.campaignName)}</small>` : ''}</a></td>
+<td class="hide-s" data-v="${p.activeDays ?? 0}">${p.activeDays ?? 0}</td><td data-v="${p.games}">${p.games}</td><td class="split hide-s" data-v="${p.online}"><span class="o">${p.cpu}</span> / <span class="b">${p.online}</span></td>
 <td data-v="${rate}">${pctOf(p.wins, p.finished)}</td><td data-v="${p.lastDay}">${seen(p.lastDay, today)}</td></tr>`;
 }
 
@@ -291,16 +297,21 @@ ${legend([['VISITED', C.visited], ['STARTED', C.started], ['FINISHED', C.finishe
 <div class="card" style="padding:14px 14px 6px"><table class="sortable"><thead><tr>${th('', { text: true })}${th('GAMES')}${th('WIN RATE')}${th('AVG TURNS')}${th('AVG MIN')}</tr></thead>
 <tbody>${s.groups.map(groupRow).join('')}</tbody></table></div>
 <div class="sec">PLAYERS</div>
-<div class="card" style="padding:14px 14px 6px"><table class="sortable"><thead><tr>${th('PLAYER', { text: true })}${th('GAMES')}${th('CPU / ONLINE', { cls: 'hide-s' })}${th('WIN RATE')}${th('LAST SEEN', { sorted: 'desc' })}</tr></thead>
-<tbody>${s.players.map((p) => playerRow(p, s.today, key, s.source)).join('') || '<tr><td colspan="5" class="empty">Nobody has played yet.</td></tr>'}</tbody></table></div>`,
+<p class="note">Signed-in activity counts once per account across browsers. Guest activity counts separately per browser.</p>
+<div class="card players" style="padding:14px 14px 6px"><table class="sortable"><thead><tr>${th('PLAYER', { text: true })}${th('DAYS', { cls: 'hide-s' })}${th('GAMES')}${th('CPU / ONLINE', { cls: 'hide-s' })}${th('WIN RATE')}${th('LAST SEEN', { sorted: 'desc' })}</tr></thead>
+<tbody>${s.players.map((p) => playerRow(p, s.today, key, s.source)).join('') || '<tr><td colspan="6" class="empty">Nobody has played yet.</td></tr>'}</tbody></table></div>`,
   );
 }
 
 const ET_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export function playerPage(p: PlayerDetail, key: string, source = ''): string {
-  const finished = p.games.filter((g) => g.won !== null);
-  const wins = finished.filter((g) => g.won === 1).length;
+  const { finished, wins, games, activeDays } = p.totals;
+  const devices = p.account ? `<div class="sec">BROWSERS</div>
+<div class="card device-list"><table><thead><tr><th>BROWSER</th><th>GAMES</th><th>LAST SEEN</th></tr></thead>
+<tbody>${p.devices.map(d => `<tr><td>${esc(d.label ?? 'Unknown')} #${esc(d.device.slice(0, 4))}
+<small>${esc([d.place, d.campaignName ?? 'Unattributed'].filter(Boolean).join(' · '))}</small></td>
+<td>${d.games}</td><td>${short(d.lastDay)}</td></tr>`).join('')}</tbody></table></div>` : '';
   const kv = (k: string, v: string) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
   const rows = p.games
     .map((g) => {
@@ -312,13 +323,14 @@ export function playerPage(p: PlayerDetail, key: string, source = ''): string {
   return shell(
     `${playerName(p)} · stats`,
     `<a class="back" href="/stats?key=${encodeURIComponent(key)}${source ? `&amp;source=${encodeURIComponent(source)}` : ''}">← BACK TO STATS</a>
-<h1>${esc(p.name ?? p.label ?? 'Unknown')}</h1>
-<div class="sec">PROFILE</div>
-<div class="card"><div class="kv">${kv('Name', p.name ?? '(never typed one)')}${kv('Traffic source', p.campaignName ?? 'Unattributed')}${kv('Device', p.label ?? '–')}${kv('Location', p.place ?? '–')}${kv('First seen', short(p.firstDay))}${kv('Last seen', short(p.lastDay))}${kv('Days active', String(p.days.length))}${kv('Games', String(p.games.length))}${kv('Win rate', pctOf(wins, finished.length))}</div></div>
-<div class="sec">GAMES</div>
+<h1>${esc(p.account ? playerName(p) : p.name ?? p.label ?? 'Unknown')}</h1>
+<div class="sec">${p.account ? 'ACCOUNT' : 'GUEST BROWSER'} · ALL TIME</div>
+<div class="card"><div class="kv">${p.account ? kv('Browsers', String(p.devices.length)) : kv('Traffic source', p.campaignName ?? 'Unattributed') + kv('Device', p.label ?? '–') + kv('Location', p.place ?? '–')}${kv('First seen', short(p.firstDay))}${kv('Last seen', short(p.lastDay))}${kv('Days active', String(activeDays))}${kv('Games', String(games))}${kv('Win rate', pctOf(wins, finished))}</div></div>
+${devices}
+<div class="sec">${games > p.games.length ? 'LAST 100 GAMES' : 'GAMES'}</div>
 <div class="card" style="padding:14px 14px 6px"><table class="sortable"><thead><tr>${th('STARTED (ET)', { sorted: 'desc' })}${th('MODE', { text: true })}${th('PLAYERS')}${th('RESULT')}${th('TURNS', { cls: 'hide-s' })}${th('MIN')}</tr></thead>
 <tbody>${rows || '<tr><td colspan="6" class="empty">No games yet.</td></tr>'}</tbody></table></div>
-<div class="sec">DAYS ACTIVE</div>
+<div class="sec">${activeDays > p.days.length ? 'LAST 60 ACTIVE DAYS' : 'DAYS ACTIVE'}</div>
 <div class="days">${p.days.map(short).join(' · ') || 'None yet.'}</div>`,
   );
 }
