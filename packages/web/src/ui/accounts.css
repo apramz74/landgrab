@@ -181,6 +181,51 @@
   border-radius: 14px;
   box-shadow: 3px 4px #191919;
 }
+.league .monthPlace {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px dashed #96a1a6;
+  border-radius: 0;
+}
+.monthPlace small {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.accountPrivacy {
+  padding: 0 15px;
+  background: #f7fafb;
+  border: 1.5px solid #859399;
+  border-radius: 12px;
+}
+.accountPrivacy > div {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 12px;
+  padding: 13px 0;
+  font-size: 15px;
+}
+.accountPrivacy > div + div {
+  border-top: 1px dashed #96a1a6;
+}
+.accountPrivacy small {
+  margin-top: 3px;
+  color: #435058;
+  font-weight: 500;
+  font-size: 14px;
+}
+.league .deleteAccount {
+  color: #ae1b28;
+  border-color: currentColor;
+  background: transparent;
+  box-shadow: none;
+}
+.league .deleteAccount:active {
+  background: #fce4e5;
+}
 .disc {
   display: grid;
   place-items: center;
@@ -586,6 +631,21 @@
   border: 2px solid;
 }
 @media (max-width: 370px) {
+  .accountPage:has(.accountPrivacy) {
+    padding-inline: 14px;
+    gap: 12px;
+  }
+  .accountPrivacy > div {
+    padding: 10px 0;
+    gap: 9px;
+  }
+  .progress .acLine {
+    gap: 5px;
+  }
+  .progress .acLine > small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
   .standing .rankChip {
     font-size: 9px;
     padding: 2px;

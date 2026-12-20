@@ -1,6 +1,6 @@
 import { useState, useEffect, useContext, createContext, useCallback, useRef, type ReactNode } from 'react';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { UserCircle, Lock, Trophy } from '@phosphor-icons/react';
+import { UserCircle, Lock, Trophy, Trash } from '@phosphor-icons/react';
 import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES, RING } from '@landgrab/server';
 import { deviceId } from '../game/stats';
 import { loadProfile } from '../game/online';
@@ -40,9 +40,9 @@ export function Accounts({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(''), data.me ? 2800 : 4500);
+    const timer = setTimeout(() => setNotice(''), 4500);
     return () => clearTimeout(timer);
-  }, [notice, data.me]);
+  }, [notice]);
   function open(next: Page) {
     setNotice('');
     setPage(next);
@@ -85,7 +85,6 @@ export function Accounts({ children }: { children: ReactNode }) {
       ++revision.current;
       set(account);
       setPage(null);
-      setNotice(signup ? `Account created · ${owned(account.me.rank).length - owned().length} icons unlocked` : 'Logged in');
     } catch (error) {
       if (error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
         setNotice(
@@ -359,8 +358,9 @@ function Profile({ me }: { me: Row & Score }) {
       <div className="paper">
         <div className="acLine">
           <Name row={me} />
-          <button className="plain" onClick={() => open('board')}>
-            #{me.place} · {date.toLocaleString('en', { month: 'long' })}
+          <button className="plain monthPlace" onClick={() => open('board')}>
+            <span>#{me.place}</span>
+            <small>{date.toLocaleString('en', { month: 'long' })}</small>
           </button>
         </div>
         <Progress {...me} />
@@ -385,9 +385,24 @@ function Profile({ me }: { me: Row & Score }) {
         Edit name
       </button>
       <button onClick={() => exit('logout')}>Sign out</button>
-      <small>{privacy}</small>
-      <button className="plain" onClick={() => exit('delete')}>
-        Delete account
+      <section className="accountPrivacy" aria-label="Account privacy">
+        <div>
+          <Lock weight="fill" size={20} aria-hidden />
+          <div>
+            <b>Saved to your account</b>
+            <small>Player name, linked devices and game results</small>
+          </div>
+        </div>
+        <div>
+          <Trophy weight="fill" size={20} aria-hidden />
+          <div>
+            <b>Visible on the leaderboard</b>
+            <small>Name, icon, rank and points</small>
+          </div>
+        </div>
+      </section>
+      <button className="deleteAccount" onClick={() => exit('delete')}>
+        <Trash weight="bold" size={17} aria-hidden /> Delete account
       </button>
     </>
   );
