@@ -30,7 +30,7 @@ npm run dev -w @landgrab/server    # http://localhost:8787: the app plus game ro
 For working on the app with hot reload, also run `npm run dev -w @landgrab/web`; Vite (port 5173) passes `/api` to port 8787.
 
 - **Host a game** makes a room with a 4-letter code. **Invite friends** shares the link (`/ABCD`); friends open it,
-  type a name, pick a piece and join. The host can add CPU seats and starts the game (2 to 5 players).
+  type a name, pick a piece and join. The host can add CPU seats and starts the game (2 to 7 players).
 - **Rejoin**: your seat token is kept in the browser, so a reload, a locked phone or opening the link again puts you
   back in your seat. The home screen offers "Back to game ABCD". Players who are away get a no-signal mark by their name.
 - **Leaving** in the lobby frees your seat; mid-game a CPU takes over your seat so the others can finish.
@@ -52,7 +52,7 @@ For working on the app with hot reload, also run `npm run dev -w @landgrab/web`;
   dropped connection and a rejoin: `npx wrangler dev --var CPU_DELAY_MS:20` then `node test/live.mjs`.
 
 Voice chat (`packages/web/src/game/voice.ts`): each phone sends its mic straight to the others in voice (WebRTC, a
-full mesh, fine for 5 players). The room passes along the setup messages (`rtc`) and tracks who is in voice per
+full mesh with up to 6 connections per phone). The room passes along the setup messages (`rtc`) and tracks who is in voice per
 connection (`voice`); nothing about voice is saved. For each pair the player with the smaller id makes the offer and
 restarts a connection that fails. iPhone Safari stops the mic when the phone locks; coming back gets the mic again and
 reconnects. `GET /api/rooms/:code/ice?token=…` gives connection servers: Cloudflare STUN by default, plus Cloudflare
@@ -67,7 +67,22 @@ root directory blank (repo root), build command `npm run build -w @landgrab/web`
 `npx wrangler deploy --config packages/server/wrangler.jsonc`. The Worker's name in Cloudflare must match `name` in that file (`landgrab`).
 By hand: `npx wrangler login`, then `npm run deploy -w @landgrab/server`.
 
-## Play it (phase 2: you against 1 to 4 CPUs)
+## Campaign links
+
+In the private stats dashboard, choose **New link**, enter a campaign name and copy the short URL.
+Share only the public link. Its five-character code includes a digit so it cannot be a room invite.
+The app sends the code on the usual visit event and removes it from the address bar.
+
+**Traffic source** filters the last 30 days of activity, funnel, game stats and players by the browser's
+first recorded source. The campaign comparison stays visible for switching between sources.
+Only a registered link on a new browser's first visit gets credit. Direct returns keep that source.
+Existing browsers and untagged first visits stay unattributed. Switching browsers or clearing site
+data can count the same person again. Forwarded links credit the original campaign.
+
+Visitors, starters and finishers count distinct browsers. A multiplayer game counts once under each
+participating source and once overall. Games without a browser ID appear only in All traffic.
+
+## Play it (phase 2: you against 1 to 6 CPUs)
 
 ```sh
 npm install

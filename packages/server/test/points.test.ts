@@ -35,6 +35,18 @@ describe('league scoring', () => {
     for (let i = 0; i < 5; i++) join(room, 'Guest', 'boat', 'token' + i);
     expect(new Set(room.seats.map((seat) => seat.piece))).toEqual(new Set(owned()));
   });
+  it('keeps seven guest seats distinct without granting a member icon', () => {
+    const room = newRoom('ABCD', 1);
+    for (let i = 0; i < 7; i++) join(room, 'Guest', 'boat', 'token' + i);
+    expect(room.seats.slice(5).map((s) => s.piece)).toEqual(['ring-boat', 'ring-car']);
+    expect(room.seats.every((s) => owned().some((p) => s.piece === p || s.piece === 'ring-' + p))).toBe(true);
+  });
+  it('lets a member keep their unlocked icon in a six-player room', () => {
+    const room = newRoom('ABCD', 1);
+    for (let i = 0; i < 5; i++) join(room, 'Guest', 'boat', 'token' + i);
+    join(room, 'Alex', 'rocket', 'member', undefined, 0);
+    expect(room.seats[5]).toMatchObject({ piece: 'rocket', rank: 0 });
+  });
   it('grants exactly the five advertised icons on signup', () => {
     expect(rewardsFor(0)).toEqual(['rocket', 'tractor', 'avocado', 'umbrella', 'fish']);
     expect(owned(0)).toEqual([...owned(), ...rewardsFor(0)]);

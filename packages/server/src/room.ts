@@ -16,7 +16,7 @@ import {
   type PlayerId,
 } from '@landgrab/engine';
 import { isDeviceId, type StatEvent } from './stats';
-import { NAME_MAX, PIECES, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
+import { CPU_NAMES, NAME_MAX, PIECES, RING, roomChoices, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -46,8 +46,6 @@ export class RoomError extends Error {
   }
 }
 
-const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica', 'Rosa'];
-
 export function newRoom(code: string, now: number): RoomData {
   return { code, hostId: null, seats: [], tokens: {}, game: null, notice: null, seq: 0, createdAt: now, touchedAt: now };
 }
@@ -57,11 +55,12 @@ function cleanName(name: unknown, fallback: string): string {
   return s || fallback;
 }
 
-function freePiece(room: RoomData, want: unknown, exceptId?: PlayerId): string {
+function freePiece(room: RoomData, want: string | null, exceptId?: PlayerId, rank?: number): string {
   const taken = new Set(room.seats.filter((s) => s.id !== exceptId).map((s) => renamedPiece(s.piece)));
-  if (typeof want === 'string') want = renamedPiece(want);
-  if (typeof want === 'string' && (PIECES as readonly string[]).includes(want) && !taken.has(want)) return want;
-  return PIECES.find((p) => !taken.has(p)) ?? PIECES[0];
+  if (want === null) return PIECES.find((p) => !taken.has(p))!; // CPU seat
+  const { available, ring } = roomChoices(taken, rank);
+  const piece = available.find((p) => p === renamedPiece(want)) ?? available[0]!;
+  return ring ? RING + piece : piece;
 }
 
 function lobbyOnly(room: RoomData) {
@@ -73,11 +72,11 @@ function hostOnly(room: RoomData, by: PlayerId) {
 }
 
 /** Takes a new seat. Returns the seat id and the secret token for rejoining. */
-export function join(room: RoomData, name: string, piece: string, token: string, device?: unknown): PlayerId {
+export function join(room: RoomData, name: string, piece: string, token: string, device?: unknown, rank?: number): PlayerId {
   lobbyOnly(room);
   if (room.seats.length >= MAX_PLAYERS) throw new RoomError('full', `This game is full (${MAX_PLAYERS} players).`);
   const id = `p${++room.seq}`;
-  room.seats.push({ id, name: cleanName(name, `Player ${room.seats.length + 1}`), piece: freePiece(room, piece), cpu: false });
+  room.seats.push({ id, name: cleanName(name, `Player ${room.seats.length + 1}`), piece: freePiece(room, piece, undefined, rank), rank, cpu: false });
   room.tokens[token] = id;
   if (isDeviceId(device)) (room.devices ??= {})[id] = device;
   if (!room.hostId) room.hostId = id;
@@ -121,7 +120,7 @@ export function handle(room: RoomData, by: PlayerId, msg: ClientMsg): Outcome {
       lobbyOnly(room);
       const seat = room.seats.find((s) => s.id === by)!;
       seat.name = cleanName(msg.name, seat.name);
-      seat.piece = freePiece(room, msg.piece, by);
+      seat.piece = freePiece(room, msg.piece, by, seat.rank);
       return {};
     }
     case 'addCpu': {

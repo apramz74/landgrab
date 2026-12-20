@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CARD_LIST, apply, createGame, viewFor } from '../src';
 import { everyCard, p, rejects, run, table } from './helpers';
 
-const players = (n: number) => 'abcde'.slice(0, n).split('').map((id) => ({ id, name: id }));
+const players = (n: number) => 'abcdefgh'.slice(0, n).split('').map((id) => ({ id, name: id }));
 
 describe('deck', () => {
   it('has 106 cards in the right mix', () => {
@@ -37,9 +37,10 @@ describe('createGame', () => {
     );
   });
 
-  it('takes 2 to 5 players', () => {
+  it('takes 2 to 7 players', () => {
     expect(() => createGame({ players: players(1), seed: 1 })).toThrow();
-    expect(() => createGame({ players: [...players(5), { id: 'f', name: 'f' }], seed: 1 })).toThrow();
+    expect(createGame({ players: players(7), seed: 1 }).players).toHaveLength(7);
+    expect(() => createGame({ players: players(8), seed: 1 })).toThrow(/2 to 7 players/);
     expect(() => createGame({ players: [{ id: 'a', name: 'x' }, { id: 'a', name: 'y' }], seed: 1 })).toThrow();
   });
 });

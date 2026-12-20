@@ -5,6 +5,7 @@
 //   GET  /api/rooms/:code/ice  → { iceServers }  for voice chat (?token=… of a seat in that room)
 //   GET  /api/rooms/:code/status?token=…  → RoomStatus for the home screen (404 if you're not seated there)
 //   POST /api/stats            ← usage beacon from the app (a visit, or a game against CPUs starting or ending)
+//   POST /stats?key=…          → create a private campaign and its public short code
 //   GET  /stats?key=…          → private usage stats page (only when the STATS_KEY secret is set)
 //
 // Everything else is the built web app (packages/web/dist), with index.html for any unknown path,
@@ -89,17 +90,27 @@ export default {
       const key = url.searchParams.get('key') ?? '';
       if (!env.STATS_KEY || !sameKey(key, env.STATS_KEY)) return new Response('Not found', { status: 404 });
       const stats = env.STATS.get(env.STATS.idFromName('global'));
+      if (req.method === 'POST') {
+        if (req.headers.get('Content-Type') !== 'application/json' || req.headers.get('Origin') !== url.origin) {
+          return new Response('Invalid request', { status: 403 });
+        }
+        const body = await req.json<{ name?: unknown }>().catch(() => null);
+        if (typeof body?.name !== 'string') return new Response('Bad campaign', { status: 400 });
+        const result = await stats.createCampaign(body.name);
+        return Response.json(result, { status: 'error' in result ? 400 : 201, headers: { 'Cache-Control': 'no-store' } });
+      }
+      const source = url.searchParams.get('source') ?? '';
       const player = url.searchParams.get('player');
       let html: string;
       if (player !== null) {
         const p = isDeviceId(player) ? await stats.player(player) : null;
         if (!p) return new Response('No such player', { status: 404 });
-        html = playerPage(p, key);
+        html = playerPage(p, key, source);
       } else {
-        html = statsPage(await stats.summary(), key);
+        html = statsPage(await stats.summary(30, Date.now(), source), key);
       }
       return new Response(html, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'strict-origin' },
       });
     }
     if (url.pathname === '/api/stats' && req.method === 'POST') {
@@ -249,11 +260,8 @@ export class Room extends DurableObject<Env> {
         const account = att.session ? await league(this.env).seat(att.session) : null;
         if ((ws.deserializeAttachment() as Attachment).playerId || ws.readyState !== WebSocket.OPEN) return;
         const piece = owned(account?.rank).find((p) => p === msg.piece) ?? 'boat';
-        const you = join(room, msg.name, piece, token, msg.device);
-        if (account) {
-          (room.accounts ??= {})[you] = account.id;
-          room.seats.find((s) => s.id === you)!.rank = account.rank;
-        }
+        const you = join(room, msg.name, piece, token, msg.device, account?.rank);
+        if (account) (room.accounts ??= {})[you] = account.id;
         ws.serializeAttachment({ playerId: you } satisfies Attachment);
         this.send(ws, { t: 'welcome', you, token });
       } else {

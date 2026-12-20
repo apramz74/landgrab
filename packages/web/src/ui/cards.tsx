@@ -1,5 +1,6 @@
 // Card drawings: hand cards, board mini cards, bills and detail-sheet cards.
 import type { CSSProperties, ReactNode } from 'react';
+import { RING } from '@landgrab/server';
 import { COLOR_DEFS, card, type CardId, type Color } from '@landgrab/engine';
 import {
   BILL_TINT,
@@ -43,6 +44,13 @@ import { Cat, Tree, Bicycle, Sun, Coffee, PawPrint, CastleTurret, AirplaneTilt, 
 const extras = { Cat, Tree, Bicycle, Sun, Coffee, PawPrint, CastleTurret, AirplaneTilt, Diamond, Guitar, Lightning, Planet, Crown, Trophy, FlyingSaucer, Butterfly, TreasureChest, Fire };
 // fill and strokeWidth are kept for callers; Phosphor fill icons use one color.
 export function PieceIcon({ piece, size = 15, color = INK }: { piece: Piece | string; size?: number; color?: string; fill?: string; strokeWidth?: number }) {
+  if (piece.startsWith(RING)) {
+    return (
+      <span style={{ width: size, height: size, flexShrink: 0, display: 'grid', placeItems: 'center', borderRadius: '50%', border: `1.5px solid ${color}` }}>
+        <Ph name={pieceOf(piece.slice(RING.length))} size={Math.round(size * 0.66)} color={color} />
+      </span>
+    );
+  }
   const Icon = Object.hasOwn(extras, piece) ? extras[piece as keyof typeof extras] : undefined;
   if (Icon) return <Icon weight="fill" color={color} size={size} />;
   return <Ph name={pieceOf(piece)} size={size} color={color} />;

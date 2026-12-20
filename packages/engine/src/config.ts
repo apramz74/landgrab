@@ -2,7 +2,8 @@ import data from './data/cards.json';
 import type { GameConfig } from './types';
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 5;
+export const MAX_PLAYERS = 7;
+export const PLAYER_COUNTS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
 
 export const DEFAULT_CONFIG: GameConfig = {
   handSize: data.rules.handSize,

@@ -9,12 +9,12 @@ describe('beacons', () => {
   it('accepts visits and CPU game starts and finishes', () => {
     expect(parseBeacon({ t: 'visit', device: UUID })).toEqual({ t: 'visit', device: UUID });
     expect(parseBeacon({ t: 'start', id: UUID, players: 4 })).toEqual({ t: 'start', id: `cpu-${UUID}`, mode: 'cpu', players: 4, humans: 1 });
-    expect(parseBeacon({ t: 'start', id: UUID, players: 4, device: UUID })).toMatchObject({ people: [{ device: UUID, seat: 'you' }] });
+    expect(parseBeacon({ t: 'start', id: UUID, players: 7, device: UUID })).toMatchObject({ people: [{ device: UUID, seat: 'you' }] });
     expect(parseBeacon({ t: 'finish', id: UUID, won: true, turns: 31 })).toEqual({ t: 'finish', id: `cpu-${UUID}`, won: true, turns: 31, winner: 'you' });
   });
 
   it('refuses anything else', () => {
-    for (const b of [null, 'x', {}, { t: 'visit', device: 'a b' }, { t: 'start', id: UUID, players: 9 }, { t: 'finish', id: UUID, won: 'yes', turns: 3 }, { t: 'room' }, { t: 'start', id: '<script>', players: 3 }])
+    for (const b of [null, 'x', {}, { t: 'visit', device: 'a b' }, { t: 'start', id: UUID, players: 8 }, { t: 'finish', id: UUID, won: 'yes', turns: 3 }, { t: 'room' }, { t: 'start', id: '<script>', players: 3 }])
       expect(parseBeacon(b)).toBeNull();
   });
 });
@@ -46,7 +46,7 @@ it('labels devices and names players', async () => {
 
 function summary(over: Partial<Summary> = {}): Summary {
   const days = lastDays(30, Date.parse('2026-12-17T15:00:00Z')).map((day) => ({ day, visitors: 0, started: 0, finished: 0, cpuGames: 0, onlineGames: 0 }));
-  return { today: '2026-12-17', days, funnel: { visited: 0, started: 0, finished: 0 }, groups: [], players: [], ...over };
+  return { source: '', campaigns: [], today: '2026-12-17', days, funnel: { visited: 0, started: 0, finished: 0 }, groups: [], players: [], ...over };
 }
 
 it('counts days in Eastern time', () => {

@@ -7,7 +7,7 @@ export interface RoomSeat {
   rank?: number;
   id: PlayerId;
   name: string;
-  /** A piece name from the web app's PIECE_LIST. */
+  /** A catalog piece, optionally ringed for an extra guest in a full starter set. */
   piece: string;
   cpu: boolean;
   /** A player who left mid-game; a CPU plays their seat until the game ends. */
@@ -134,8 +134,17 @@ const unlockEnds = [5, 10, 20, 28, PIECES.length] as const;
 export const owned = (rank = -1) => PIECES.slice(0, unlockEnds[rank + 1] ?? unlockEnds[0]);
 export const rewardsFor = (rank: number) => PIECES.slice(rank < 0 ? 0 : unlockEnds[rank], unlockEnds[rank + 1]);
 
+// Seven seats share five starter icons. A second copy gets a ring only in this room.
+export const RING = 'ring-';
+export function roomChoices(taken: ReadonlySet<string>, rank?: number) {
+  const pieces = owned(rank);
+  const ring = pieces.every((p) => taken.has(p));
+  return { ring, available: pieces.filter((p) => !taken.has(ring ? RING + p : p)) };
+}
+
 /** Old piece names that were replaced (lighthouse became avocado, 2026-12-15). */
 export const renamedPiece = (p: string): string => (p === 'lighthouse' ? 'avocado' : p);
+export const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica', 'Rosa', 'Leo'];
 export const NAME_MAX = 12;
 
 /** A seated player's at-a-glance view of a room, for the home screen's "Your games" list. */
@@ -149,3 +158,7 @@ export interface RoomStatus {
   waitingOn: { name: string; you: boolean } | null;
   host: boolean;
 }
+
+// Campaign paths always include a digit and are longer than four-letter room codes.
+export const isCampaignCode = (s: unknown): s is string =>
+  typeof s === 'string' && /^[a-z2-9]{5}$/.test(s) && /[2-9]/.test(s);

@@ -67,8 +67,9 @@ function Root() {
 }
 
 // ?lab loads the page without the app, so test scripts can prepare a saved game first.
-if (!location.search.includes('lab')) startStats();
-if (!location.search.includes('lab'))
+const lab = new URLSearchParams(location.search).has('lab');
+if (!lab) startStats();
+if (!lab)
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Accounts>

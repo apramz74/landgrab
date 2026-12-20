@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext, createContext, useCallback, useRef, type ReactNode } from 'react';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { UserCircle, Lock, Trophy } from '@phosphor-icons/react';
-import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES } from '@landgrab/server';
+import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES, RING } from '@landgrab/server';
 import { deviceId } from '../game/stats';
 import { loadProfile } from '../game/online';
 import { type Piece } from '../theme';
@@ -441,12 +441,14 @@ function Tiles({
   pick,
   select,
   taken,
+  ring = false,
   locked = false,
 }: {
   pieces: readonly Piece[];
   pick: Piece;
   select: (p: Piece) => void;
-  taken?: Set<Piece>;
+  taken?: Set<string>;
+  ring?: boolean;
   locked?: boolean;
 }) {
   const { me } = useAccount();
@@ -458,10 +460,10 @@ function Tiles({
           className={pick === p ? 'ink' : ''}
           aria-label={p}
           aria-pressed={pick === p}
-          disabled={locked || taken?.has(p)}
+          disabled={locked || taken?.has(ring ? RING + p : p)}
           onClick={() => select(p)}
         >
-          <PieceIcon piece={p} size={25} color={pick === p ? 'white' : '#222'} />
+          <PieceIcon piece={ring ? RING + p : p} size={25} color={pick === p ? 'white' : '#222'} />
           {me?.piece === p && <small>Default</small>}
           {locked && <Lock size={12} weight="fill" />}
         </button>
@@ -535,7 +537,7 @@ function IconOffer({ onSignup }: { onSignup: () => void }) {
 }
 
 // A game choice is local. Only save a new default when the player confirms the game.
-export function useGameIcon(piece: Piece, choose: (p: Piece) => void, taken?: Set<Piece>, name?: string) {
+export function useGameIcon(piece: Piece, choose: (p: Piece) => void, taken?: Set<string>, name?: string, ring = false) {
   const { me, authenticate, refresh } = useAccount();
   const [preferred, setPreferred] = useState<Piece>();
   const [saving, setSaving] = useState(false);
@@ -564,6 +566,7 @@ export function useGameIcon(piece: Piece, choose: (p: Piece) => void, taken?: Se
           choose(p);
         }}
         taken={taken}
+        ring={ring}
       />
       {me && piece !== me.piece && (
         <label className="iconDefault">

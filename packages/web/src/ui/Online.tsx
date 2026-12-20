@@ -6,12 +6,12 @@ import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
-import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type ReactionId, type RoomInfo, type RoomStatus, type RtcSignal } from '@landgrab/server';
+import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, roomChoices, renamedPiece, isCode, type ReactionId, type RoomInfo, type RoomStatus, type RtcSignal } from '@landgrab/server';
 import { useSettings, type Seat } from '../game/store';
 import { deviceId } from '../game/stats';
 import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
-import { COLOR_HEX, RAINBOW, PIECE_LIST, billTint, pieceOf } from '../theme';
+import { COLOR_HEX, RAINBOW, billTint } from '../theme';
 import { Game, type VoiceControls } from './App';
 import type { ReactionEvent } from './Reactions';
 import { BackBtn } from './Modals';
@@ -20,7 +20,7 @@ import { Ph, PieceIcon } from './cards';
 import { useGameIcon, Strip, useAccount, initialPiece } from './Accounts';
 const LOGO_BANDS = ['brown', 'lightBlue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkBlue'] as const;
 /** Seat colors in the lobby, by join order. */
-export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red];
+export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red, COLOR_HEX.lightBlue, COLOR_HEX.yellow];
 const DARK_SEAT = new Set([COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.red]);
 
 /** The name as two rows of little property cards, each with its own color band; the & card is a rainbow wild. */
@@ -354,11 +354,12 @@ function names(list: string[]): string {
 
 /** Joining from a link or a typed code: the invitation card, then your name and piece. */
 function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }: { room: RoomInfo; code: string; profile: Profile; setProfile: (p: Profile) => void; canJoin: boolean; onJoin: (p: Profile) => void; onBack: () => void }) {
-  const taken = new Set(room.seats.map((s) => pieceOf(s.piece)));
-  const piece = taken.has(profile.piece) ? PIECE_LIST.find((p) => !taken.has(p))! : profile.piece;
   const { me } = useAccount();
+  const taken = new Set(room.seats.map((s) => renamedPiece(s.piece)));
+  const { available, ring } = roomChoices(taken, me?.rank);
+  const piece = available.includes(profile.piece) ? profile.piece : available[0]!;
   const name = me?.name ?? profile.name;
-  const { picker, confirm, saving } = useGameIcon(piece, (piece) => setProfile({ ...profile, piece }), taken, name);
+  const { picker, confirm, saving } = useGameIcon(piece, (piece) => setProfile({ ...profile, piece }), taken, name, ring);
   const host = room.seats.find((s) => s.id === room.hostId);
   const fresh = room.seats.length === 0; // you're the host of a brand-new game
   return (
@@ -427,7 +428,7 @@ export function OnlineApp({ code, onHome }: { code: string; onHome: () => void }
     else setProfile((p) => ({ ...p, piece: initialPiece(p.piece) }));
   }, [me?.name, me?.piece]);
 
-  const seats: Seat[] = useMemo(() => (room?.seats ?? []).map((s) => ({ id: s.id, name: s.name, piece: pieceOf(s.piece), rank: s.rank, cpu: s.cpu, offline: !s.online })), [room]);
+  const seats: Seat[] = useMemo(() => (room?.seats ?? []).map((s) => ({ id: s.id, name: s.name, piece: s.piece, rank: s.rank, cpu: s.cpu, offline: !s.online })), [room]);
   // Board order: everyone after you in turn order, you at the bottom (as in the CPU game).
   const view: PlayerView | null = useMemo(() => {
     const v = o.game?.view;

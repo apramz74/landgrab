@@ -2,7 +2,7 @@
 // screens can be tried without deploying. It uses the real room rules (packages/server/src/room.ts); the
 // "friends" are bots that join the lobby, play their turns, and now and then drop out and come back.
 
-import { cpuIntent, nextActor, playersWithPlacements, type PlayerId } from '@landgrab/engine';
+import { MAX_PLAYERS, cpuIntent, nextActor, playersWithPlacements, type PlayerId } from '@landgrab/engine';
 import type { ClientMsg, ServerMsg, VoiceState } from '@landgrab/server';
 import { CODE_ALPHABET, REACTIONS } from '@landgrab/server';
 import { RoomError, cpuStep, handle, join, newRoom, seatForToken, snapshotFor, type RoomData } from '../../../server/src/room';
@@ -99,7 +99,7 @@ function tick(sim: Sim) {
 
 function botJoin(sim: Sim, i: number) {
   const [name, piece] = FRIENDS[i]!;
-  if (sim.room.game || sim.room.seats.length >= 5) return;
+  if (sim.room.game || sim.room.seats.length >= MAX_PLAYERS) return;
   const id = join(sim.room, name, piece, `bot-${name}-${Math.random()}`);
   sim.bots.push(id);
   broadcast(sim);

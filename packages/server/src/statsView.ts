@@ -2,6 +2,7 @@
 // table-blue background, white cards with an ink frame and hard shadow, Jost caps labels.
 // Charts are inline SVG; a small script adds tap/hover tooltips and sortable table headers.
 
+import { campaignPanel, campaignScript, campaignStyles } from './campaignView';
 import { addDays, playerName, type DayStat, type GroupStat, type PlayerDetail, type PlayerRow, type Summary } from './stats';
 
 const INK = '#1A1A1A';
@@ -136,8 +137,8 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
 .on .tip{display:block}.tip b{display:block;font-size:12px;letter-spacing:.02em;margin-bottom:4px}.tip div{display:flex;align-items:center;gap:6px;margin-top:2px}
 .tip i,.legend i{width:11px;height:11px;border:1.5px solid ${INK};border-radius:3px;flex:none}.tip span{margin-left:auto;padding-left:10px;font-size:13px;letter-spacing:0;font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 2px;font-weight:700;font-size:11px;letter-spacing:.1em}.legend span{display:flex;align-items:center;gap:6px}
-.frow{margin:10px 0 0}.flab{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.12em;margin-bottom:4px}.flab em{font-style:normal;font-weight:800;letter-spacing:.02em;font-size:13px}
-.ftrack{background:#F1F4F6;border-radius:5px}.fbar{height:30px;border:1.5px solid ${INK};border-radius:5px;display:flex;align-items:center;justify-content:flex-end;padding:0 9px;min-width:48px}
+.frow{margin:10px 0 0}.flab{display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.12em;margin-bottom:4px}.flab em{font-style:normal;font-weight:800;letter-spacing:.02em;font-size:13px}
+.ftrack{min-height:30px;background:#F1F4F6;border-radius:5px}.fbar{height:30px;border:1.5px solid ${INK};border-radius:5px;display:flex;align-items:center;justify-content:flex-end;padding:0 9px;min-width:48px}
 .fbar span{color:#fff;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-weight:700;font-size:10px;letter-spacing:.14em;color:${GREY};text-align:right;padding:0 6px 8px;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none}
@@ -216,7 +217,7 @@ const LOGO = [...'STATS'].map((ch, i) => `<span class="lc"><i style="background:
 
 function shell(title: string, body: string): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)}</title><style>${STYLE}</style></head><body><div class="page">${body}</div><script>${SCRIPT}</script></body></html>`;
+<meta name="robots" content="noindex"><title>${esc(title)}</title><style>${STYLE}${campaignStyles}</style></head><body><div class="page">${body}</div><script>${SCRIPT}${campaignScript}</script></body></html>`;
 }
 
 /** A sortable header: label, kind of value, and whether it starts sorted (and which way). */
@@ -229,14 +230,15 @@ function th(label: string, opts: { text?: boolean; sorted?: 'asc' | 'desc'; cls?
 function funnel(f: Summary['funnel']): string {
   const rows: [string, number, string | null, string][] = [
     ['VISITED', f.visited, null, C.visited],
-    ['STARTED A GAME', f.started, pctOf(f.started, f.visited), C.started],
-    ['FINISHED A GAME', f.finished, pctOf(f.finished, f.started), C.finished],
+    ['STARTED A GAME', f.started, f.visited ? pctOf(f.started, f.visited) + ' of visitors' : null, C.started],
+    ['FINISHED A GAME', f.finished, f.started ? pctOf(f.finished, f.started) + ' of starters' : null, C.finished],
   ];
   const top = Math.max(1, f.visited, f.started);
   return rows
     .map(
       ([name, n, pct, col]) =>
-        `<div class="frow"><div class="flab"><span>${name}</span>${pct ? `<em>${pct}</em>` : ''}</div><div class="ftrack"><div class="fbar" style="width:${((n / top) * 100).toFixed(1)}%;background:${col}"><span>${n}</span></div></div></div>`,
+        `<div class="frow"><div class="flab"><span>${name}</span><em>${n ? pct ?? '' : '0'}</em></div>
+        <div class="ftrack">${n ? `<div class="fbar" style="width:${((n / top) * 100).toFixed(1)}%;background:${col}"><span>${n}</span></div>` : ''}</div></div>`,
     )
     .join('');
 }
@@ -248,18 +250,19 @@ function groupRow(g: GroupStat, i: number): string {
   return `<tr${cls}><td data-v="${i}"><span class="gname">${sw}${esc(g.label)}</span></td><td data-v="${g.games}">${g.games}</td><td data-v="${rate}">${pctOf(g.wins, g.finished)}</td><td data-v="${g.avgTurns ?? -1}">${fmt(g.avgTurns)}</td><td data-v="${g.avgMinutes ?? -1}">${fmt(g.avgMinutes)}</td></tr>`;
 }
 
-function playerRow(p: PlayerRow, today: string, key: string): string {
-  const href = `/stats?key=${encodeURIComponent(key)}&player=${encodeURIComponent(p.device)}`;
+function playerRow(p: PlayerRow, today: string, key: string, source: string): string {
+  const href = `/stats?key=${encodeURIComponent(key)}&player=${encodeURIComponent(p.device)}${source ? `&source=${encodeURIComponent(source)}` : ''}`;
   const city = p.place?.split(',')[0];
   const title = p.name ? `<b>${esc(p.name)}</b>` : `<b class="anon">${esc(p.label ?? 'Unknown')}</b>`;
   const sub = p.name ? [p.label, city].filter(Boolean).join(' · ') : city ?? '';
   const rate = p.finished ? p.wins / p.finished : -1;
-  return `<tr><td data-v="${esc((p.name ?? p.label ?? '').toLowerCase())}"><a class="who" href="${esc(href)}">${title}<small>${esc(sub)}</small></a></td>
+  return `<tr><td data-v="${esc((p.name ?? p.label ?? '').toLowerCase())}"><a class="who" href="${esc(href)}">${title}<small>${esc(sub)}</small>${p.campaignName ? `<small>${esc(p.campaignName)}</small>` : ''}</a></td>
 <td data-v="${p.games}">${p.games}</td><td class="split hide-s" data-v="${p.online}"><span class="o">${p.cpu}</span> / <span class="b">${p.online}</span></td>
 <td data-v="${rate}">${pctOf(p.wins, p.finished)}</td><td data-v="${p.lastDay}">${seen(p.lastDay, today)}</td></tr>`;
 }
 
 export function statsPage(s: Summary, key = ''): string {
+  const panel = campaignPanel(s, esc);
   const days = s.days.map((d) => d.day);
   const val = (k: keyof DayStat) => s.days.map((d) => d[k] as number);
   const games = s.days.reduce((t, d) => t + d.cpuGames + d.onlineGames, 0);
@@ -267,13 +270,15 @@ export function statsPage(s: Summary, key = ''): string {
   return shell(
     'Wheel & Deal stats',
     `<header><div class="logo">${LOGO}</div><div class="range">LAST ${days.length} DAYS<br>${short(days[0]!).toUpperCase()} – ${short(days.at(-1)!).toUpperCase()} · ET</div></header>
-<div class="sec">ACTIVITY</div>
+${panel.html}
+<div class="sec scope">ACTIVITY<span>${panel.selected} · ${s.funnel.visited} ${s.funnel.visited === 1 ? 'visitor' : 'visitors'}</span></div>
 <div class="grid">
 <div class="card"><div class="head"><h3>GAMES</h3><div class="big">${games}<small>IN ${days.length} DAYS</small></div></div>
 ${stackedBars(days, [{ name: 'vs CPU', color: C.cpu, values: val('cpuGames') }, { name: 'Online', color: C.online, values: val('onlineGames') }])}
 ${legend([['VS CPU', C.cpu], ['ONLINE', C.online]])}</div>
 <div class="card"><div class="head"><h3>VISITORS</h3><div class="big">${today?.visitors ?? 0}<small>TODAY</small></div></div>
-${lineChart(days, [{ name: 'Visitors', color: C.visited, values: val('visitors') }], true)}</div>
+${lineChart(days, [{ name: 'Visitors', color: C.visited, values: val('visitors') }], true)}
+${legend([['DAILY VISITORS', C.visited]])}</div>
 </div>
 <div class="sec">FUNNEL</div>
 <div class="grid">
@@ -287,13 +292,13 @@ ${legend([['VISITED', C.visited], ['STARTED', C.started], ['FINISHED', C.finishe
 <tbody>${s.groups.map(groupRow).join('')}</tbody></table></div>
 <div class="sec">PLAYERS</div>
 <div class="card" style="padding:14px 14px 6px"><table class="sortable"><thead><tr>${th('PLAYER', { text: true })}${th('GAMES')}${th('CPU / ONLINE', { cls: 'hide-s' })}${th('WIN RATE')}${th('LAST SEEN', { sorted: 'desc' })}</tr></thead>
-<tbody>${s.players.map((p) => playerRow(p, s.today, key)).join('') || '<tr><td colspan="5" class="empty">Nobody has played yet.</td></tr>'}</tbody></table></div>`,
+<tbody>${s.players.map((p) => playerRow(p, s.today, key, s.source)).join('') || '<tr><td colspan="5" class="empty">Nobody has played yet.</td></tr>'}</tbody></table></div>`,
   );
 }
 
 const ET_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export function playerPage(p: PlayerDetail, key: string): string {
+export function playerPage(p: PlayerDetail, key: string, source = ''): string {
   const finished = p.games.filter((g) => g.won !== null);
   const wins = finished.filter((g) => g.won === 1).length;
   const kv = (k: string, v: string) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
@@ -306,10 +311,10 @@ export function playerPage(p: PlayerDetail, key: string): string {
     .join('');
   return shell(
     `${playerName(p)} · stats`,
-    `<a class="back" href="/stats?key=${encodeURIComponent(key)}">← ALL STATS</a>
+    `<a class="back" href="/stats?key=${encodeURIComponent(key)}${source ? `&amp;source=${encodeURIComponent(source)}` : ''}">← BACK TO STATS</a>
 <h1>${esc(p.name ?? p.label ?? 'Unknown')}</h1>
 <div class="sec">PROFILE</div>
-<div class="card"><div class="kv">${kv('Name', p.name ?? '(never typed one)')}${kv('Device', p.label ?? '–')}${kv('Location', p.place ?? '–')}${kv('First seen', short(p.firstDay))}${kv('Last seen', short(p.lastDay))}${kv('Days active', String(p.days.length))}${kv('Games', String(p.games.length))}${kv('Win rate', pctOf(wins, finished.length))}</div></div>
+<div class="card"><div class="kv">${kv('Name', p.name ?? '(never typed one)')}${kv('Traffic source', p.campaignName ?? 'Unattributed')}${kv('Device', p.label ?? '–')}${kv('Location', p.place ?? '–')}${kv('First seen', short(p.firstDay))}${kv('Last seen', short(p.lastDay))}${kv('Days active', String(p.days.length))}${kv('Games', String(p.games.length))}${kv('Win rate', pctOf(wins, finished.length))}</div></div>
 <div class="sec">GAMES</div>
 <div class="card" style="padding:14px 14px 6px"><table class="sortable"><thead><tr>${th('STARTED (ET)', { sorted: 'desc' })}${th('MODE', { text: true })}${th('PLAYERS')}${th('RESULT')}${th('TURNS', { cls: 'hide-s' })}${th('MIN')}</tr></thead>
 <tbody>${rows || '<tr><td colspan="6" class="empty">No games yet.</td></tr>'}</tbody></table></div>
