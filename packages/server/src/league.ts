@@ -78,6 +78,19 @@ export class League extends DurableObject<Env> {
     const { id, ...me } = row;
     return json({ me, m });
   }
+  accountId(token: string) {
+    return this.user(token)?.id;
+  }
+  // Resolve names only for the private dashboard. Edits and deletion take effect immediately.
+  statsNames(ids: string[]) {
+    const names: Record<string, string> = {};
+    for (let i = 0; i < ids.length; i += 80) {
+      const chunk = ids.slice(i, i + 80);
+      const query = `SELECT id,name FROM accounts WHERE id IN (${chunk.map(() => '?').join(',')})`;
+      for (const row of this.db.exec<{ id: string; name: string }>(query, ...chunk)) names[row.id] = row.name;
+    }
+    return names;
+  }
   seat(token: string) {
     const a = this.user(token);
     if (!a) return null;
@@ -162,6 +175,11 @@ export class League extends DurableObject<Env> {
           this.db.exec('INSERT INTO sessions VALUES(?,?,?)', key, uid, Date.now() + 15552000000);
           return uid;
         });
+        // Signup/login happens in place. Count this visit even if the player never reloads.
+        this.ctx.waitUntil(this.env.STATS.get(this.env.STATS.idFromName('global')).record({
+          t: 'visit', account: accountId, device: f.device, label: deviceLabel(req.headers.get('User-Agent') ?? ''),
+          opening: isDeviceId(b.opening) ? b.opening : undefined,
+        }).catch(() => {}));
         const res = this.profile(accountId);
         res.headers.set('Set-Cookie', session(key));
         return res;

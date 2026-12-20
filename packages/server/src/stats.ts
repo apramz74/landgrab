@@ -1,7 +1,7 @@
 // Usage stats, without any Cloudflare code: what an event looks like, checking what browsers send,
 // and drawing the private /stats page. The Stats Durable Object in statsStore.ts keeps the numbers.
 //
-// A random browser id in localStorage links visits, first-touch campaign and games.
+// Signed-in events use the server account. Guest activity and first-touch campaigns use the browser ID.
 // Visits can also include the player's chosen name, browser label and approximate location.
 
 import { isCampaignCode } from './protocol';
@@ -17,7 +17,7 @@ export interface Person {
 
 export type StatEvent =
   /** The app was opened on a device. label: browser and device, like "iPhone Safari". place: rough location. */
-  | { t: 'visit'; device: string; campaign?: string; name?: string; label?: string; place?: string }
+  | { t: 'visit'; device: string; account?: string; opening?: string; campaign?: string; name?: string; label?: string; place?: string }
   /** Someone made an online room (it may never start). */
   | { t: 'room' }
   | { t: 'start'; level?: string; id: string; mode: 'cpu' | 'online'; players: number; humans: number; people?: Person[] }
@@ -45,6 +45,7 @@ export function parseBeacon(body: unknown): StatEvent | null {
     if (!isDeviceId(b.device)) return null;
     const name = cleanName(b.name);
     const visit: StatEvent = { t: 'visit', device: b.device };
+    if (isDeviceId(b.opening)) visit.opening = b.opening;
     if (name) visit.name = name;
     if (isCampaignCode(b.campaign)) visit.campaign = b.campaign;
     return visit;
@@ -84,7 +85,7 @@ export function lastDays(n: number, now = Date.now()): string[] {
 
 export interface DayStat {
   day: string;
-  /** Different browsers that opened the app. */
+  /** Distinct registered accounts and guest browsers that opened the app. */
   visitors: number;
   /** Of the people, how many started / finished a game that day. */
   started: number;
@@ -107,6 +108,9 @@ export interface GroupStat {
 
 /** A player over the dashboard's window. */
 export type PlayerRow = {
+  account?: string | null;
+  deviceCount?: number;
+  activeDays?: number;
   campaignName?: string | null;
   device: string;
   name: string | null;
@@ -131,7 +135,20 @@ export type PlayerGame = {
 };
 
 /** One player, all time, for their own page. */
+export type PlayerDevice = {
+  device: string;
+  label: string | null;
+  place: string | null;
+  campaignName: string | null;
+  firstDay: string;
+  lastDay: string;
+  games: number;
+};
+
 export interface PlayerDetail {
+  account: string | null;
+  devices: PlayerDevice[];
+  totals: { games: number; finished: number; wins: number; activeDays: number };
   campaignName?: string | null;
   device: string;
   name: string | null;
@@ -140,7 +157,7 @@ export interface PlayerDetail {
   firstDay: string;
   lastDay: string;
   games: PlayerGame[];
-  /** Days they opened the app, newest first. */
+  /** Days they opened the app or played, newest first. */
   days: string[];
 }
 
@@ -160,7 +177,8 @@ export interface Summary {
 }
 
 /** "Adam", or "iPhone Safari, Los Angeles" for someone who never typed a name; always with a short id. */
-export function playerName(p: Pick<PlayerRow, 'device' | 'name' | 'label' | 'place'>): string {
+export function playerName(p: Pick<PlayerRow, 'device' | 'name' | 'label' | 'place' | 'account'>): string {
+  if (p.account) return `${p.name || 'Guest'} #${p.account.slice(0, 4).toUpperCase()}`;
   const city = p.place?.split(',')[0];
   const who = p.name ?? ([p.label, city].filter(Boolean).join(', ') || 'Unknown');
   return `${who} #${p.device.slice(0, 4)}`;

@@ -107,13 +107,25 @@ export default {
       }
       const source = url.searchParams.get('source') ?? '';
       const player = url.searchParams.get('player');
+      // Fetch current display names in one RPC. Account IDs never come from visit beacons.
+      async function resolveNames(rows: { account?: string | null; name: string | null }[]) {
+        const ids = rows.flatMap(p => p.account ? [p.account] : []);
+        if (!ids.length) return;
+        const names = await league(env).statsNames(ids);
+        for (const p of rows) if (p.account) p.name = names[p.account] ?? 'Deleted account';
+      }
       let html: string;
       if (player !== null) {
-        const p = isDeviceId(player) ? await stats.player(player) : null;
+        const account = player.startsWith('a:');
+        const id = account ? player.slice(2) : player;
+        const p = isDeviceId(id) ? await stats.player(id, account) : null;
         if (!p) return new Response('No such player', { status: 404 });
+        await resolveNames([p]);
         html = playerPage(p, key, source);
       } else {
-        html = statsPage(await stats.summary(30, Date.now(), source), key);
+        const summary = await stats.summary(30, Date.now(), source);
+        await resolveNames(summary.players);
+        html = statsPage(summary, key);
       }
       return new Response(html, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'strict-origin' },
@@ -135,9 +147,11 @@ export default {
         const place = [cf?.city, cf?.region, cf?.country].filter(Boolean).join(', ');
         if (place) e.place = place;
       }
-      if (e.t === 'start' && e.people?.[0] && cookie(req, 'league')) {
-        const account = await league(env).seat(cookie(req, 'league'));
-        if (account) e.people[0].account = account.id;
+      const token = cookie(req, 'league');
+      if (token && (e.t === 'visit' || (e.t === 'start' && e.people?.[0]))) {
+        const id = await league(env).accountId(token);
+        if (e.t === 'visit') e.account = id;
+        else if (id && e.people?.[0]) e.people[0].account = id;
       }
       ctx.waitUntil(recordStat(env, e));
       return new Response(null, { status: 204 });
