@@ -170,8 +170,12 @@ function handle(s: GameState, playerId: PlayerId, intent: Intent, ev: GameEvent[
       const from = player.sets.find((x) => x.cards.includes(intent.cardId));
       check(from, 'not_on_table', 'That card is not in your property area');
       check(intent.setId !== from.id, 'same_set', 'The card is already in that set');
+      const sameColor = from.color === intent.color;
+      if (sameColor) {
+        check(!isComplete(from) && intent.setId !== 'new', 'same_set', 'Choose another color or combine incomplete sets');
+      }
       const unplaced = player.toPlace.length;
-      removeProperty(player, intent.cardId);
+      removeProperty(player, intent.cardId, sameColor);
       check(player.toPlace.length === unplaced, 'needs_anchor', 'Moving that card would leave a multicolor wild on its own');
       const setId = placeProperty(s, player, intent.cardId, intent.color, intent.setId);
       if (s.config.rearrangeUsesPlay) usePlays(s, 1);

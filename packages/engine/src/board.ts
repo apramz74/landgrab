@@ -178,11 +178,33 @@ export function wildsLostIf(
   return p.toPlace.filter((c) => isAnyWild(c) && !canPlace(p, c));
 }
 
-/** Takes a property card out of whichever of the player's sets holds it. */
-export function removeProperty(player: PlayerState, cardId: CardId): void {
+/** Fill open stacks before tidyBuildings detaches buildings or unplaces wilds.
+ * Leave complete sets and the chosen colors of all wilds alone. */
+function refillSets(player: PlayerState, color: Color): void {
+  const size = setSize(color);
+  const open = player.sets
+    .filter(s => s.color === color && s.cards.length > 0 && s.cards.length < size)
+    .sort((a, b) => Number(hasRealProperty(b)) - Number(hasRealProperty(a)) || b.cards.length - a.cards.length);
+
+  // Take multicolor wilds first so a partially drained donor keeps its anchor.
+  let last = open.length - 1;
+  for (let i = 0; i < last; i++) {
+    const dest = open[i]!;
+    while (i < last && dest.cards.length < size) {
+      const donor = open[last]!;
+      const wild = donor.cards.findIndex(isAnyWild);
+      dest.cards.push(...donor.cards.splice(wild < 0 ? 0 : wild, 1));
+      if (!donor.cards.length) last--;
+    }
+  }
+}
+
+/** An explicit move within a color needs its destination to survive removal. */
+export function removeProperty(player: PlayerState, cardId: CardId, movingWithinColor = false): void {
   const set = player.sets.find((s) => s.cards.includes(cardId));
   check(set, 'not_on_table', `${cardId} is not in your property area`);
   set.cards = set.cards.filter((c) => c !== cardId);
+  if (!movingWithinColor) refillSets(player, set.color);
   tidyBuildings(player);
 }
 
