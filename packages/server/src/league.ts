@@ -21,7 +21,7 @@ export class League extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.db.exec(`
- CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,subject TEXT UNIQUE,email TEXT,name TEXT,piece TEXT,joined INTEGER,credential TEXT);
+ CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,subject TEXT UNIQUE,name TEXT,piece TEXT,joined INTEGER,credential TEXT);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT,expires INTEGER);
  CREATE TABLE IF NOT EXISTS flows(token TEXT PRIMARY KEY,data TEXT,expires INTEGER);
  CREATE TABLE IF NOT EXISTS devices(device TEXT PRIMARY KEY,uid TEXT,label TEXT);
@@ -71,6 +71,13 @@ export class League extends DurableObject<Env> {
       .sort((a, b) => b.points - a.points)
       .map((a, i) => ({ ...a, place: i + 1 }));
   }
+  private profile(uid: string) {
+    const m = month();
+    const row = this.board(m).find((r) => r.id === uid);
+    if (!row) throw Error();
+    const { id, ...me } = row;
+    return json({ me, m });
+  }
   seat(token: string) {
     const a = this.user(token);
     if (!a) return null;
@@ -95,40 +102,35 @@ export class League extends DurableObject<Env> {
   async fetch(req: Request) {
     const url = new URL(req.url),
       op = url.pathname.slice('/api/account/'.length);
-    const callback = op === 'callback';
     try {
-      if (!callback && (req.method !== 'POST' || req.headers.get('Origin') !== url.origin || req.headers.get('Content-Type') !== 'application/json'))
-        return json({}, 403);
-      const b: any = callback ? Object.fromEntries(req.method === 'POST' ? new URLSearchParams(await req.text()) : url.searchParams) : await req.json();
+      if (req.method !== 'POST' || req.headers.get('Origin') !== url.origin || req.headers.get('Content-Type') !== 'application/json') return json({}, 403);
+      const b: any = await req.json();
       const token = cookie(req, 'league'),
         a = this.user(token);
       if (op === 'begin') {
-        if (!['google', 'apple', 'passkey'].includes(b.provider) || !isDeviceId(b.device)) return json({}, 400);
+        if (b.provider !== 'passkey' || typeof b.signup !== 'boolean' || !isDeviceId(b.device)) return json({}, 400);
+        const request = { signup: b.signup, name: nameOf(b.name), origin: url.origin };
+        const opts = await begin(request);
         const f: Flow = {
-          provider: b.provider,
-          signup: b.signup === true,
+          ...request,
           device: b.device,
-          name: nameOf(b.name),
           piece: owned(0).includes(b.piece) ? b.piece : 'boat',
-          origin: url.origin,
-          nonce: uuid(),
-          path: /^\/(cpu|[A-Za-z]{4,6})$/.test(b.path) ? b.path : '/',
+          challenge: opts.challenge,
         };
-        const options = await begin(f, this.env);
         const key = uuid();
         this.db.exec('DELETE FROM flows WHERE expires<?', Date.now());
         this.db.exec('DELETE FROM sessions WHERE expires<?', Date.now());
-        this.db.exec('INSERT INTO flows VALUES(?,?,?)', key, JSON.stringify({ f, state: options.state }), Date.now() + 300000);
-        const res = json(options);
-        res.headers.set('Set-Cookie', '__Host-flow=' + key + '; HttpOnly; Secure; Path=/; SameSite=None; Max-Age=300');
+        this.db.exec('INSERT INTO flows VALUES(?,?,?)', key, JSON.stringify(f), Date.now() + 300000);
+        const res = json({ opts });
+        res.headers.set('Set-Cookie', '__Host-flow=' + key + '; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=300');
         return res;
       }
-      if (callback || op === 'verify') {
+      if (op === 'verify') {
         const flow = this.get<{ data: string }>('DELETE FROM flows WHERE token=? AND expires>? RETURNING data', cookie(req, 'flow'), Date.now());
         if (!flow) throw Error();
-        const { f, state } = JSON.parse(flow.data) as { f: Flow; state?: string };
-        if (f.origin !== url.origin || callback !== (f.provider !== 'passkey') || (callback && (!state || b.state !== state))) throw Error();
-        const user = await identity(f, this.env, callback ? b : b.response, (id) => {
+        const f = JSON.parse(flow.data) as Flow;
+        if (f.origin !== url.origin || !f.challenge) throw Error();
+        const user = await identity(f, b.response, (id) => {
           const row = this.get<{ credential: string }>('SELECT credential FROM accounts WHERE subject=?', id);
           if (!row) return;
           const c = JSON.parse(row.credential);
@@ -136,20 +138,19 @@ export class League extends DurableObject<Env> {
         });
         const history = await this.history(f.device);
         const key = uuid();
-        this.ctx.storage.transactionSync(() => {
+        const accountId = this.ctx.storage.transactionSync(() => {
           const existing = this.get<{ id: string; joined: number }>('SELECT id,joined FROM accounts WHERE subject=?', user.id);
           let uid = existing?.id;
           if (!uid) {
             if (!f.signup) throw Error();
             uid = uuid();
-            this.db.exec('INSERT INTO accounts VALUES(?,?,?,?,?,?,NULL)', uid, user.id, user.email ?? null, f.name, f.piece, month());
-          } else if (user.credential && f.signup) throw Error();
-          if (user.credential)
-            this.db.exec(
-              'UPDATE accounts SET credential=? WHERE id=?',
-              JSON.stringify({ ...user.credential, publicKey: Array.from(user.credential.publicKey) }),
-              uid,
-            );
+            this.db.exec('INSERT INTO accounts(id,subject,name,piece,joined) VALUES(?,?,?,?,?)', uid, user.id, f.name, f.piece, month());
+          } else if (f.signup) throw Error();
+          this.db.exec(
+            'UPDATE accounts SET credential=? WHERE id=?',
+            JSON.stringify({ ...user.credential, publicKey: Array.from(user.credential.publicKey) }),
+            uid,
+          );
           this.db.exec('INSERT OR IGNORE INTO devices VALUES(?,?,?)', f.device, uid, deviceLabel(req.headers.get('User-Agent') ?? ''));
           if (this.owner(f.device) === uid) {
             // Past months count only in the account's first month. Current guest games can sync on a later login.
@@ -159,14 +160,15 @@ export class League extends DurableObject<Env> {
             );
           }
           this.db.exec('INSERT INTO sessions VALUES(?,?,?)', key, uid, Date.now() + 15552000000);
+          return uid;
         });
-        const res = callback ? new Response(null, { status: 303, headers: { Location: f.path } }) : json({});
+        const res = this.profile(accountId);
         res.headers.set('Set-Cookie', session(key));
         return res;
       }
       if (op === 'me' && !a) {
         const rows = isDeviceId(b.device) && !this.owner(b.device) ? await this.history(b.device) : [];
-        return json({ guest: score(rows), apple: !!this.env.APPLE_CLIENT_ID, google: !!(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET) });
+        return json({ guest: score(rows) });
       }
       if (!a) return json({}, 401);
       if (op === 'logout' || op === 'delete') {
@@ -180,6 +182,7 @@ export class League extends DurableObject<Env> {
         res.headers.set('Set-Cookie', session(''));
         return res;
       }
+      if (op === 'me') return this.profile(a.id);
       const m = month() - (op === 'board' && b.last ? 1 : 0);
       const rows = this.board(m),
         me = rows.find((r) => r.id === a.id);
@@ -195,16 +198,9 @@ export class League extends DurableObject<Env> {
         this.db.exec('UPDATE accounts SET name=?,piece=? WHERE id=?', b.name ? nameOf(b.name) : a.name, b.piece || a.piece, a.id);
         return json({});
       }
-      if (op === 'me') {
-        const { id, ...profile } = me;
-        return json({
-          me: profile,
-          m,
-        });
-      }
       return json({}, 404);
     } catch {
-      return callback ? new Response(null, { status: 303, headers: { Location: '/?signin=failed' } }) : json({ error: 'Unable to complete request' }, 400);
+      return json({ error: 'Unable to complete request' }, 400);
     }
   }
 }

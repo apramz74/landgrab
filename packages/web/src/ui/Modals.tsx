@@ -35,7 +35,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
 export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = null, onSpeed, onCpuLevel, onDetailed, onNew, onHome, onClose }: { settings: Settings; cpuLevel?: Settings['cpuLevel'] | null; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onCpuLevel?: (l: Settings['cpuLevel']) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
   const music = useMusicEnabled();
-  const { me, open } = useAccount();
+  const { me, open, authenticate, pending } = useAccount();
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
@@ -43,7 +43,7 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
   ];
   return (
     <div className="modalWrap" onClick={onClose}>
-      <div className="modal" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal gameMenu" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
         {online ? (
           <div className="menuCode">
             Game <b>{online.code}</b>
@@ -108,17 +108,27 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
             Off
           </button>
         </div>
-        {!['single', 'demo'].includes(import.meta.env.MODE) && (
-          <button
-            className="hard"
-            onClick={() => {
-              onClose();
-              open(me ? 'account' : 'signup');
-            }}
-          >
-            Account
-          </button>
-        )}
+        {!['single', 'demo'].includes(import.meta.env.MODE) &&
+          (me ? (
+            <button
+              className="hard"
+              onClick={() => {
+                onClose();
+                open('account');
+              }}
+            >
+              Account
+            </button>
+          ) : (
+            <div className="btns menuAuth">
+              <button className="hard" disabled={pending} onClick={() => authenticate('login')}>
+                Log in
+              </button>
+              <button className="hard yellow" disabled={pending} onClick={() => authenticate('signup', online ? undefined : { piece: initialPiece(settings.piece) })}>
+                Sign up
+              </button>
+            </div>
+          ))}
         {onNew && (
           <button className="hard" onClick={onNew}>
             New game

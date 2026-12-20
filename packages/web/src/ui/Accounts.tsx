@@ -1,6 +1,6 @@
 import { useState, useEffect, useContext, createContext, useCallback, useRef, type ReactNode } from 'react';
-import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { UserCircle, Lock, Trophy, AppleLogo, GoogleLogo, Scan } from '@phosphor-icons/react';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { UserCircle, Lock, Trophy } from '@phosphor-icons/react';
 import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES } from '@landgrab/server';
 import { deviceId } from '../game/stats';
 import { loadProfile } from '../game/online';
@@ -10,16 +10,24 @@ import './accounts.css';
 
 type Score = { counts: number[]; points: number; cpu: number };
 type Row = { rank: number; name: string; piece: Piece; place: number; points: number; mine?: boolean };
-type Data = { me?: Row & Score; guest?: Score; m?: number; apple?: boolean; google?: boolean };
-type Page = 'signup' | 'login' | 'receipt' | 'account' | 'pieces' | 'board' | null;
+type Data = { me?: Row & Score; guest?: Score; m?: number };
+type Page = 'receipt' | 'account' | 'pieces' | 'board' | null;
 const offline = ['single', 'demo'].includes(import.meta.env.MODE);
-const Context = createContext<Data & { open: (page: Page, guest?: { name?: string; piece: Piece }) => void; refresh: () => Promise<void> }>({
+type AccountActions = {
+  open: (page: Page) => void;
+  refresh: () => Promise<void>;
+  authenticate: (action: 'signup' | 'login', guest?: { name?: string; piece: Piece }) => Promise<void>;
+  pending: boolean;
+};
+const Context = createContext<Data & AccountActions>({
   open: () => {},
   refresh: async () => {},
+  authenticate: async () => {},
+  pending: false,
 });
 export const useAccount = () => useContext(Context);
 const colors = ['#fff', '#1F9A4C', '#D7262E', '#EEC46A'];
-const privacy = 'We store your name, email if shared, linked devices and game results. Your name, piece, rank and points appear on the board.';
+const privacy = 'We save your player name, linked devices and game results. Your name, icon, rank and points appear on the leaderboard.';
 async function api(op: string, body: object = {}) {
   const res = await fetch('/api/account/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) throw Error('Request failed');
@@ -27,8 +35,18 @@ async function api(op: string, body: object = {}) {
 }
 export function Accounts({ children }: { children: ReactNode }) {
   const [data, set] = useState<Data>({});
-  const [page, open] = useState<Page>(location.search.includes('signin=failed') ? 'login' : null);
-  const [error, fail] = useState(location.search.includes('signin=failed') ? 'Sign-in failed. Check your account or try again.' : '');
+  const [page, setPage] = useState<Page>(null);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), data.me ? 2800 : 4500);
+    return () => clearTimeout(timer);
+  }, [notice, data.me]);
+  function open(next: Page) {
+    setNotice('');
+    setPage(next);
+  }
   const revision = useRef(0);
   const refresh = useCallback(async () => {
     if (offline) return;
@@ -49,60 +67,53 @@ export function Accounts({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', refresh);
     };
   }, [refresh]);
-  const draft = useRef<{ name?: string; piece: Piece } | undefined>(undefined);
-  const go = (p: Page, guest?: { name?: string; piece: Piece }) => {
-    if (guest || !p) draft.current = guest;
-
-    open(p);
-    fail('');
-  };
   const { me, guest } = data;
-  const signup = page === 'signup';
-  async function sign(provider: string) {
-    fail('');
-    try {
-      const opts = await api('begin', { ...loadProfile(), ...draft.current, provider, signup, device: deviceId(), path: location.pathname });
-      if (opts.url) {
-        location.assign(opts.url);
-        return;
-      }
-      const response = signup ? await startRegistration({ optionsJSON: opts.opts }) : await startAuthentication({ optionsJSON: opts.opts });
-      await api('verify', { response });
-      await refresh();
-      go(null);
-    } catch {
-      fail('Couldn’t sign in. Try again or use your original sign-in method.');
+  const authenticate: AccountActions['authenticate'] = async (action, profile) => {
+    if (pending || me || offline) return;
+    if (!browserSupportsWebAuthn()) {
+      setNotice('Passkeys are unavailable here. Open the game in a browser that supports passkeys or keep playing as a guest.');
+      return;
     }
-  }
-  const sheet = signup || page === 'login';
+    const signup = action === 'signup';
+    setPending(true);
+    setNotice('');
+    try {
+      const { opts } = await api('begin', { ...loadProfile(), ...profile, provider: 'passkey', signup, device: deviceId() });
+      const response = signup ? await startRegistration({ optionsJSON: opts }) : await startAuthentication({ optionsJSON: opts });
+      const account = await api('verify', { response });
+      // A focus event when the native prompt closes can start a stale guest refresh.
+      ++revision.current;
+      set(account);
+      setPage(null);
+      setNotice(signup ? `Account created · ${owned(account.me.rank).length - owned().length} icons unlocked` : 'Logged in');
+    } catch (error) {
+      if (error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
+        setNotice(
+          signup ? 'Sign-up skipped. You can keep playing as a guest.' : 'Login skipped. Use the device or password manager where you saved your passkey.',
+        );
+      } else {
+        setNotice(
+          signup ? 'Couldn’t finish signing up. Try again or log in if your passkey was saved.' : 'Couldn’t log in. Try again with your saved passkey.',
+        );
+      }
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <Context.Provider value={{ ...data, open: go, refresh }}>
+    <Context.Provider value={{ ...data, open, refresh, authenticate, pending }}>
       {children}
+      {notice && (
+        <div className="passkeyNotice" role="status">
+          {notice}
+        </div>
+      )}
       {page && (
-        <div className={'league ' + (sheet ? 'authShade' : '')} onClick={() => go(null)}>
+        <div className="league accountOverlay" onClick={() => open(null)}>
           <section className="accountPage" onClick={(e) => e.stopPropagation()}>
-            <button className="accountBack" onClick={() => go(page === 'pieces' ? 'account' : null)}>
-              ‹ {{ login: 'Log in', signup: 'Sign up', board: 'Leaderboard', account: 'Account', pieces: 'Your pieces', receipt: 'Home' }[page]}
+            <button className="accountBack" onClick={() => open(page === 'pieces' ? 'account' : null)}>
+              ‹ {{ board: 'Leaderboard', account: 'Account', pieces: 'Your pieces', receipt: 'Home' }[page]}
             </button>
-            {sheet && (
-              <>
-                <button className="ink" disabled={!data.apple} onClick={() => sign('apple')}>
-                  <AppleLogo weight="fill" /> Sign in with Apple
-                </button>
-                <button onClick={() => sign('google')} disabled={!data.google}>
-                  <GoogleLogo weight="bold" /> Sign in with Google
-                </button>
-                <button className="outline" onClick={() => sign('passkey')}>
-                  <Scan /> Face ID · Passkey
-                </button>
-                {(!data.apple || !data.google) && <small>Greyed-out sign-in methods aren’t available yet.</small>}
-                <small>{privacy}</small>
-                <button className="plain" onClick={() => go(signup ? 'login' : 'signup')}>
-                  {signup ? 'Already a member? Log in' : 'New here? Sign up'}
-                </button>
-              </>
-            )}
-            {error && <p role="alert">{error}</p>}
             {page === 'receipt' && guest && <Receipt {...guest} />}
             {page === 'board' && <Board />}
             {me && page === 'account' && <Profile me={me} />}
@@ -150,7 +161,7 @@ function Name({ row }: { row: Row }) {
   );
 }
 export function Strip() {
-  const { open, refresh, me, guest } = useAccount();
+  const { open, refresh, me, guest, authenticate, pending } = useAccount();
   useEffect(() => {
     const t = setTimeout(refresh, 450);
     return () => clearTimeout(t);
@@ -171,10 +182,10 @@ export function Strip() {
         <>
           <UserCircle size={31} style={{ border: '1px dashed', borderRadius: '50%' }} />
           <strong>{loadProfile().name || 'Guest'}</strong>
-          <button className="plain" onClick={() => open('login')}>
+          <button className="plain" disabled={pending} onClick={() => authenticate('login')}>
             Log in
           </button>
-          <button className="lemon" onClick={() => open(guest?.points ? 'receipt' : 'signup')}>
+          <button className="lemon" disabled={pending} onClick={() => (guest?.points ? open('receipt') : authenticate('signup'))}>
             {guest?.points ? guest.points + ' pts waiting' : 'Sign up'}
           </button>
         </>
@@ -195,7 +206,11 @@ function Pop({ label, title, children }: { label: ReactNode; title: string; chil
       </button>
       {show && rect && (
         <div className="popDismiss" onClick={() => toggle(false)}>
-          <div className="paper rankPop" style={above ? { bottom: innerHeight - rect.top + 10 } : { top: rect.bottom + 10 }} onClick={(e) => e.stopPropagation()}>
+          <div
+            className="paper rankPop"
+            style={above ? { bottom: innerHeight - rect.top + 10 } : { top: rect.bottom + 10 }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <i
               style={{
                 left: 'calc(50% + ' + (rect.left + rect.width / 2 - innerWidth / 2 - 7) + 'px)',
@@ -258,7 +273,7 @@ function Bar({ points, rank }: { points: number; rank: number }) {
   );
 }
 function Receipt({ counts, points, cpu }: Score) {
-  const { open } = useAccount();
+  const { authenticate, pending } = useAccount();
   const n = counts.reduce((a, b) => a + b, 0),
     rank = thresholds.filter((t) => points >= t).length - 1;
   const pieces = owned(rank).slice(owned().length);
@@ -309,9 +324,10 @@ function Receipt({ counts, points, cpu }: Score) {
         <Progress points={points} rank={rank} />
         <div className="barcode" />
       </div>
-      <button className="lemon" onClick={() => open('signup')}>
+      <button className="lemon" disabled={pending} onClick={() => authenticate('signup')}>
         Sign up to claim
       </button>
+      <small>{privacy}</small>
     </>
   );
 }
@@ -437,7 +453,14 @@ function Tiles({
   return (
     <div className={pieces.length % 5 === 0 ? 'acGrid fiveAcross' : 'acGrid'}>
       {pieces.map((p) => (
-        <button key={p} className={pick === p ? 'ink' : ''} aria-label={p} aria-pressed={pick === p} disabled={locked || taken?.has(p)} onClick={() => select(p)}>
+        <button
+          key={p}
+          className={pick === p ? 'ink' : ''}
+          aria-label={p}
+          aria-pressed={pick === p}
+          disabled={locked || taken?.has(p)}
+          onClick={() => select(p)}
+        >
           <PieceIcon piece={p} size={25} color={pick === p ? 'white' : '#222'} />
           {me?.piece === p && <small>Default</small>}
           {locked && <Lock size={12} weight="fill" />}
@@ -485,6 +508,7 @@ const iconStrip = (
 );
 
 function IconOffer({ onSignup }: { onSignup: () => void }) {
+  const { pending } = useAccount();
   return (
     <div className="iconOffer">
       <div className="streamWindow" aria-hidden="true">
@@ -495,7 +519,7 @@ function IconOffer({ onSignup }: { onSignup: () => void }) {
       </div>
       <h2>Unlock more icons</h2>
       <div>Earn {lockedIcons.length - signupBonus.length} as you rank up</div>
-      <button className="lemon" onClick={onSignup}>
+      <button className="lemon" disabled={pending} onClick={onSignup}>
         Sign up
       </button>
       <div className="iconBonus">
@@ -512,7 +536,7 @@ function IconOffer({ onSignup }: { onSignup: () => void }) {
 
 // A game choice is local. Only save a new default when the player confirms the game.
 export function useGameIcon(piece: Piece, choose: (p: Piece) => void, taken?: Set<Piece>, name?: string) {
-  const { me, open, refresh } = useAccount();
+  const { me, authenticate, refresh } = useAccount();
   const [preferred, setPreferred] = useState<Piece>();
   const [saving, setSaving] = useState(false);
   const save = preferred === piece && me && piece !== me.piece;
@@ -547,7 +571,7 @@ export function useGameIcon(piece: Piece, choose: (p: Piece) => void, taken?: Se
           Make {iconName(piece)} my default
         </label>
       )}
-      {!me && !offline && <IconOffer onSignup={() => open('signup', { name: name || loadProfile().name, piece })} />}
+      {!me && !offline && <IconOffer onSignup={() => authenticate('signup', { name: name || loadProfile().name, piece })} />}
     </div>
   );
   return { picker, confirm, saving };

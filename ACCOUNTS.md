@@ -2,13 +2,14 @@
 
 The Worker serves the UI and /api/account/* on the same origin. The v3 migration adds the global League SQLite Durable Object. The existing Stats object adds columns on first use. Preview bindings use separate data. Use the same hostname for registration and login.
 
-## Provider setup
+## Passkey sign-up and login
 
-Passkeys work on localhost or HTTPS with a supported authenticator. Register the exact callback URL for each deployed site, for example `https://wheel-deal.pages.dev/api/account/callback`.
+Home, the guest receipt, the icon picker and the game menu launch the browser’s passkey prompt directly. Registration keeps the player’s current name and starter icon. A player without a name starts as Guest. Sign-up also claims eligible history and unlocks the member icons. Canceling leaves the guest on the same screen.
 
-* For Google, create a web application OAuth client and set the Worker bindings `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Google uses a full-page redirect.
-* For Apple, configure Sign in with Apple on a Services ID, register the web domain and return URL, then set `APPLE_CLIENT_ID` to the Services ID. The callback accepts Apple's form POST with a signed ID token.
-* Configure secrets with Wrangler secret put or the Cloudflare dashboard. Keep secrets outside git. Buttons stay disabled until their bindings exist. Each provider identity has its own account. Use the original method on a new device.
+* Use HTTPS or localhost. Passkeys belong to the hostname where they were created. A preview passkey does not work on the production host.
+* No Apple or Google OAuth configuration, email address or password is required. The browser handles the choice of authenticator. The server requires a discoverable credential and user verification.
+* Log in with the original passkey, including a synced copy or a nearby phone when the browser offers it. Sign up creates a separate account. This version has no recovery path if all copies of the passkey are lost.
+* The account session lasts up to 180 days. Signing out ends the session on this browser. Deleting an account does not remove the passkey from a player's password manager.
 
 ## Rules chosen for this implementation
 
@@ -20,4 +21,4 @@ Passkeys work on localhost or HTTPS with a supported authenticator. Register the
 
 ## Local verification
 
-Run npm ci, npm run typecheck, npm test and npm run build from the root. Start npm run dev -w @landgrab/server and open http://localhost:8787. Play a qualifying practice game, claim the receipt with a passkey, pick a default and override it in Host. Sign out and back in to check the saved default and that history was credited only once. Check the monthly board and account deletion with test data. Before release, verify each configured external provider on the actual callback domain and test Face ID on an iPhone.
+Run npm ci, npm run typecheck, npm test and npm run build from the root. Start npm run dev -w @landgrab/server and open http://localhost:8787. Play a qualifying practice game, claim the receipt with a passkey, pick a default and override it in Host. Sign out and back in to check the saved default and that history was credited only once. Check the monthly board and account deletion with test data. Before release, check cancel and retry, Face ID on an iPhone, Android screen unlock and login on a second device with a synced passkey.

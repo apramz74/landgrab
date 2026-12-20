@@ -37,10 +37,6 @@
   color: white;
   background: #191919;
 }
-.league .outline {
-  background: transparent;
-  box-shadow: none;
-}
 .league .plain,
 .league .accountBack {
   border: none;
@@ -131,8 +127,7 @@
   font-size: 10px;
   text-transform: none;
 }
-body .league:has(> .accountPage),
-.authShade {
+.accountOverlay {
   position: fixed;
   inset: 0;
   background: #e4ecef;
@@ -140,10 +135,26 @@ body .league:has(> .accountPage),
   display: flex;
   justify-content: center;
 }
-body .league.authShade,
-.authShade {
-  background: #10101580;
-  align-items: end;
+.passkeyNotice {
+  position: fixed;
+  z-index: 1100;
+  bottom: calc(env(safe-area-inset-bottom) + 96px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90%, 390px);
+  background: #191919;
+  color: white;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+.passkeyNotice:has(+ .accountOverlay) {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top) + 16px);
 }
 .accountPage {
   background: #e4ecef;
@@ -157,11 +168,6 @@ body .league.authShade,
 }
 .accountPage > * {
   flex: none;
-}
-.authShade .accountPage {
-  background: #fff;
-  border: 2px solid;
-  border-radius: 22px 22px 0 0;
 }
 .league h1,
 .league h2 {

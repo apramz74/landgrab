@@ -24,9 +24,6 @@ const league = (env: Env) => env.LEAGUE.get(env.LEAGUE.idFromName('global'));
 
 export interface Env {
   LEAGUE: DurableObjectNamespace<League>;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  APPLE_CLIENT_ID?: string;
   ROOMS: DurableObjectNamespace<Room>;
   ASSETS: Fetcher;
   STATS: DurableObjectNamespace<Stats>;
