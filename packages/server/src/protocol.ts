@@ -4,9 +4,10 @@
 import type { GameEvent, Intent, PlayerId, PlayerView } from '@landgrab/engine';
 
 export interface RoomSeat {
+  rank?: number;
   id: PlayerId;
   name: string;
-  /** A piece name from the web app's PIECE_LIST. */
+  /** A catalog piece, optionally ringed for an extra guest in a full starter set. */
   piece: string;
   cpu: boolean;
   /** A player who left mid-game; a CPU plays their seat until the game ends. */
@@ -88,7 +89,59 @@ export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '
 export const isCode = (s: string) => s.length === CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c));
 
 /** Same order as the web app's PIECE_LIST. Each seat in a room has a different one. */
-export const PIECES = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'avocado', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
+export const PIECES = [
+  'car',
+  'dog',
+  'boot',
+  'boat',
+  'horse',
+  'rocket',
+  'tractor',
+  'avocado',
+  'umbrella',
+  'fish',
+  'train',
+  'plane',
+  'anchor',
+  'piggyBank',
+  'cactus',
+  'bird',
+  'key',
+  'motorbike',
+  'Cat',
+  'Tree',
+  'Bicycle',
+  'Sun',
+  'Coffee',
+  'PawPrint',
+  'CastleTurret',
+  'AirplaneTilt',
+  'Diamond',
+  'Guitar',
+  'Lightning',
+  'Planet',
+  'Crown',
+  'Trophy',
+  'FlyingSaucer',
+  'Butterfly',
+  'TreasureChest',
+  'Fire',
+] as const;
+export const ranks = ['Renter', 'Landlord', 'Tycoon', 'Capitalist'];
+export const thresholds = [0, 60, 200, 400];
+// Cumulative access in catalog order: starter, sign-up, Landlord, Tycoon, Capitalist.
+const unlockEnds = [5, 10, 20, 28, PIECES.length] as const;
+export const owned = (rank = -1) => PIECES.slice(0, unlockEnds[rank + 1] ?? unlockEnds[0]);
+export const rewardsFor = (rank: number) => PIECES.slice(rank < 0 ? 0 : unlockEnds[rank], unlockEnds[rank + 1]);
+
+// Seven seats share five starter icons. A second copy gets a ring only in this room.
+export const RING = 'ring-';
+export function roomChoices(taken: ReadonlySet<string>, rank?: number) {
+  const pieces = owned(rank);
+  const ring = pieces.every((p) => taken.has(p));
+  return { ring, available: pieces.filter((p) => !taken.has(ring ? RING + p : p)) };
+}
+
 /** Old piece names that were replaced (lighthouse became avocado, 2026-12-15). */
 export const renamedPiece = (p: string): string => (p === 'lighthouse' ? 'avocado' : p);
 export const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica', 'Rosa', 'Leo'];

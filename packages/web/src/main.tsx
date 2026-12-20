@@ -13,7 +13,7 @@ import { Home, JoinCode, OnlineApp } from './ui/Online';
 
 // Routes: / home, /ABCD an online game (the invite link), /cpu a game against CPUs on this phone.
 // The single-file test build has no server, so it opens straight into the CPU game.
-type Route = { kind: 'home' } | { kind: 'local' } | { kind: 'code' } | { kind: 'room'; code: string; host?: boolean };
+type Route = { kind: 'home' } | { kind: 'local' } | { kind: 'code' } | { kind: 'room'; code: string };
 
 const SINGLE = import.meta.env.MODE === 'single';
 // The multiplayer preview runs inside an artifact frame: no address bar to change, so routes stay in memory.
@@ -32,6 +32,7 @@ function parse(): Route {
 
 const pathOf = (r: Route) => (r.kind === 'room' ? `/${r.code}` : r.kind === 'local' ? '/cpu' : r.kind === 'code' ? '/join' : '/');
 
+import { Accounts } from './ui/Accounts';
 function Root() {
   const [route, setRoute] = useState<Route>(parse);
   useEffect(() => {
@@ -46,7 +47,7 @@ function Root() {
   const home = useCallback(() => go({ kind: 'home' }), [go]);
 
   if (route.kind === 'local') return <LocalApp onExit={SINGLE ? undefined : home} />;
-  if (route.kind === 'room') return <OnlineApp key={route.code} code={route.code} onHome={home} autoJoin={route.host} />;
+  if (route.kind === 'room') return <OnlineApp key={route.code} code={route.code} onHome={home} />;
   if (route.kind === 'code')
     return (
       <div className="app">
@@ -56,7 +57,7 @@ function Root() {
   return (
     <div className="app">
       <Home
-        onHost={(code) => go({ kind: 'room', code, host: true })}
+        onHost={(code) => go({ kind: 'room', code })}
         onJoinCode={() => go({ kind: 'code' })}
         onRoom={(code) => go({ kind: 'room', code })}
         onLocal={() => go({ kind: 'local' })}
@@ -68,8 +69,11 @@ function Root() {
 // ?lab loads the page without the app, so test scripts can prepare a saved game first.
 const lab = new URLSearchParams(location.search).has('lab');
 if (!lab) startStats();
-if (!lab) createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>,
-);
+if (!lab)
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Accounts>
+        <Root />
+      </Accounts>
+    </StrictMode>,
+  );

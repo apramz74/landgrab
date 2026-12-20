@@ -26,6 +26,7 @@ import { CardPlay, SetButton, popupControlsH } from './CardPlay';
 import { HandCard, MiniCard, Money, PieceIcon, Ph, cardName } from './cards';
 import { MenuModal, SayNoModal, Setup } from './Modals';
 import { WinnerModal } from './Winner';
+import { useAccount, initialPiece } from './Accounts';
 import { setMusicWanted } from '../game/music';
 import { Peek, SeeTable } from './Peek';
 import { Sheet } from './Sheet';
@@ -51,6 +52,8 @@ const PLAYS = new Set<Intent['type']>(['bank', 'playProperty', 'passGo', 'playBu
 /** Playing against CPUs on this phone (phase 2). */
 export function LocalApp({ onExit }: { onExit?: () => void }) {
   const g = useGame();
+  const { me } = useAccount();
+  const restart = () => g.start({ ...g.settings, piece: me?.piece ?? initialPiece(g.settings.piece) });
   const [home, setHome] = useState(!g.game);
   const state = g.game?.state;
   const view = useMemo(() => state && viewFor(state, YOU), [state]);
@@ -77,7 +80,7 @@ export function LocalApp({ onExit }: { onExit?: () => void }) {
         you: YOU,
         view,
         legal,
-        seats: g.game.seats,
+        seats: g.game.seats.map((s) => (s.id === YOU && me ? { ...s, rank: me.rank, name: me.name } : s)),
         act: g.act,
         notice: g.notice,
         settings: g.settings,
@@ -85,8 +88,8 @@ export function LocalApp({ onExit }: { onExit?: () => void }) {
         cpuLevel: g.game.cpuLevel ?? 'easy',
         setCpuLevel: g.setCpuLevel,
         online: null,
-        playAgain: () => g.start(g.settings),
-        newGame: () => g.start(g.settings),
+        playAgain: restart,
+        newGame: restart,
         goHome: () => setHome(true),
       }}
     />

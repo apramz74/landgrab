@@ -16,7 +16,7 @@ import {
   type PlayerId,
 } from '@landgrab/engine';
 import { isDeviceId, type StatEvent } from './stats';
-import { CPU_NAMES, NAME_MAX, PIECES, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
+import { CPU_NAMES, NAME_MAX, PIECES, RING, roomChoices, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -33,6 +33,7 @@ export interface RoomData {
   /** The current game, for usage stats: which of its start and finish have been reported. */
   stat?: { id: string; started: boolean; finished: boolean };
   /** Seat id → the random browser id that took it, for usage stats. Server-side only. */
+  accounts?: Record<PlayerId, string>;
   devices?: Record<PlayerId, string>;
 }
 
@@ -54,11 +55,12 @@ function cleanName(name: unknown, fallback: string): string {
   return s || fallback;
 }
 
-function freePiece(room: RoomData, want: unknown, exceptId?: PlayerId): string {
+function freePiece(room: RoomData, want: string | null, exceptId?: PlayerId, rank?: number): string {
   const taken = new Set(room.seats.filter((s) => s.id !== exceptId).map((s) => renamedPiece(s.piece)));
-  if (typeof want === 'string') want = renamedPiece(want);
-  if (typeof want === 'string' && (PIECES as readonly string[]).includes(want) && !taken.has(want)) return want;
-  return PIECES.find((p) => !taken.has(p)) ?? PIECES[0];
+  if (want === null) return PIECES.find((p) => !taken.has(p))!; // CPU seat
+  const { available, ring } = roomChoices(taken, rank);
+  const piece = available.find((p) => p === renamedPiece(want)) ?? available[0]!;
+  return ring ? RING + piece : piece;
 }
 
 function lobbyOnly(room: RoomData) {
@@ -70,11 +72,11 @@ function hostOnly(room: RoomData, by: PlayerId) {
 }
 
 /** Takes a new seat. Returns the seat id and the secret token for rejoining. */
-export function join(room: RoomData, name: string, piece: string, token: string, device?: unknown): PlayerId {
+export function join(room: RoomData, name: string, piece: string, token: string, device?: unknown, rank?: number): PlayerId {
   lobbyOnly(room);
   if (room.seats.length >= MAX_PLAYERS) throw new RoomError('full', `This game is full (${MAX_PLAYERS} players).`);
   const id = `p${++room.seq}`;
-  room.seats.push({ id, name: cleanName(name, `Player ${room.seats.length + 1}`), piece: freePiece(room, piece), cpu: false });
+  room.seats.push({ id, name: cleanName(name, `Player ${room.seats.length + 1}`), piece: freePiece(room, piece, undefined, rank), rank, cpu: false });
   room.tokens[token] = id;
   if (isDeviceId(device)) (room.devices ??= {})[id] = device;
   if (!room.hostId) room.hostId = id;
@@ -118,7 +120,7 @@ export function handle(room: RoomData, by: PlayerId, msg: ClientMsg): Outcome {
       lobbyOnly(room);
       const seat = room.seats.find((s) => s.id === by)!;
       seat.name = cleanName(msg.name, seat.name);
-      seat.piece = freePiece(room, msg.piece, by);
+      seat.piece = freePiece(room, msg.piece, by, seat.rank);
       return {};
     }
     case 'addCpu': {
@@ -166,6 +168,7 @@ export function handle(room: RoomData, by: PlayerId, msg: ClientMsg): Outcome {
         const seat = room.seats.find((s) => s.id === by)!;
         seat.cpu = true;
         seat.left = true;
+        delete seat.rank;
         for (const [t, pid] of Object.entries(room.tokens)) if (pid === by) delete room.tokens[t];
         if (room.hostId === by) room.hostId = room.seats.find((s) => !s.cpu)?.id ?? null;
       }
@@ -243,14 +246,21 @@ export function takeStats(room: RoomData): StatEvent[] {
     st.started = true;
     const people = room.seats.flatMap((s) => {
       const device = !s.cpu ? room.devices?.[s.id] : undefined;
-      return device ? [{ device, seat: s.id, name: s.name }] : [];
+      return device ? [{ ...(room.accounts?.[s.id] ? { account: room.accounts[s.id] } : {}), device, seat: s.id, name: s.name }] : [];
     });
     out.push({ t: 'start', id: st.id, mode: 'online', players: room.seats.length, humans: room.seats.filter((s) => !s.cpu).length, people });
   }
   if (g.phase === 'gameOver' && !st.finished) {
     st.finished = true;
     const w = room.seats.find((s) => s.id === g.winner);
-    out.push({ t: 'finish', id: st.id, won: !!w && !w.cpu, turns: g.turnNumber, winner: g.winner ?? undefined });
+    out.push({
+      t: 'finish',
+      ...(room.seats.some((s) => s.left) ? { left: room.seats.filter((s) => s.left).map((s) => s.id) } : {}),
+      id: st.id,
+      won: !!w && !w.cpu,
+      turns: g.turnNumber,
+      winner: g.winner ?? undefined,
+    });
   }
   return out;
 }

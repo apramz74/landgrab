@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@landgrab/engine": "*"
+    "@landgrab/engine": "*",
+    "@simplewebauthn/server": "^14.2.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250101.0",

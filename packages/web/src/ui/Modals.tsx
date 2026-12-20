@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { PIECE_LIST, type Piece } from '../theme';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useAccount, useGameIcon, initialPiece } from './Accounts';
 import { PLAYER_COUNTS } from '@landgrab/engine';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
@@ -36,6 +36,7 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
 export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = null, onSpeed, onCpuLevel, onDetailed, onNew, onHome, onClose }: { settings: Settings; cpuLevel?: Settings['cpuLevel'] | null; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onCpuLevel?: (l: Settings['cpuLevel']) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
   const music = useMusicEnabled();
+  const { me, open, authenticate, pending } = useAccount();
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
@@ -43,7 +44,7 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
   ];
   return (
     <div className="modalWrap" onClick={onClose}>
-      <div className="modal" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal gameMenu" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
         {online ? (
           <div className="menuCode">
             Game <b>{online.code}</b>
@@ -108,6 +109,27 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
             Off
           </button>
         </div>
+        {!['single', 'demo'].includes(import.meta.env.MODE) &&
+          (me ? (
+            <button
+              className="hard"
+              onClick={() => {
+                onClose();
+                open('account');
+              }}
+            >
+              Account
+            </button>
+          ) : (
+            <div className="btns menuAuth">
+              <button className="hard" disabled={pending} onClick={() => authenticate('login')}>
+                Log in
+              </button>
+              <button className="hard yellow" disabled={pending} onClick={() => authenticate('signup', online ? undefined : { piece: initialPiece(settings.piece) })}>
+                Sign up
+              </button>
+            </div>
+          ))}
         {onNew && (
           <button className="hard" onClick={onNew}>
             New game
@@ -139,7 +161,10 @@ const LEVELS: [string, Settings['cpuLevel']][] = [
 ];
 
 export function Setup({ settings, canResume, onStart, onResume, onBack }: { settings: Settings; canResume: boolean; onStart: (s: Settings) => void; onResume: () => void; onBack?: () => void }) {
-  const [s, setS] = useState(settings);
+  const { me } = useAccount();
+  const [s, setS] = useState({ ...settings, piece: me?.piece ?? initialPiece(settings.piece) });
+  useEffect(() => setS((s) => ({ ...s, piece: me?.piece ?? initialPiece(s.piece) })), [me?.piece]);
+  const { picker, confirm, saving } = useGameIcon(s.piece, (piece) => setS({ ...s, piece }));
   const row = (label: string, body: ReactNode) => (
     <div>
       <div className="label">{label}</div>
@@ -173,23 +198,14 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
           ))}
         </div>,
       )}
-      {row(
-        'Your piece',
-        <div className="seg pieces">
-          {PIECE_LIST.map((p: Piece) => (
-            <button key={p} className={s.piece === p ? 'on' : ''} onClick={() => setS({ ...s, piece: p })} aria-label={p} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <PieceIcon piece={p} size={24} color={s.piece === p ? '#fff' : '#1A1A1A'} fill={s.piece === p ? '#1A1A1A' : '#fff'} />
-            </button>
-          ))}
-        </div>,
-      )}
+      {picker}
       <div style={{ flex: 1 }} />
       {canResume && (
         <button className="hard" onClick={onResume}>
           Continue game
         </button>
       )}
-      <button className="hard black" onClick={() => onStart(s)}>
+      <button className="hard black" disabled={saving} onClick={() => confirm(() => onStart(s))}>
         Start game
       </button>
     </div>

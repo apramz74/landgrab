@@ -131,7 +131,7 @@ export const iceUrl = (code: string) => {
   return DEMO || !token ? null : `/api/rooms/${code}/ice?token=${encodeURIComponent(token)}`;
 };
 
-export function useOnline(code: string) {
+export function useOnline(code: string, signedIn = false) {
   const hooks = useRef<LinkHooks>({});
   const [s, setS] = useState<OnlineState>({ link: 'connecting', you: null, room: null, game: null, notice: null, error: null });
   const ws = useRef<WebSocket | null>(null);
@@ -208,7 +208,7 @@ export function useOnline(code: string) {
       ws.current?.close();
       ws.current = null;
     };
-  }, [connect]);
+  }, [connect, signedIn]);
 
   const send = useCallback((m: ClientMsg) => {
     const sock = ws.current;

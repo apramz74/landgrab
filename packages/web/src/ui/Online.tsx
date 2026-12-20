@@ -6,17 +6,18 @@ import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import type { PlayerView } from '@landgrab/engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
-import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, isCode, type ReactionId, type RoomInfo, type RoomStatus, type RtcSignal } from '@landgrab/server';
+import { CODE_ALPHABET, CODE_LENGTH, NAME_MAX, roomChoices, renamedPiece, isCode, type ReactionId, type RoomInfo, type RoomStatus, type RtcSignal } from '@landgrab/server';
 import { useSettings, type Seat } from '../game/store';
 import { deviceId } from '../game/stats';
 import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
-import { COLOR_HEX, RAINBOW, PIECE_LIST, billTint, pieceOf, type Piece } from '../theme';
+import { COLOR_HEX, RAINBOW, billTint } from '../theme';
 import { Game, type VoiceControls } from './App';
 import type { ReactionEvent } from './Reactions';
 import { BackBtn } from './Modals';
 import { Ph, PieceIcon } from './cards';
 
+import { useGameIcon, Strip, useAccount, initialPiece } from './Accounts';
 const LOGO_BANDS = ['brown', 'lightBlue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkBlue'] as const;
 /** Seat colors in the lobby, by join order. */
 export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red, COLOR_HEX.lightBlue, COLOR_HEX.yellow];
@@ -265,6 +266,7 @@ export function Home({ onHost, onJoinCode, onRoom, onLocal }: { onHost: (code: s
   const small = games.length > 0;
   return (
     <div className={`setup home${small ? ' withGames' : ''}`}>
+      <Strip />
       <Logo />
       <div className="fanWrap" ref={fanWrap}>
         <div className="fanFit" style={{ transform: `scale(${scale})` }}>
@@ -352,8 +354,12 @@ function names(list: string[]): string {
 
 /** Joining from a link or a typed code: the invitation card, then your name and piece. */
 function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }: { room: RoomInfo; code: string; profile: Profile; setProfile: (p: Profile) => void; canJoin: boolean; onJoin: (p: Profile) => void; onBack: () => void }) {
-  const taken = new Set(room.seats.map((s) => pieceOf(s.piece)));
-  const piece = taken.has(profile.piece) ? PIECE_LIST.find((p) => !taken.has(p))! : profile.piece;
+  const { me } = useAccount();
+  const taken = new Set(room.seats.map((s) => renamedPiece(s.piece)));
+  const { available, ring } = roomChoices(taken, me?.rank);
+  const piece = available.includes(profile.piece) ? profile.piece : available[0]!;
+  const name = me?.name ?? profile.name;
+  const { picker, confirm, saving } = useGameIcon(piece, (piece) => setProfile({ ...profile, piece }), taken, name, ring);
   const host = room.seats.find((s) => s.id === room.hostId);
   const fresh = room.seats.length === 0; // you're the host of a brand-new game
   return (
@@ -383,25 +389,12 @@ function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }
           )}
         </div>
       </div>
-      <div>
-        <div className="label">Your name</div>
-        <input className="textIn" value={profile.name} maxLength={NAME_MAX} placeholder="Name" onChange={(e) => setProfile({ ...profile, name: e.target.value })} autoComplete="given-name" />
-      </div>
-      <div>
-        <div className="label">Your piece</div>
-        <div className="seg pieces">
-          {PIECE_LIST.map((p: Piece) => {
-            const on = piece === p;
-            return (
-              <button key={p} className={on ? 'on' : ''} disabled={taken.has(p)} onClick={() => setProfile({ ...profile, piece: p })} aria-label={p} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <PieceIcon piece={p} size={24} color={on ? '#fff' : '#1A1A1A'} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {!me && (
+        <input className="textIn" aria-label="Name" value={name} maxLength={NAME_MAX} placeholder="Name" onChange={(e) => setProfile({ ...profile, name: e.target.value })} autoComplete="given-name" />
+      )}
+      {picker}
       <div style={{ flex: 1 }} />
-      <button className="hard black" disabled={!profile.name.trim() || !canJoin} onClick={() => onJoin({ name: profile.name.trim(), piece })}>
+      <button className="hard black" disabled={!name.trim() || !canJoin || saving} onClick={() => confirm(() => onJoin({ name: name.trim(), piece }))}>
         {fresh ? 'Create game' : 'Join game'}
       </button>
     </div>
@@ -414,8 +407,9 @@ const OFF: VoiceSnapshot = { status: 'off', talking: new Set(), reconnecting: fa
 const offSnapshot = () => OFF;
 const noSubscribe = () => () => {};
 
-export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; onHome: () => void; autoJoin?: boolean }) {
-  const o = useOnline(code);
+export function OnlineApp({ code, onHome }: { code: string; onHome: () => void }) {
+  const { me } = useAccount();
+  const o = useOnline(code, !!me);
   const { settings, setSettings } = useSettings();
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const room = o.room;
@@ -429,20 +423,12 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
     return () => clearTimeout(t);
   }, [o.error, o.clearError]);
 
-  // Hosting with a saved name and piece: take the first seat straight away, no form.
-  const joined = useRef(false);
-  const saved = useRef(loadProfile()); // what was saved before this visit, not what's being typed
   useEffect(() => {
-    const p = saved.current;
-    if (!autoJoin || joined.current || o.link !== 'open' || !room || o.you || room.seats.length > 0 || !p.name.trim()) return;
-    joined.current = true;
-    o.send({ t: 'join', name: p.name.trim(), piece: p.piece, device: deviceId() ?? undefined });
-  }, [autoJoin, o, room]);
+    if (me) setProfile({ name: me.name, piece: me.piece });
+    else setProfile((p) => ({ ...p, piece: initialPiece(p.piece) }));
+  }, [me?.name, me?.piece]);
 
-  const seats: Seat[] = useMemo(
-    () => (room?.seats ?? []).map((s) => ({ id: s.id, name: s.name, piece: pieceOf(s.piece), cpu: s.cpu, offline: !s.online })),
-    [room],
-  );
+  const seats: Seat[] = useMemo(() => (room?.seats ?? []).map((s) => ({ id: s.id, name: s.name, piece: s.piece, rank: s.rank, cpu: s.cpu, offline: !s.online })), [room]);
   // Board order: everyone after you in turn order, you at the bottom (as in the CPU game).
   const view: PlayerView | null = useMemo(() => {
     const v = o.game?.view;
@@ -549,7 +535,7 @@ export function OnlineApp({ code, onHome, autoJoin = false }: { code: string; on
           setProfile={setProfile}
           canJoin={o.link === 'open'}
           onJoin={(p) => {
-            saveProfile(p);
+            if (!me) saveProfile(p);
             o.send({ t: 'join', ...p, device: deviceId() ?? undefined });
           }}
           onBack={onHome}

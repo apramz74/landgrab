@@ -12,9 +12,10 @@ export const YOU = 'you';
 const SAVE_KEY = 'landgrab.v1';
 
 export interface Seat {
+  rank?: number;
   id: PlayerId;
   name: string;
-  piece: Piece;
+  piece: string; // A room may mark a second copy of a starter icon with a ring.
   cpu: boolean;
   /** Online: this player's phone isn't connected right now. */
   offline?: boolean;
@@ -139,13 +140,16 @@ export function useGame() {
     return () => clearTimeout(t);
   }, [state, seats, run, settings.speed, cpuLevel]);
 
-  const start = useCallback((s: Settings) => {
-    setSettings(s);
-    setNotice(null);
-    const g = newGame(s);
-    sendStat({ t: 'start', id: g.statId, players: g.seats.length, device: deviceId() });
-    setGame(g);
-  }, [setSettings]);
+  const start = useCallback(
+    (s: Settings) => {
+      setSettings(s);
+      setNotice(null);
+      const g = newGame(s);
+      sendStat({ t: 'start', level: s.cpuLevel, id: g.statId, players: g.seats.length, device: deviceId() });
+      setGame(g);
+    },
+    [setSettings],
+  );
 
   // Usage stats: report the end of a game once. The server ignores repeats (say after a reload).
   const reported = useRef<string | null>(null);
