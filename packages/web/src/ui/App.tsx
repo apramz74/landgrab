@@ -231,18 +231,14 @@ export function Game({ t }: { t: Table }) {
   const zoomW = (controlsH: number) => Math.max(84, Math.min(190, Math.floor((appH() - controlsH - 78) / 1.4)));
 
   const flight = useCardFlight(view.hand, view.config.playsPerTurn - view.playsLeft);
-  // Someone else's play flies into their play dot too. Skip a notice that was already there when the screen opened.
+  // Someone else's card landing on their table settles in, like yours. Skip a notice that was already there when the screen opened.
   const seenNotice = useRef(t.notice?.id);
   useLayoutEffect(() => {
     const n = t.notice;
     if (!n || n.id === seenNotice.current) return;
     seenNotice.current = n.id;
-    const ids = n.events.flatMap((e) =>
-      e.type === 'banked' || e.type === 'propertyPlayed' ? (e.playerId !== YOU && e.playerId === view.currentPlayer ? [e.cardId] : [])
-        : e.type === 'actionPlayed' ? (e.playerId !== YOU && e.playerId === view.currentPlayer ? e.cardIds : [])
-        : [],
-    );
-    flight.launchOther(ids, view.config.playsPerTurn - view.playsLeft - ids.length);
+    const ids = n.events.flatMap((e) => ((e.type === 'banked' || e.type === 'propertyPlayed') && e.playerId !== YOU ? [e.cardId] : []));
+    flight.settleOther(ids);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t.notice]);
   // A pick sheet that just finished slides away instead of vanishing.
@@ -356,7 +352,7 @@ export function Game({ t }: { t: Table }) {
     const cur = seatOf(view.currentPlayer);
     title = (
       <>
-        <span className="turnPiece"><PieceIcon piece={cur.piece} size={17} /></span>
+        <PieceIcon piece={cur.piece} size={17} />
         {cur.name}'s turn
       </>
     );

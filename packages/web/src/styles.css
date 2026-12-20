@@ -109,7 +109,6 @@ button { font-family: inherit; color: inherit; }
 }
 .banner.white { background: #fff; color: #1A1A1A; border-top: 1.5px solid #1A1A1A; border-bottom: 1px solid #D2D6D8; }
 .banner .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; }
-.banner .turnPiece { display: flex; }
 .banner .meta { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .pips { display: flex; gap: 4px; }
 .pips i { width: 9px; height: 9px; border-radius: 5px; border: 1.5px solid currentColor; }
