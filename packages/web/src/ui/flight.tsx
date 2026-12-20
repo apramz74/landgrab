@@ -7,6 +7,10 @@
 // - The flight re-measures the dot every frame, so it lands on the dot even if the bar moves mid-flight.
 // - Everything starts in a layout effect, after the game re-renders and before the browser paints.
 // - With reduced motion there's no flight: the play just shows, as before.
+//
+// Someone else's play (a CPU, or another player online) gets the same flight. Their hand isn't on screen, so
+// the card grows out of their piece in the turn bar, rises above the bar for a beat so you can read it, then
+// flies into their play dot. Their table card stays hidden until it lands, like yours.
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { CardId } from '@landgrab/engine';
 import { HandCard } from './cards';
@@ -32,6 +36,10 @@ interface Flight {
   start: Start;
   /** Index of the play dot it flies to. */
   dot: number;
+  /** Someone else's play: it grows out of their piece in the turn bar (see launchOther). */
+  other?: boolean;
+  /** Wait this long before starting (a rent card's Double the Rents follow it). */
+  delay?: number;
 }
 
 interface Launch {
@@ -87,6 +95,25 @@ export function useCardFlight(hand: CardId[], used: number) {
     launchRef.current = { id, start, hand: handRects, trayTop: trayTop(), at: performance.now() };
     setLeaving(id);
   };
+  /** Someone else just played these cards (already off their hand and on the table or in the discard pile).
+   * Call it in a layout effect, so their table cards are hidden before the browser paints. */
+  const launchOther = (ids: CardId[], firstDot: number) => {
+    if (reduced() || !ids.length) return;
+    const tray = document.querySelector<HTMLElement>('.tray .hand');
+    const piece = document.querySelector<HTMLElement>('.banner .turnPiece') ?? document.querySelector<HTMLElement>('.banner .title');
+    if (!tray || !piece) return;
+    const r = piece.getBoundingClientRect();
+    // As big as a card in your hand, so it reads the same.
+    const w = Math.floor((tray.clientWidth - 24 - 3 * 8) / 4);
+    const start: Start = { cx: r.left + Math.min(r.width, 20) / 2, cy: r.top + r.height / 2, w, rot: 0, s: 14 / w };
+    const add = ids.map((id, i) => ({ key: nextKey.current++, id, start, dot: Math.max(0, firstDot + i), other: true, delay: i * 140 }));
+    setFlights((f) => [...f, ...add]);
+    setHidden((h) => {
+      const n = new Set(h);
+      ids.forEach((id) => n.add(id));
+      return n;
+    });
+  };
   // The played card, between the tap and the game taking it out of your hand (online: a server round trip).
   const [leaving, setLeaving] = useState<CardId | null>(null);
 
@@ -140,8 +167,8 @@ export function useCardFlight(hand: CardId[], used: number) {
   ) : null;
 
   /** Dots that are counted but whose card is still in the air show as not yet used. */
-  const dotsUsed = used - flights.length;
-  return { launch, layer, hidden, settling, dotsUsed, pop, leaving };
+  const dotsUsed = Math.max(0, used - flights.length);
+  return { launch, launchOther, layer, hidden, settling, dotsUsed, pop, leaving };
 }
 
 /**
@@ -204,54 +231,108 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function FlyingCard({ f, onLand }: { f: Flight; onLand: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const { cx: x0, cy: y0, w, rot } = f.start;
-    const s0 = f.start.s ?? 1;
-    let last = { x: x0, y: y0 - 80 };
-    let t0 = 0;
-    let raf = 0;
-    const target = () => {
-      const dot = document.querySelectorAll<HTMLElement>('.banner .pips i')[f.dot];
-      if (dot) {
-        const r = dot.getBoundingClientRect();
-        if (r.width) last = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      }
-      return last;
-    };
-    const place = (x: number, y: number, s: number, deg: number) => {
-      el.style.transform = `translate3d(${x - w / 2}px, ${y - (w * 112) / 81 / 2}px, 0) rotate(${deg}deg) scale(${s})`;
-    };
-    place(x0, y0, s0, rot);
-    const tick = (now: number) => {
-      if (!t0) t0 = now;
-      const p = Math.min(1, (now - t0) / FLY_MS);
-      const { x: x1, y: y1 } = target();
-      // Lift: up a little, tilt, grow a touch.
-      const lift = Math.min(1, p / LIFT);
-      // Travel: a soft arc from the lifted card to the dot, shrinking to the dot's size.
-      const q = p <= LIFT ? 0 : easeInOut((p - LIFT) / (1 - LIFT));
-      const ly = y0 - 12 * easeOut(lift);
-      const cx = (x0 + x1) / 2;
-      const cy = Math.min(ly, y1) - 50;
-      const x = (1 - q) ** 2 * x0 + 2 * (1 - q) * q * cx + q * q * x1;
-      const y = (1 - q) ** 2 * ly + 2 * (1 - q) * q * cy + q * q * y1;
-      // A small start (the chip) grows to a readable size as it lifts, then shrinks into the dot.
-      const top = Math.max(s0 * 1.06, 0.5);
-      const s = q === 0 ? lerp(s0, top, easeOut(lift)) : q < 0.35 ? top : lerp(top, 10 / w, (q - 0.35) / 0.65);
-      const deg = q === 0 ? lerp(rot, -4, easeOut(lift)) : lerp(-4, 0, q);
-      place(x, y, s, deg);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else onLand();
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+  useLayoutEffect(() => (f.other ? flyOther(ref.current!, f, onLand) : flyMine(ref.current!, f, onLand)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const style: CSSProperties = { position: 'absolute', left: 0, top: 0, transformOrigin: '50% 50%', willChange: 'transform' };
+    []);
+  const style: CSSProperties = { position: 'absolute', left: 0, top: 0, transformOrigin: '50% 50%', willChange: 'transform', opacity: f.other ? 0 : 1 };
   return (
     <div ref={ref} style={style}>
       <HandCard id={f.id} w={f.start.w} style={{ boxShadow: '4px 5px 0 #1A1A1A' }} />
     </div>
   );
+}
+
+/** Where play dot i is now (it can move mid-flight), or null if the bar isn't showing. */
+function dotAt(i: number): { x: number; y: number } | null {
+  const dot = document.querySelectorAll<HTMLElement>('.banner .pips i')[i];
+  if (!dot) return null;
+  const r = dot.getBoundingClientRect();
+  return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+}
+
+const place = (el: HTMLElement, w: number, x: number, y: number, s: number, deg: number) => {
+  el.style.transform = `translate3d(${x - w / 2}px, ${y - (w * 112) / 81 / 2}px, 0) rotate(${deg}deg) scale(${s})`;
+};
+
+const OTHER_MS = 680;
+const GROW = 0.4; // share spent growing out of the piece and rising above the bar
+const HOLD = 0.55; // ...then a beat to read it, until here
+
+/** Someone else's card: grows out of their piece, rises above the bar, hangs for a beat, then drops into the dot. */
+function flyOther(el: HTMLElement, f: Flight, onLand: () => void) {
+  const { cx: x0, cy: y0, w } = f.start;
+  const s0 = f.start.s ?? 0.2;
+  const sTop = 0.8;
+  const h = (w * 112) / 81;
+  const first = dotAt(f.dot) ?? { x: x0 + 200, y: y0 };
+  let last = first;
+  // The spot it rises to: a third of the way along the bar, its bottom just clear of the bar's top.
+  const barTop = document.querySelector<HTMLElement>('.banner')?.getBoundingClientRect().top ?? y0 - 20;
+  const px = lerp(x0, first.x, 0.3) + (w * sTop) / 2;
+  const py = barTop - (h * sTop) / 2 - 14;
+  let t0 = 0;
+  let raf = 0;
+  place(el, w, x0, y0, s0, 0);
+  const tick = (now: number) => {
+    if (!t0) t0 = now;
+    const ms = now - t0 - (f.delay ?? 0);
+    if (ms < 0) return void (raf = requestAnimationFrame(tick));
+    const p = Math.min(1, ms / OTHER_MS);
+    last = dotAt(f.dot) ?? last;
+    if (p <= GROW) {
+      const q = easeOut(p / GROW);
+      el.style.opacity = String(Math.min(1, p / (GROW * 0.35)));
+      place(el, w, lerp(x0, px, q), lerp(y0, py, q), lerp(s0, sTop, q), lerp(0, -4, q));
+    } else if (p <= HOLD) {
+      el.style.opacity = '1';
+      // Barely drifting, so it doesn't look stuck.
+      const q = (p - GROW) / (HOLD - GROW);
+      place(el, w, px, py - 3 * Math.sin(q * Math.PI), sTop, -4);
+    } else {
+      const q = easeInOut((p - HOLD) / (1 - HOLD));
+      const cx = (px + last.x) / 2;
+      const cy = Math.min(py, last.y) - 20;
+      const x = (1 - q) ** 2 * px + 2 * (1 - q) * q * cx + q * q * last.x;
+      const y = (1 - q) ** 2 * py + 2 * (1 - q) * q * cy + q * q * last.y;
+      place(el, w, x, y, lerp(sTop, 10 / w, q), lerp(-4, 0, q));
+    }
+    if (p < 1) raf = requestAnimationFrame(tick);
+    else onLand();
+  };
+  raf = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(raf);
+}
+
+/** Your card: lifts out of the hand and arcs into the dot. */
+function flyMine(el: HTMLElement, f: Flight, onLand: () => void) {
+  const { cx: x0, cy: y0, w, rot } = f.start;
+  const s0 = f.start.s ?? 1;
+  let last = { x: x0, y: y0 - 80 };
+  let t0 = 0;
+  let raf = 0;
+  place(el, w, x0, y0, s0, rot);
+  const tick = (now: number) => {
+    if (!t0) t0 = now;
+    const p = Math.min(1, (now - t0) / FLY_MS);
+    last = dotAt(f.dot) ?? last;
+    const { x: x1, y: y1 } = last;
+    // Lift: up a little, tilt, grow a touch.
+    const lift = Math.min(1, p / LIFT);
+    // Travel: a soft arc from the lifted card to the dot, shrinking to the dot's size.
+    const q = p <= LIFT ? 0 : easeInOut((p - LIFT) / (1 - LIFT));
+    const ly = y0 - 12 * easeOut(lift);
+    const cx = (x0 + x1) / 2;
+    const cy = Math.min(ly, y1) - 50;
+    const x = (1 - q) ** 2 * x0 + 2 * (1 - q) * q * cx + q * q * x1;
+    const y = (1 - q) ** 2 * ly + 2 * (1 - q) * q * cy + q * q * y1;
+    // A small start (the chip) grows to a readable size as it lifts, then shrinks into the dot.
+    const top = Math.max(s0 * 1.06, 0.5);
+    const s = q === 0 ? lerp(s0, top, easeOut(lift)) : q < 0.35 ? top : lerp(top, 10 / w, (q - 0.35) / 0.65);
+    const deg = q === 0 ? lerp(rot, -4, easeOut(lift)) : lerp(-4, 0, q);
+    place(el, w, x, y, s, deg);
+    if (p < 1) raf = requestAnimationFrame(tick);
+    else onLand();
+  };
+  raf = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(raf);
 }
