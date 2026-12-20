@@ -3,12 +3,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, createGame, type GameEvent, type GameState, type Intent, type PlayerId } from '@landgrab/engine';
+import { CPU_NAMES } from '@landgrab/server';
 import { PIECE_LIST, pieceOf, type Piece } from '../theme';
 import { cpuIntent, nextActor, playersWithPlacements, type CpuLevel } from '@landgrab/engine';
 import { deviceId, newStatId, sendStat } from './stats';
 
 export const YOU = 'you';
-const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica'];
 const SAVE_KEY = 'landgrab.v1';
 
 export interface Seat {

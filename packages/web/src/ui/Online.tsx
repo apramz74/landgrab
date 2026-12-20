@@ -19,7 +19,7 @@ import { Ph, PieceIcon } from './cards';
 
 const LOGO_BANDS = ['brown', 'lightBlue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkBlue'] as const;
 /** Seat colors in the lobby, by join order. */
-export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red];
+export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red, COLOR_HEX.lightBlue, COLOR_HEX.yellow];
 const DARK_SEAT = new Set([COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.red]);
 
 /** The name as two rows of little property cards, each with its own color band; the & card is a rainbow wild. */

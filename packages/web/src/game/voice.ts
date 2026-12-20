@@ -1,4 +1,4 @@
-// Voice chat: each phone sends its mic straight to the other phones in voice (WebRTC, at most 4 others).
+// Voice chat: each phone sends its mic straight to the other phones in voice (WebRTC, at most 6 others).
 // The game room only passes along the short setup messages ("offer", "answer", network paths) and says
 // who is in voice. Nothing here touches the game.
 //

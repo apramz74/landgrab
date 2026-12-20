@@ -330,6 +330,13 @@ button { font-family: inherit; color: inherit; }
 .railTab.sel { opacity: 1; box-shadow: 2px 2px 0 #6B6B66; outline: 2.5px solid #1A1A1A; outline-offset: -1px; }
 .railTab.turn.sel { box-shadow: 2px 2px 0 #6B6B66; }
 .rail.withMic { padding-right: 84px; }
+/* Keep the menu and mic beside the first three tabs. The second row uses the full width. */
+.rail.twoRows { --controls: 42px; padding-right: 0; flex-wrap: wrap; }
+.rail.twoRows.withMic { --controls: 84px; }
+.rail.twoRows .railTab { flex-basis: 20%; padding-inline: 2px; }
+.rail.twoRows .railTab:nth-child(-n+3) { flex-basis: calc((100% - var(--controls) - 12px) / 3); }
+.rail.twoRows .railTab:nth-child(3) { margin-right: var(--controls); }
+.rail.twoRows ~ .spotSection { scroll-margin-top: 86px; }
 .railTab { position: relative; }
 .railTab .vBadge { position: absolute; top: -6px; right: -5px; z-index: 1; width: 15px; height: 15px; border-radius: 8px; background: #fff; border: 1.2px solid #1A1A1A; display: flex; align-items: center; justify-content: center; }
 .railTab .vBadge.talk { background: #2FA36B; border-color: #2FA36B; }

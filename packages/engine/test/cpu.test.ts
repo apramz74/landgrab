@@ -14,7 +14,7 @@ function step(s: GameState, level: CpuLevel = 'hard'): GameState | null {
 }
 
 describe('CPU players', () => {
-  for (const [n, level] of [[2, 'easy'], [3, 'easy'], [5, 'easy'], [2, 'normal'], [3, 'normal'], [2, 'hard'], [3, 'hard'], [5, 'hard']] as const) {
+  for (const [n, level] of [[2, 'easy'], [3, 'easy'], [5, 'easy'], [2, 'normal'], [3, 'normal'], [2, 'hard'], [3, 'hard'], [5, 'hard'], [7, 'hard']] as const) {
     it(`finish games with ${n} ${level} CPUs`, () => {
       let finished = 0;
       for (let seed = 1; seed <= 6; seed++) {

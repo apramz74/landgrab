@@ -23,8 +23,15 @@ describe('lobby', () => {
     expect(seatForToken(room, 'nope')).toBeNull();
   });
 
-  it('caps at 5 seats, CPUs included', () => {
-    const { room, ids } = lobby(3);
+  it('starts a seven-person game with unique pieces', () => {
+    const { room, ids } = lobby(7);
+    expect(new Set(room.seats.map((seat) => seat.piece)).size).toBe(7);
+    handle(room, ids[0]!, { t: 'start' });
+    expect(room.game!.players).toHaveLength(7);
+  });
+
+  it('caps at 7 seats, CPUs included', () => {
+    const { room, ids } = lobby(5);
     handle(room, ids[0]!, { t: 'addCpu' });
     handle(room, ids[0]!, { t: 'addCpu' });
     expect(() => join(room, 'Late', 'car', 'x')).toThrow(RoomError);

@@ -1,6 +1,7 @@
 // One Durable Object (named "global") that keeps the usage numbers in its SQLite storage.
 // Free-plan friendly: a visit is two small writes, a game two more. See stats.ts for what is kept.
 
+import { PLAYER_COUNTS } from '@landgrab/engine';
 import { DurableObject } from 'cloudflare:workers';
 import { migrateToEasternDays } from './statsMigrate';
 import { dayOf, lastDays, type DayStat, type GroupStat, type PlayerDetail, type PlayerGame, type PlayerRow, type StatEvent, type Summary } from './stats';
@@ -132,7 +133,7 @@ export class Stats extends DurableObject<object> {
       group('All games', () => true, 'all'),
       group('vs CPU', (a) => a.mode === 'cpu', 'cpu'),
       group('Online', (a) => a.mode === 'online', 'online'),
-      ...[2, 3, 4, 5].map((k) => group(`${k} players`, (a) => a.players === k)),
+      ...PLAYER_COUNTS.map((k) => group(`${k} players`, (a) => a.players === k)),
     ];
 
     const players = sql

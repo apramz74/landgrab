@@ -91,6 +91,7 @@ export const isCode = (s: string) => s.length === CODE_LENGTH && [...s].every((c
 export const PIECES = ['car', 'dog', 'boot', 'boat', 'horse', 'train', 'plane', 'anchor', 'piggyBank', 'rocket', 'tractor', 'avocado', 'umbrella', 'fish', 'cactus', 'bird', 'key', 'motorbike'] as const;
 /** Old piece names that were replaced (lighthouse became avocado, 2026-12-15). */
 export const renamedPiece = (p: string): string => (p === 'lighthouse' ? 'avocado' : p);
+export const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica', 'Rosa', 'Leo'];
 export const NAME_MAX = 12;
 
 /** A seated player's at-a-glance view of a room, for the home screen's "Your games" list. */

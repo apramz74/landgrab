@@ -113,7 +113,7 @@ export interface RailVoice {
 
 export function Rail({ players, seatOf, current, selected, deciding, onSelect, voice }: { players: PublicPlayer[]; seatOf: (id: string) => Seat; current: string; selected: string; deciding: Set<string>; onSelect: (id: string) => void; voice?: RailVoice }) {
   return (
-    <div className={`rail${voice ? ' withMic' : ''}`}>
+    <div className={`rail${voice ? ' withMic' : ''}${players.length > 5 ? ' twoRows' : ''}`}>
       {players.map((p) => {
         const seat = seatOf(p.id);
         const turn = p.id === current;

@@ -4,6 +4,8 @@
 // Nothing personal is kept: a visitor is a random id the browser makes up and keeps in localStorage,
 // and a game is its player counts, its CPU/online mode, how long it ran and whether a person won.
 
+import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
+
 /** A person in a game: their browser's random id, their seat, and the name they typed (online only). */
 export interface Person {
   device: string;
@@ -45,7 +47,7 @@ export function parseBeacon(body: unknown): StatEvent | null {
   if (typeof b.id !== 'string' || !ID.test(b.id)) return null;
   const id = `cpu-${b.id}`;
   if (b.t === 'start') {
-    const players = int(b.players, 2, 5);
+    const players = int(b.players, MIN_PLAYERS, MAX_PLAYERS);
     if (!players) return null;
     const e: StatEvent = { t: 'start', id, mode: 'cpu', players, humans: 1 };
     if (isDeviceId(b.device)) e.people = [{ device: b.device, seat: 'you' }];

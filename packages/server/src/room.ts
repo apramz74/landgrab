@@ -16,7 +16,7 @@ import {
   type PlayerId,
 } from '@landgrab/engine';
 import { isDeviceId, type StatEvent } from './stats';
-import { NAME_MAX, PIECES, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
+import { CPU_NAMES, NAME_MAX, PIECES, REACT_GAP_MS, isReaction, renamedPiece, type VoiceState, type ClientMsg, type ErrorCode, type RoomInfo, type RoomNotice, type RoomSeat, type RoomStatus, type ServerMsg } from './protocol';
 
 export interface RoomData {
   code: string;
@@ -44,8 +44,6 @@ export class RoomError extends Error {
     super(message);
   }
 }
-
-const CPU_NAMES = ['Jenny', 'Matt', 'Josh', 'Monica', 'Rosa'];
 
 export function newRoom(code: string, now: number): RoomData {
   return { code, hostId: null, seats: [], tokens: {}, game: null, notice: null, seq: 0, createdAt: now, touchedAt: now };

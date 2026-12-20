@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { PIECE_LIST, type Piece } from '../theme';
+import { PLAYER_COUNTS } from '@landgrab/engine';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
 import { setMusicEnabled, useMusicEnabled } from '../game/music';
@@ -130,6 +131,7 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
   );
 }
 
+const OPPONENT_COUNTS = PLAYER_COUNTS.map((count) => count - 1);
 const LEVELS: [string, Settings['cpuLevel']][] = [
   ['Easy', 'easy'],
   ['Normal', 'normal'],
@@ -154,7 +156,7 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
       {row(
         'CPU opponents',
         <div className="seg">
-          {[1, 2, 3, 4].map((n) => (
+          {OPPONENT_COUNTS.map((n) => (
             <button key={n} className={s.opponents === n ? 'on' : ''} onClick={() => setS({ ...s, opponents: n })}>
               {n}
             </button>
