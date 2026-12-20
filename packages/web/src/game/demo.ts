@@ -193,6 +193,7 @@ export class FakeSocket {
   }
 
   send(raw: string) {
+    if (raw === 'ping') return void setTimeout(() => this.onmessage?.({ data: 'pong' }), 30);
     const msg = JSON.parse(raw) as ClientMsg;
     const sim = this.sim;
     if (msg.t === 'voice') {

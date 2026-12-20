@@ -131,6 +131,10 @@ export const iceUrl = (code: string) => {
   return DEMO || !token ? null : `/api/rooms/${code}/ice?token=${encodeURIComponent(token)}`;
 };
 
+/** How often an open game checks its connection, and how long it waits for the answer. */
+const HEARTBEAT = 15_000;
+const PONG_WAIT = 4_000;
+
 export function useOnline(code: string) {
   const hooks = useRef<LinkHooks>({});
   const [s, setS] = useState<OnlineState>({ link: 'connecting', you: null, room: null, game: null, notice: null, error: null });
@@ -140,6 +144,8 @@ export function useOnline(code: string) {
   // A notice is shown once: the first snapshot after (re)connecting only records which one is current.
   const seenNotice = useRef<number | null>(null);
   const fresh = useRef(true);
+  /** When anything last arrived on the socket: a dead connection goes quiet even while it still looks open. */
+  const heard = useRef(0);
 
   const connect = useCallback(() => {
     if (stopped.current) return;
@@ -148,10 +154,14 @@ export function useOnline(code: string) {
     fresh.current = true;
     sock.onopen = () => {
       retry.current = 0;
+      heard.current = Date.now();
       setS((x) => ({ ...x, link: 'open' }));
       hooks.current.opened?.();
     };
     sock.onmessage = (e) => {
+      if (ws.current !== sock) return; // a replaced connection: ignore anything it still delivers
+      heard.current = Date.now();
+      if (e.data === 'pong') return;
       const m = JSON.parse(e.data as string) as ServerMsg;
       if (m.t === 'welcome') {
         saveToken(code, m.token);
@@ -190,20 +200,43 @@ export function useOnline(code: string) {
   useEffect(() => {
     stopped.current = false;
     connect();
-    // Coming back to the tab: reconnect right away instead of waiting out the backoff.
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible' || stopped.current) return;
-      const sock = ws.current;
-      if (!sock || sock.readyState === WebSocket.CLOSED || sock.readyState === WebSocket.CLOSING) {
-        retry.current = 0;
-        connect();
-      }
+    // A fresh connection (and with it a fresh snapshot of the game).
+    const reconnect = () => {
+      const old = ws.current;
+      retry.current = 0;
+      connect();
+      old?.close();
     };
+    // Is the connection alive? Ping, and reconnect if nothing comes back. iPhone Safari can keep a socket that
+    // died while the phone was locked or the tab was in the background looking open, with no close event:
+    // the game then silently stops updating (no End turn on your turn) until a refresh.
+    let probe: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      if (stopped.current || probe) return;
+      const sock = ws.current;
+      if (!sock || sock.readyState === WebSocket.CLOSED || sock.readyState === WebSocket.CLOSING) return reconnect();
+      if (sock.readyState !== WebSocket.OPEN) return;
+      const sent = Date.now();
+      sock.send('ping');
+      probe = setTimeout(() => {
+        probe = undefined;
+        if (!stopped.current && ws.current === sock && heard.current < sent) reconnect();
+      }, PONG_WAIT);
+    };
+    // Coming back to the tab or online: check right away instead of waiting.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    const beat = setInterval(() => document.visibilityState === 'visible' && check(), HEARTBEAT);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
+    window.addEventListener('pageshow', onVisible);
     return () => {
       stopped.current = true;
+      clearInterval(beat);
+      clearTimeout(probe);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
       window.removeEventListener('online', onVisible);
       ws.current?.close();
       ws.current = null;
