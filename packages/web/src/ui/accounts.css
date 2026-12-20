@@ -342,102 +342,212 @@ body .league.authShade,
   bottom: 1px;
   right: 1px;
 }
-.league .iconOffer {
-  position: relative;
-  width: 100%;
-  margin-top: 24px;
-  padding: 17px 0 10px;
-  background: #ffed8c;
-  text-align: left;
-  gap: 0;
-}
-.offerBadge {
-  position: absolute;
-  top: -12px;
-  left: 13px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  transform: rotate(-3deg);
-  color: white;
-  background: #ce2935;
-  border: 1.5px solid #191919;
-  border-radius: 5px;
-  font-size: 11px;
-  letter-spacing: 0.09em;
-}
-.offerReward {
-  flex: 1;
-  padding-inline: 14px;
-  font-size: 18px;
-  line-height: 1.15;
-  letter-spacing: 0.015em;
-}
-.offerIcons {
-  display: flex;
-  gap: 9px;
-  margin-top: 7px;
-}
-.offerAction,
-.changeIcon {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  white-space: nowrap;
-}
-.offerAction span, .changeIcon span {
-  font-size: 20px;
-  line-height: 1;
-}
-@media (max-height: 740px) {
-  .setup:has(.iconOffer) {
-    gap: 14px;
-    padding-block: calc(env(safe-area-inset-top) + 18px) 16px;
-  }
-}
-.offerAction {
-  align-self: stretch;
-  padding-inline: clamp(10px, 4vw, 22px);
-  border-left: 2px dashed #191919;
-}
-.league .iconChoice {
-  width: 100%;
-  gap: 12px;
-  text-align: left;
-  text-transform: none;
-  letter-spacing: normal;
-}
-.iconPreview {
-  display: grid;
-  place-items: center;
-  background: #191919;
-  width: 48px;
-  height: 48px;
-  border-radius: 9px;
+.gameIcons {
   flex: none;
 }
-.iconLabel {
-  flex: 1;
-  font-size: 18px;
+.gameIcons h2 {
+  font-size: 19px;
+}
+.iconOffer {
+  position: relative;
+  margin-top: 57px;
+  padding: 44px 15px 0;
+  border: 2px solid #191919;
+  border-radius: 14px;
+  background: #d8caf3;
+  box-shadow: 3px 4px #191919;
+  text-align: center;
+  font-size: 14px;
+}
+.iconOffer::before {
+  content: '';
+  position: absolute;
+  inset: -2px 13px auto;
+  height: 2px;
+  background: inherit;
+}
+.streamWindow {
+  position: absolute;
+  inset: -40px -2px auto;
+  overflow: hidden;
+  padding: 8px 0;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 17%, black 83%, transparent);
+}
+.streamTrack,
+.streamStrip {
+  display: flex;
+  width: max-content;
+}
+.streamTrack {
+  animation: iconStream linear infinite;
+}
+@keyframes iconStream {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .streamTrack {
+    animation: none;
+  }
+}
+.streamStrip span {
+  width: 47px;
+  height: 62px;
+  margin-right: 7px;
+  overflow: hidden;
+  border: 2px solid #191919;
+  border-radius: 7px;
+  box-shadow: 1.5px 2px #191919;
+  background: white;
+}
+.streamStrip i {
+  display: block;
+  height: 13px;
+  border-bottom: 1.5px solid #191919;
+}
+.streamStrip svg {
+  margin: 11px auto 0;
+}
+.iconOffer h2 {
+  margin-bottom: 3px;
+  font-size: 24px;
+  letter-spacing: -0.025em;
   line-height: 1.25;
 }
-.iconLabel small,
-.changeIcon {
-  font-size: 12px;
+.iconOffer button.lemon {
+  width: 100%;
+  height: 44px;
+  margin: 10px 0 15px;
+  font-size: 16px;
+}
+.iconBonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 9px 0 10px;
+  border-top: 1.6px dashed #716187;
+  margin: 0 -15px;
+  border-radius: 0 0 12px 12px;
+  background: #eee9fb;
+  text-align: left;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.iconBonus small {
+  color: #b11d32;
   text-transform: uppercase;
-  letter-spacing: 0.035em;
+  letter-spacing: 0.075em;
+  font-size: 11px;
+  margin-bottom: 2px;
 }
-.iconLabel small {
-  font-weight: 600;
-  color: #565654;
+.iconBonus span {
+  display: grid;
+  place-items: center;
+  color: white;
+  transform: rotate(-9deg);
+  filter: drop-shadow(1px 2px #191919);
+  width: 49px;
+  height: 49px;
+  position: relative;
 }
-.iconSheet .acGrid {
-  margin: 0;
+.iconBonus span::before,
+.iconBonus span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #191919;
+  z-index: -1;
+  clip-path: polygon(
+    100% 50%,
+    91% 59%,
+    95% 72%,
+    83% 76%,
+    81% 89%,
+    68% 88%,
+    61% 99%,
+    50% 92%,
+    39% 99%,
+    32% 88%,
+    19% 89%,
+    17% 76%,
+    5% 72%,
+    9% 59%,
+    0 50%,
+    9% 41%,
+    5% 28%,
+    17% 24%,
+    19% 11%,
+    32% 12%,
+    39% 1%,
+    50% 8%,
+    61% 1%,
+    68% 12%,
+    81% 11%,
+    83% 24%,
+    95% 28%,
+    91% 41%
+  );
 }
-.iconSheet .plain {
-  width: 40px;
-  height: 40px;
+.iconBonus span::after {
+  inset: 3px;
+  background: #d62936;
+}
+.setup:has(.gameIcons) {
+  gap: 16px;
+  padding-block: calc(env(safe-area-inset-top) + 28px) calc(env(safe-area-inset-bottom) + 24px);
+}
+.setup:has(.gameIcons) .seg button {
+  height: 49px;
+}
+.setup:has(.gameIcons) .textIn {
+  flex: none;
+}
+@media (max-height: 800px) {
+  .setup:has(.gameIcons) {
+    gap: 12px;
+    padding-block: calc(env(safe-area-inset-top) + 18px) calc(env(safe-area-inset-bottom) + 16px);
+  }
+  .setup:has(.gameIcons) .seg button {
+    height: 43px;
+  }
+}
+@media (max-height: 740px) {
+  .setup:has(.gameIcons) {
+    gap: 9px;
+  }
+  .setup:has(.gameIcons) .label {
+    margin: 0 0 4px;
+  }
+  .setup:has(.gameIcons) .inviteCard .inner {
+    padding-block: 8px;
+    gap: 6px;
+  }
+  .gameIcons .acGrid {
+    margin-top: 6px;
+  }
+  .iconOffer {
+    margin-top: 44px;
+    padding-top: 35px;
+  }
+  .iconOffer h2 {
+    font-size: 21px;
+    margin-bottom: 0;
+  }
+  .iconOffer button.lemon {
+    margin: 5px 0 9px;
+  }
+  .iconBonus {
+    padding-block: 5px;
+    font-size: 17px;
+  }
+  .iconBonus span {
+    width: 40px;
+    height: 40px;
+  }
 }
 .iconDefault {
   display: flex;
@@ -450,26 +560,6 @@ body .league.authShade,
   width: 20px;
   height: 20px;
   margin: 0;
-}
-@media (max-width: 370px) {
-  .offerIcons {
-    gap: 5px;
-  }
-  .offerReward {
-    font-size: 16px;
-    padding-inline: 10px;
-  }
-  .offerAction {
-    font-size: 12px;
-  }
-  .league .iconChoice {
-    gap: 8px;
-    padding: 8px;
-  }
-  .changeIcon,
-  .iconLabel small {
-    font-size: 11px;
-  }
 }
 .standings {
   overflow: auto;

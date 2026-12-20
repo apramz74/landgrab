@@ -17,7 +17,7 @@ import type { ReactionEvent } from './Reactions';
 import { BackBtn } from './Modals';
 import { Ph, PieceIcon } from './cards';
 
-import { Picker, Strip, useAccount, initialPiece } from './Accounts';
+import { useGameIcon, Strip, useAccount, initialPiece } from './Accounts';
 const LOGO_BANDS = ['brown', 'lightBlue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkBlue'] as const;
 /** Seat colors in the lobby, by join order. */
 export const SEAT_COLORS = [COLOR_HEX.darkBlue, COLOR_HEX.pink, COLOR_HEX.green, COLOR_HEX.orange, COLOR_HEX.red];
@@ -356,6 +356,9 @@ function names(list: string[]): string {
 function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }: { room: RoomInfo; code: string; profile: Profile; setProfile: (p: Profile) => void; canJoin: boolean; onJoin: (p: Profile) => void; onBack: () => void }) {
   const taken = new Set(room.seats.map((s) => pieceOf(s.piece)));
   const piece = taken.has(profile.piece) ? PIECE_LIST.find((p) => !taken.has(p))! : profile.piece;
+  const { me } = useAccount();
+  const name = me?.name ?? profile.name;
+  const { picker, confirm, saving } = useGameIcon(piece, (piece) => setProfile({ ...profile, piece }), taken, name);
   const host = room.seats.find((s) => s.id === room.hostId);
   const fresh = room.seats.length === 0; // you're the host of a brand-new game
   return (
@@ -385,13 +388,12 @@ function Invitation({ room, code, profile, setProfile, canJoin, onJoin, onBack }
           )}
         </div>
       </div>
-      <div>
-        <div className="label">Your name</div>
-        <input className="textIn" value={profile.name} maxLength={NAME_MAX} placeholder="Name" onChange={(e) => setProfile({ ...profile, name: e.target.value })} autoComplete="given-name" />
-      </div>
-      <Picker piece={piece} taken={taken} name={profile.name} choose={(piece) => setProfile({ ...profile, piece })} />
+      {!me && (
+        <input className="textIn" aria-label="Name" value={name} maxLength={NAME_MAX} placeholder="Name" onChange={(e) => setProfile({ ...profile, name: e.target.value })} autoComplete="given-name" />
+      )}
+      {picker}
       <div style={{ flex: 1 }} />
-      <button className="hard black" disabled={!profile.name.trim() || !canJoin} onClick={() => onJoin({ name: profile.name.trim(), piece })}>
+      <button className="hard black" disabled={!name.trim() || !canJoin || saving} onClick={() => confirm(() => onJoin({ name: name.trim(), piece }))}>
         {fresh ? 'Create game' : 'Join game'}
       </button>
     </div>

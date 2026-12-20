@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext, createContext, useCallback, useRef, type ReactNode } from 'react';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { UserCircle, Lock, Trophy, AppleLogo, GoogleLogo, Scan } from '@phosphor-icons/react';
-import { owned, rewardsFor, ranks, thresholds, NAME_MAX } from '@landgrab/server';
+import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES } from '@landgrab/server';
 import { deviceId } from '../game/stats';
 import { loadProfile } from '../game/online';
 import { type Piece } from '../theme';
@@ -469,104 +469,88 @@ function Collection({ me }: { me: Row }) {
 const signupBonus = rewardsFor(0);
 const iconName = (p: Piece) => p.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
 
-export function Picker({ piece, choose, taken, name }: { piece: Piece; choose: (p: Piece) => void; taken?: Set<Piece>; name?: string }) {
-  const { me, open, refresh } = useAccount();
-  const [pick, set] = useState<Piece>();
-  const [save, check] = useState(false);
-  const pieces = owned(me?.rank);
-  if (!me)
-    return (
-      <div className="league">
-        <b>Your icon</b>
-        <Tiles pieces={pieces} pick={piece} select={choose} taken={taken} />
-        {!offline && (
-          <button className="iconOffer" onClick={() => open('signup', { name: name || loadProfile().name, piece })}>
-            <span className="offerBadge">
-              <Ph name="hourglass" size={15} color="white" /> Sign-up bonus
-            </span>
-            <span className="offerReward">
-              Unlock {signupBonus.length} icons
-              <span className="offerIcons" aria-hidden="true">
-                {signupBonus.map((p) => (
-                  <PieceIcon key={p} piece={p} size={22} />
-                ))}
-              </span>
-            </span>
-            <span className="offerAction">
-              Sign up <span aria-hidden="true">›</span>
-            </span>
-          </button>
-        )}
-      </div>
-    );
+const lockedIcons = PIECES.slice(owned().length);
+const streamColors = ['#c4afec', '#ff9685', '#ffe443', '#92d9b7', '#98c5f9', '#f1a6da', '#abe6ab', '#f6c974'];
+
+// The same strip repeats twice. Moving exactly one strip per cycle hides the loop boundary.
+const iconStrip = (
+  <div className="streamStrip">
+    {lockedIcons.map((p, i) => (
+      <span key={p}>
+        <i style={{ background: streamColors[i % streamColors.length] }} />
+        <PieceIcon piece={p} size={23} />
+      </span>
+    ))}
+  </div>
+);
+
+function IconOffer({ onSignup }: { onSignup: () => void }) {
   return (
-    <div className="league">
-      <button
-        className="iconChoice"
-        aria-haspopup="dialog"
-        onClick={() => {
-          check(false);
-          set(piece);
-        }}
-      >
-        <span className="iconPreview">
-          <PieceIcon piece={piece} size={30} color="white" />
-        </span>
-        <span className="iconLabel">
-          <small>This game</small>
-          {iconName(piece)}
-        </span>
-        <span className="changeIcon">
-          Change icon <span aria-hidden="true">›</span>
-        </span>
-      </button>
-      {pick && (
-        <div className="authShade" onClick={() => set(undefined)}>
-          <section
-            className="accountPage iconSheet"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Icon for this game"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') set(undefined);
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="acLine">
-              <h2>Icon for this game</h2>
-              <button className="plain" aria-label="Close" autoFocus onClick={() => set(undefined)}>
-                <Ph name="x" size={20} />
-              </button>
-            </div>
-            <Tiles
-              pieces={pieces}
-              pick={pick}
-              select={(p) => {
-                set(p);
-                check(false);
-              }}
-              taken={taken}
-            />
-            <label className="iconDefault">
-              <input type="checkbox" disabled={pick === me.piece} checked={pick === me.piece || save} onChange={(e) => check(e.target.checked)} />
-              {pick === me.piece ? iconName(pick) + ' is your default' : 'Make ' + iconName(pick) + ' my default'}
-            </label>
-            <button
-              className="lemon"
-              disabled={taken?.has(pick)}
-              onClick={async () => {
-                if (save && pick !== me.piece && !(await update({ piece: pick }, refresh))) return;
-                choose(pick);
-                set(undefined);
-              }}
-            >
-              <PieceIcon piece={pick} size={22} /> Use {iconName(pick)}
-            </button>
-          </section>
+    <div className="iconOffer">
+      <div className="streamWindow" aria-hidden="true">
+        <div className="streamTrack" style={{ animationDuration: lockedIcons.length * 1.08 + 's' }}>
+          {iconStrip}
+          {iconStrip}
         </div>
-      )}
+      </div>
+      <h2>Unlock more icons</h2>
+      <div>Earn {lockedIcons.length - signupBonus.length} as you rank up</div>
+      <button className="lemon" onClick={onSignup}>
+        Sign up
+      </button>
+      <div className="iconBonus">
+        <span aria-hidden="true">
+          <Ph name="gift" color="white" size={23} />
+        </span>
+        <div>
+          <small>Limited-time sign-up bonus</small>Get {signupBonus.length} icons instantly
+        </div>
+      </div>
     </div>
   );
+}
+
+// A game choice is local. Only save a new default when the player confirms the game.
+export function useGameIcon(piece: Piece, choose: (p: Piece) => void, taken?: Set<Piece>, name?: string) {
+  const { me, open, refresh } = useAccount();
+  const [preferred, setPreferred] = useState<Piece>();
+  const [saving, setSaving] = useState(false);
+  const save = preferred === piece && me && piece !== me.piece;
+  async function confirm(start: () => void) {
+    if (saving) return;
+    if (save) {
+      setSaving(true);
+      const ok = await update({ piece }, refresh);
+      setSaving(false);
+      if (!ok) return;
+    }
+    start();
+  }
+  const picker = (
+    <div className="league gameIcons">
+      <div className="acLine">
+        <h2>{me ? 'Choose an icon' : 'Your icon'}</h2>
+        {me && <b>{iconName(piece)}</b>}
+      </div>
+      <Tiles
+        pieces={owned(me?.rank)}
+        pick={piece}
+        select={(p) => {
+          setPreferred(undefined);
+          choose(p);
+        }}
+        taken={taken}
+      />
+      {me && piece !== me.piece && (
+        <label className="iconDefault">
+          <input type="checkbox" checked={!!save} onChange={(e) => setPreferred(e.target.checked ? piece : undefined)} />
+          Make {iconName(piece)} my default
+        </label>
+      )}
+      {!me && !offline && <IconOffer onSignup={() => open('signup', { name: name || loadProfile().name, piece })} />}
+    </div>
+  );
+  return { picker, confirm, saving };
 }
 export function initialPiece(p: Piece) {
   return owned().includes(p) ? p : 'boat';

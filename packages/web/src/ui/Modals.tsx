@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAccount, Picker, initialPiece } from './Accounts';
+import { useAccount, useGameIcon, initialPiece } from './Accounts';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
 import { setMusicEnabled, useMusicEnabled } from '../game/music';
@@ -152,6 +152,7 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
   const { me } = useAccount();
   const [s, setS] = useState({ ...settings, piece: me?.piece ?? initialPiece(settings.piece) });
   useEffect(() => setS((s) => ({ ...s, piece: me?.piece ?? initialPiece(s.piece) })), [me?.piece]);
+  const { picker, confirm, saving } = useGameIcon(s.piece, (piece) => setS({ ...s, piece }));
   const row = (label: string, body: ReactNode) => (
     <div>
       <div className="label">{label}</div>
@@ -185,14 +186,14 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
           ))}
         </div>,
       )}
-      <Picker piece={s.piece} choose={(piece) => setS({ ...s, piece })} />
+      {picker}
       <div style={{ flex: 1 }} />
       {canResume && (
         <button className="hard" onClick={onResume}>
           Continue game
         </button>
       )}
-      <button className="hard black" onClick={() => onStart(s)}>
+      <button className="hard black" disabled={saving} onClick={() => confirm(() => onStart(s))}>
         Start game
       </button>
     </div>
