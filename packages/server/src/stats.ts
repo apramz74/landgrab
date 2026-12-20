@@ -144,7 +144,7 @@ export interface PlayerDetail {
   days: string[];
 }
 
-export type CampaignRow = { code: string; name: string; visited: number; started: number; finished: number };
+export type CampaignRow = { code: string; name: string; deletedAt: number | null };
 
 export interface Summary {
   source: string;

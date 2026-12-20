@@ -74,10 +74,14 @@ Share only the public link. Its five-character code includes a digit so it canno
 The app sends the code on the usual visit event and removes it from the address bar.
 
 **Traffic source** filters the last 30 days of activity, funnel, game stats and players by the browser's
-first recorded source. The campaign comparison stays visible for switching between sources.
+first recorded source. Choose a campaign name in **Campaign links** to filter the dashboard.
 Only a registered link on a new browser's first visit gets credit. Direct returns keep that source.
 Existing browsers and untagged first visits stay unattributed. Switching browsers or clearing site
 data can count the same person again. Forwarded links credit the original campaign.
+
+Use the trash button next to a link and confirm to remove it. Old URLs still open the game, but
+new visitors using them receive no campaign credit. Previous players keep their original source.
+Deleted links with a history remain in the traffic filter. Their codes and names stay reserved.
 
 Visitors, starters and finishers count distinct browsers. A multiplayer game counts once under each
 participating source and once overall. Games without a browser ID appear only in All traffic.

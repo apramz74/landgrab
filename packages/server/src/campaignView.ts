@@ -9,7 +9,7 @@ export const campaignStyles = `
 .sources .primary:hover{background:#1e4c9a;color:white}
 .source-bar,.source-line,.sources label,.source-link,.sources .choose,.sources summary,.scope{display:flex;align-items:center;gap:9px}
 .source-bar{padding:14px 16px;gap:15px}
-.sources :is(label,summary,.cols){text-transform:uppercase;font-size:12px;font-weight:700;letter-spacing:.09em}
+.sources :is(label,summary){text-transform:uppercase;font-size:12px;font-weight:700;letter-spacing:.09em}
 .sources :is(select,input){border:1.5px solid;border-radius:5px;height:42px;font-size:16px;flex:1;padding:0 11px}
 .sources select{max-width:320px;background:#f2f6f8;font-weight:700;text-overflow:ellipsis}
 #new-link{margin-left:auto}
@@ -23,11 +23,8 @@ export const campaignStyles = `
 .sources summary::-webkit-details-marker{display:none}
 .sources summary:before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 3px}
 .sources details[open] summary:before{transform:rotate(45deg);margin-bottom:4px}
-.sources summary span{background:#e4ecef;padding:1px 6px;border-radius:4px}
-.sources .source-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(212px,1.5fr) repeat(3,minmax(62px,.6fr));align-items:center;gap:8px;text-align:right;padding:0 8px}
-.sources .cols{text-align:right;font-size:10px;color:#55636d;padding-bottom:6px}
-.sources .cols span:nth-child(-n+2){text-align:left}
-.sources .source-row{border-top:1px solid #dce4e9;font:600 14px Jost,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.sources .source-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:2px 4px 2px 8px;border-top:1px solid #dce4e9}
+.sources .no-links{padding:6px 0 16px;color:#55636d;font-size:14px}
 .sources .source-row:last-child{margin-bottom:7px}
 .sources .selected{background:#e4f0ff;border-radius:4px;box-shadow:inset 3px 0 #1e4c9a}
 .sources .choose{padding:0;text-align:left;font-size:14px;font-weight:700;min-height:44px}
@@ -38,16 +35,25 @@ export const campaignStyles = `
 .sources svg{width:17px;height:17px;flex:none}
 .source-link{font-weight:500;gap:0;font-size:13px;color:#55636d}
 .source-link b{color:#1a1a1a}
-.sources .copy-link{display:grid;place-items:center;padding:0;width:44px;height:44px;flex:none}
-.source-row small{display:none}
+.sources :is(.copy-link,.delete-link){display:grid;place-items:center;padding:0;width:44px;height:44px;flex:none}
+.source-link span{margin-right:6px}
+.sources .delete-link{color:#9d2732;border-radius:5px}
+.sources .delete-link:hover{color:#8a1423;background:#fbecee}
+.sources dialog{color:#1a1a1a;border:2px solid;border-radius:7px;background:#fff;box-shadow:4px 4px #1a1a1a;width:min(390px,90vw);padding:20px}
+.sources dialog::backdrop{background:rgba(18,27,34,.42)}
+.sources dialog h3{font-size:18px;letter-spacing:0}
+.sources dialog p{font-size:15px;margin:8px 0 18px}
+.sources dialog .source-line{justify-content:flex-end}
+.sources dialog .primary{background:#a52231}
+.sources dialog .primary:hover{background:#831827}
+.sources dialog #keep-link{height:44px;padding:0 12px}
+.sources button:disabled{opacity:.6;cursor:wait}
 .scope{justify-content:space-between;flex-wrap:wrap}
 .scope span{text-transform:none;font-size:13px;letter-spacing:0;color:#1e4c9a;overflow-wrap:anywhere}
 @media (max-width:700px){
- .sources .cols{display:none}
- .sources .source-row{grid-template-columns:repeat(3,1fr);gap:0 8px;text-align:left;padding:2px 9px 10px}
- .source-row small{display:block;font-size:12px;color:#55636d}
- .sources .choose,.source-link{grid-column:1/-1}
- .source-link{justify-content:space-between;font-size:14px}
+ .sources .source-row{grid-template-columns:minmax(0,1fr);gap:0;padding:2px 0 3px 8px}
+ .source-link{font-size:14px}
+ .source-link span{margin-right:auto}
  .source-bar{display:grid;grid-template-columns:1fr auto;padding:12px;gap:10px}
  .sources select{grid-row:2;grid-column:1/-1;max-width:none;width:100%}
  .sources details{padding:0 10px}
@@ -91,6 +97,38 @@ export const campaignScript = `
       }
     };
   });
+  const dialog = document.getElementById('delete-dialog');
+  const confirmDelete = document.getElementById('confirm-delete');
+  let target;
+  document.querySelectorAll('.delete-link').forEach(button => {
+    button.onclick = () => {
+      target = button;
+      const name = button.closest('.source-row').querySelector('.choose').textContent;
+      document.getElementById('delete-title').textContent = 'Delete link for “' + name + '”?';
+      dialog.showModal();
+    };
+  });
+  document.getElementById('keep-link').onclick = () => dialog.close();
+  confirmDelete.onclick = async () => {
+    const code = target.dataset.code;
+    dialog.close();
+    target.disabled = true;
+    status.textContent = 'Deleting link…';
+    try {
+      const response = await fetch(location.href, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code })
+      });
+      if (response.status === 204 || response.status === 404) {
+        filter(picker.value === code ? '' : picker.value);
+        return;
+      }
+      throw new Error('Delete failed');
+    } catch {
+      status.textContent = 'Could not confirm deletion. Refresh to check your links.';
+      target.disabled = false;
+    }
+  };
   function editing(show) {
     form.hidden = !show;
     toggle.setAttribute('aria-expanded', String(show));
@@ -127,18 +165,23 @@ const icon = (path: string) => `<svg aria-hidden="true" viewBox="0 0 24 24" stro
 const camera = icon('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.6" r=".5"/>');
 const chain = icon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>');
 const copy = icon('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/>');
+const trash = icon('<path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>');
 const funnel = icon('<path d="M3 5h18l-7 8v6l-4 2v-8Z"/>');
 
 export function campaignPanel({ campaigns, source }: Summary, esc: (text: string) => string) {
-  const options = [...campaigns, { code: 'none', name: 'Unattributed' }];
+  const links = campaigns.filter(c => c.deletedAt === null);
+  const options = campaigns.map(c => ({ code: c.code, name: c.deletedAt === null ? c.name : c.name + ' (deleted)' }));
+  options.push({ code: 'none', name: 'Unattributed' });
   const selected = options.find(c => c.code === source)?.name ?? 'All traffic';
-  const rows = campaigns.map(c => {
+  const rows = links.map(c => {
     const active = c.code === source;
     const ig = /\b(ig|instagram)\b/i.test(c.name);
-    return `<div class="source-grid source-row${active ? ' selected' : ''}">
+    return `<div class="source-row${active ? ' selected' : ''}">
       <button class="choose" data-code="${c.code}" aria-pressed="${active}"><span class="symbol${ig ? ' instagram' : ''}">${ig ? camera : chain}</span>${esc(c.name)}</button>
-      <div class="source-link"><span>wheel-deal.pages.dev/<b>${c.code}</b></span><button class="copy-link" data-code="${c.code}" aria-label="Copy link for ${esc(c.name)}">${copy}</button></div>
-      <span><small>Visitors</small>${c.visited}</span><span><small>Started</small>${c.started}</span><span><small>Finished</small>${c.finished}</span>
+      <div class="source-link"><span>wheel-deal.pages.dev/<b>${c.code}</b></span>
+        <button class="copy-link" data-code="${c.code}" aria-label="Copy link for ${esc(c.name)}" title="Copy link">${copy}</button>
+        <button class="delete-link" data-code="${c.code}" aria-label="Delete link for ${esc(c.name)}" title="Delete link">${trash}</button>
+      </div>
     </div>`;
   }).join('');
   const html = `<section class="card sources" aria-label="Campaign controls">
@@ -153,10 +196,14 @@ export function campaignPanel({ campaigns, source }: Summary, esc: (text: string
       <button class="primary" type="submit">Generate link</button><button type="button" id="cancel-link">Cancel</button></div>
     </form>
     <div role="status" id="link-status"></div>
-    <details open><summary>Campaign links <span>${campaigns.length}</span></summary>
-      <div class="source-grid cols"><span>Campaign</span><span>Short link</span><span>Visitors</span><span>Started</span><span>Finished</span></div>
-      ${rows}
+    <details open><summary>Campaign links</summary>
+      ${rows || '<div class="no-links">No campaign links yet. Choose New link to create one.</div>'}
     </details>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-info">
+      <h3 id="delete-title"></h3>
+      <p id="delete-info">The link will still open the game. New visitors won’t count toward this campaign. Existing player history and stats will stay intact.</p>
+      <div class="source-line"><button id="keep-link" autofocus>Cancel</button><button id="confirm-delete" class="primary">Delete link</button></div>
+    </dialog>
   </section>`;
   return { html, selected: esc(selected) };
 }
