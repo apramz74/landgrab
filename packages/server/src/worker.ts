@@ -6,13 +6,14 @@
 //   GET  /api/rooms/:code/status?token=…  → RoomStatus for the home screen (404 if you're not seated there)
 //   POST /api/stats            ← usage beacon from the app (a visit, or a game against CPUs starting or ending)
 //   POST /stats?key=…          → create a private campaign and its public short code
+//   DELETE /stats?key=…        → retire a campaign link without deleting player history
 //   GET  /stats?key=…          → private usage stats page (only when the STATS_KEY secret is set)
 //
 // Everything else is the built web app (packages/web/dist), with index.html for any unknown path,
 // so an invite link like /ABCD opens the app.
 
 import { DurableObject } from 'cloudflare:workers';
-import { CODE_ALPHABET, CODE_LENGTH, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
+import { CODE_ALPHABET, CODE_LENGTH, isCampaignCode, isCode, normalizeCode, type ClientMsg, type ServerMsg, type VoiceState } from './protocol';
 import { RoomError, cpuStep, reactionOk, cpuToMove, handle, join, newRoom, seatForToken, snapshotFor, statusFor, takeStats, type RoomData } from './room';
 import { deviceLabel, isDeviceId, parseBeacon, type StatEvent } from './stats';
 import { playerPage, statsPage } from './statsView';
@@ -85,11 +86,16 @@ export default {
       const key = url.searchParams.get('key') ?? '';
       if (!env.STATS_KEY || !sameKey(key, env.STATS_KEY)) return new Response('Not found', { status: 404 });
       const stats = env.STATS.get(env.STATS.idFromName('global'));
-      if (req.method === 'POST') {
+      if (req.method === 'POST' || req.method === 'DELETE') {
         if (req.headers.get('Content-Type') !== 'application/json' || req.headers.get('Origin') !== url.origin) {
           return new Response('Invalid request', { status: 403 });
         }
-        const body = await req.json<{ name?: unknown }>().catch(() => null);
+        const body = await req.json<{ name?: unknown; code?: unknown }>().catch(() => null);
+        if (req.method === 'DELETE') {
+          if (!isCampaignCode(body?.code)) return new Response('Bad link', { status: 400 });
+          const deleted = await stats.deleteCampaignLink(body.code);
+          return new Response(null, { status: deleted ? 204 : 404, headers: { 'Cache-Control': 'no-store' } });
+        }
         if (typeof body?.name !== 'string') return new Response('Bad campaign', { status: 400 });
         const result = await stats.createCampaign(body.name);
         return Response.json(result, { status: 'error' in result ? 400 : 201, headers: { 'Cache-Control': 'no-store' } });

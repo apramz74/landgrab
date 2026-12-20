@@ -28,6 +28,7 @@ export class Stats extends DurableObject<object> {
       const has = ctx.storage.sql.exec<{ name: string }>(`PRAGMA table_info(${table})`).toArray().some((c) => c.name === col);
       if (!has) ctx.storage.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
     };
+    add('campaigns', 'deleted_at', 'INTEGER');
     add('devices', 'last_day', 'TEXT');
     add('devices', 'name', 'TEXT');
     add('devices', 'label', 'TEXT');
@@ -45,7 +46,9 @@ export class Stats extends DurableObject<object> {
       return { error: 'Choose a campaign name of 1 to 48 characters.' };
     }
     const sql = this.ctx.storage.sql;
-    if (sql.exec('SELECT 1 FROM campaigns WHERE name = ?', name).toArray().length) {
+    const existing = sql.exec<{ deleted_at: number | null }>('SELECT deleted_at FROM campaigns WHERE name = ?', name).toArray()[0];
+    if (existing) {
+      if (existing.deleted_at !== null) return { error: 'That name belongs to a deleted link. Choose another name.' };
       return { error: 'That campaign already exists. Copy its link or choose another name.' };
     }
     const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -60,11 +63,21 @@ export class Stats extends DurableObject<object> {
     return { error: 'Could not allocate a link. Please try again.' };
   }
 
+  // Retain the code so old URLs cannot be reused, even after the launch seed runs again.
+  // Existing players keep their original source when they return.
+  deleteCampaignLink(code: string): boolean {
+    const rows = this.ctx.storage.sql.exec(
+      'UPDATE campaigns SET deleted_at = ? WHERE code = ? AND deleted_at IS NULL RETURNING code',
+      Date.now(), code,
+    );
+    return rows.toArray().length > 0;
+  }
+
   // Only the first insert assigns a source. Never relabel existing visits or games.
   private seen(device: string, day: string, info: { name?: string; label?: string; place?: string; campaign?: string } = {}) {
     this.ctx.storage.sql.exec(
       `INSERT INTO devices (device, first_day, last_day, name, label, place, campaign)
-       VALUES (?, ?, ?, ?, ?, ?, (SELECT code FROM campaigns WHERE code = ?))
+       VALUES (?, ?, ?, ?, ?, ?, (SELECT code FROM campaigns WHERE code = ? AND deleted_at IS NULL))
        ON CONFLICT (device) DO UPDATE SET last_day = excluded.last_day, name = COALESCE(excluded.name, name),
          label = COALESCE(excluded.label, label), place = COALESCE(excluded.place, place)`,
       device, day, day, info.name ?? null, info.label ?? null, info.place ?? null, info.campaign ?? null,
@@ -102,27 +115,17 @@ export class Stats extends DurableObject<object> {
     const sql = this.ctx.storage.sql;
     const days = lastDays(n, now);
     const since = days[0]!;
-    // Count people independently of games. A shared game counts once per participating
-    // source, and only once in All traffic, including games with no known player.
+    // Deleted campaigns stay available in the traffic filter only if they have a history.
     const campaigns = sql.exec<CampaignRow>(
-      `WITH visitors AS (
-         SELECT d.campaign, COUNT(DISTINCT v.device) AS visited
-         FROM visits v JOIN devices d ON d.device = v.device WHERE v.day >= ? GROUP BY d.campaign
-       ), starters AS (
-         SELECT d.campaign, COUNT(DISTINCT p.device) AS started,
-                COUNT(DISTINCT CASE WHEN g.finished_at IS NOT NULL THEN p.device END) AS finished
-         FROM games g JOIN plays p ON p.game_id = g.id JOIN devices d ON d.device = p.device
-         WHERE g.day >= ? GROUP BY d.campaign
-       )
-       SELECT c.code, c.name, COALESCE(v.visited, 0) AS visited,
-              COALESCE(s.started, 0) AS started, COALESCE(s.finished, 0) AS finished
-       FROM campaigns c LEFT JOIN visitors v ON c.code = v.campaign LEFT JOIN starters s ON c.code = s.campaign
-       ORDER BY c.rowid DESC`, since, since,
+      `SELECT code, name, deleted_at AS deletedAt FROM campaigns c
+       WHERE deleted_at IS NULL OR EXISTS (SELECT 1 FROM devices d WHERE d.campaign = c.code)
+       ORDER BY c.rowid DESC`,
     ).toArray();
     if (source && source !== 'none' && !campaigns.some(c => c.code === source)) source = '';
     const args = source ? [source === 'none' ? null : source] : [];
     const match = source ? ' AND d.campaign IS ?' : '';
     const device = source ? ' AND device IN (SELECT device FROM devices d WHERE d.campaign IS ?)' : '';
+    // A shared game counts once per participating source, and only once in All traffic.
     const game = source ? ` AND EXISTS (
       SELECT 1 FROM plays p JOIN devices d ON d.device = p.device WHERE p.game_id = games.id AND d.campaign IS ?
     )` : '';

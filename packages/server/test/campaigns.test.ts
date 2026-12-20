@@ -45,7 +45,8 @@ it('separates registered short links from room codes, normal routes and untruste
   expect(stats.createCampaign('Unattributed')).toHaveProperty('error');
   expect(stats.createCampaign(' ')).toHaveProperty('error');
   const s = stats.summary(30, now, result.code);
-  expect(s.campaigns[0]).toMatchObject({ name: 'My <Launch>', visited: 0, started: 0, finished: 0 });
+  expect(s.campaigns[0]).toEqual({ code: result.code, name: 'My <Launch>', deletedAt: null });
+  expect(s.funnel).toEqual({ visited: 0, started: 0, finished: 0 });
   expect(statsPage(s)).toContain('My &lt;Launch&gt;');
   expect(statsPage(s)).not.toContain('My <Launch>');
 });
@@ -84,11 +85,52 @@ it('counts each multiplayer game once per participating source and preserves all
   stats.record({ t: 'start', id: 'private', mode: 'cpu', players: 4, humans: 1 }, now);
   const s = stats.summary(1, now, ig);
   expect(s.funnel).toEqual({ visited: 3, started: 2, finished: 2 });
-  expect(s.campaigns[0]).toMatchObject(s.funnel);
+  const links = statsPage(s).split('<details open>')[1]!.split('</details>')[0]!;
+  expect(links).not.toMatch(/Visitors|Started|Finished/i);
+  expect(links).toContain('Delete link for IG Stories Launch');
+  expect(links).toContain('Copy link for IG Stories Launch');
   expect(s.days[0]).toMatchObject({ visitors: 3, started: 2, finished: 2, onlineGames: 1, cpuGames: 1 });
   expect(s.groups[0]).toMatchObject({ games: 2, finished: 1, avgTurns: 27, avgMinutes: 1 });
   expect(s.players.map(p => p.device).sort()).toEqual(['device001','device002','device004']);
   expect(stats.summary(1, now, 'none').funnel).toEqual({ visited: 1, started: 1, finished: 1 });
   expect(stats.summary(1, now).groups[0]?.games).toBe(3);
-  expect(stats.summary(1, now + 86400000, ig).campaigns[0]).toMatchObject({ visited: 0, started: 0, finished: 0 });
+  expect(stats.summary(1, now + 86400000, ig).funnel).toMatchObject({ visited: 0, started: 0, finished: 0 });
+});
+
+it('retires a launch link across restarts without losing history or assigning new browsers', () => {
+  const { open } = database();
+  const stats = open();
+  stats.record({ t: 'visit', device: 'original', campaign: ig }, yesterday);
+  stats.record({ t: 'start', id: 'one', mode: 'cpu', players: 3, humans: 1, people: [{ device: 'original', seat: 'you' }] }, yesterday);
+  expect(stats.deleteCampaignLink(ig)).toBe(true);
+  expect(stats.deleteCampaignLink(ig)).toBe(false);
+  const fresh = open();
+  fresh.record({ t: 'visit', device: 'original' }, now);
+  fresh.record({ t: 'visit', device: 'newcomer', campaign: ig }, now);
+  const s = fresh.summary(2, now, ig);
+  expect(s.source).toBe(ig);
+  expect(s.funnel).toEqual({ visited: 1, started: 1, finished: 0 });
+  expect(s.days.map(d => d.visitors)).toEqual([1, 1]);
+  expect(fresh.summary(2, now, 'none').players.map(p => p.device)).toEqual(['newcomer']);
+  expect(fresh.player('original')?.campaignName).toBe('IG Stories Launch');
+  const html = statsPage(s);
+  expect(html).toContain('IG Stories Launch (deleted)');
+  expect(html).toContain('No campaign links yet');
+  expect(html).not.toContain('wheel-deal.pages.dev/' + ig);
+  expect(fresh.createCampaign('IG Stories Launch')).toHaveProperty('error');
+});
+
+it('removes unused links from the picker and leaves other links active', () => {
+  const { open } = database();
+  const stats = open();
+  const result = stats.createCampaign('Scratch');
+  if ('error' in result) throw new Error(result.error);
+  expect(stats.deleteCampaignLink(result.code)).toBe(true);
+  const fresh = open();
+  const s = fresh.summary(30, now, result.code);
+  expect(s.source).toBe('');
+  expect(s.campaigns.map(c => c.code)).toEqual([ig]);
+  expect(statsPage(s)).not.toContain('Scratch');
+  fresh.record({ t: 'visit', device: 'newcomer', campaign: ig }, now);
+  expect(fresh.summary(30, now, ig).funnel.visited).toBe(1);
 });
