@@ -4,7 +4,7 @@
 // card by card, then the buttons fade in. Confetti is unchanged from "Victory lap".
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { card, isComplete, type CardId, type PropertySet } from '@landgrab/engine';
-import { COLOR_HEX } from '../theme';
+import { COLOR_HEX, cardBg } from '../theme';
 import type { Seat } from '../game/store';
 import { Bill, HandCard, PieceIcon, Ph } from './cards';
 
@@ -47,7 +47,7 @@ function Confetti() {
           {b.bill ? (
             <Bill v={b.bill} w={40} h={24} fs={11} />
           ) : (
-            <div className="mini">
+            <div className="mini" style={{ background: cardBg('#fff', { bg: COLOR_HEX[b.color], h: 5 }) }}>
               <i style={{ background: COLOR_HEX[b.color] }} />
             </div>
           )}

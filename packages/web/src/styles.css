@@ -20,6 +20,12 @@ button { font-family: inherit; color: inherit; }
    Motion is fine: element.animate() and CSS transitions lift a card onto a layer only while it moves.
    test/tilt.test.ts checks this file and the components for the forbidden properties. */
 
+/* CARD EDGES. A band drawn inside a rounded, bordered card is clipped where the border begins, and browsers blend
+   both sides of that line with whatever is under them. A white card with a band inside therefore shows a thin white
+   line between the band and the border, at any zoom and with no tilt. So the card's own background must already have
+   the band's color there: use cardBg() from theme.ts for any card with a color band, never a plain white
+   background. test/edges.test.ts checks the cards. */
+
 .app {
   height: 100dvh;
   max-width: 480px;
@@ -133,10 +139,10 @@ button { font-family: inherit; color: inherit; }
 .peek i { position: absolute; top: 0; width: 6px; height: 112px; border: 1.5px solid #1A1A1A; border-left: none; border-radius: 0 6px 6px 0; background: #fff; }
 .emptyHand { height: 112px; display: flex; align-items: center; justify-content: center; color: #8A8A84; font-size: 14px; letter-spacing: .06em; }
 
-.pickCard { width: 81px; height: 112px; border: 1.5px solid #1A1A1A; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; background: #fff; cursor: pointer; }
-.pickCard .face { flex: 1; display: flex; align-items: center; justify-content: center; }
+.pickCard { width: 81px; height: 112px; border: 1.5px solid #1A1A1A; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; background: #1A1A1A; cursor: pointer; }
+.pickCard .face { flex: 1; background: #fff; display: flex; align-items: center; justify-content: center; }
 .pickCard .nm { background: #1A1A1A; color: #fff; text-align: center; font-weight: 800; font-size: 12px; letter-spacing: .08em; padding: 8px 0; text-transform: uppercase; }
-.pickCard.off { border-color: #BDBDB8; opacity: .45; pointer-events: none; }
+.pickCard.off { border-color: #BDBDB8; background: #BDBDB8; opacity: .45; pointer-events: none; }
 .pickCard.off .nm { background: #BDBDB8; }
 
 /* ---------- popups ---------- */

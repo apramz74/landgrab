@@ -11,7 +11,7 @@ import { useSettings, type Seat } from '../game/store';
 import { deviceId } from '../game/stats';
 import { createRoom, iceUrl, loadProfile, myRooms, roomStatus, saveProfile, useOnline, type Profile } from '../game/online';
 import { Voice, type VoiceSnapshot } from '../game/voice';
-import { COLOR_HEX, RAINBOW, billTint } from '../theme';
+import { COLOR_HEX, RAINBOW, billTint, cardBg } from '../theme';
 import { Game, type VoiceControls } from './App';
 import type { ReactionEvent } from './Reactions';
 import { BackBtn } from './Modals';
@@ -34,7 +34,7 @@ export function Logo() {
       {LOGO_ROWS.map((row, r) => (
         <div key={r}>
           {row.map(({ c, band }, i) => (
-            <span key={i} style={{ transform: `rotate(${(i + r) % 2 ? 2 : -2}deg)` }}>
+            <span key={i} style={{ background: cardBg('#fff', { bg: band, h: 13 }), transform: `rotate(${(i + r) % 2 ? 2 : -2}deg)` }}>
               <i style={{ background: band }} />
               {c}
             </span>
@@ -637,7 +637,7 @@ function Lobby({ room, you, code, send, onHome }: { room: RoomInfo; you: string;
           {room.seats.map((s, i) => {
             const c = SEAT_COLORS[i % SEAT_COLORS.length]!;
             return (
-              <div key={s.id} className="seatCard">
+              <div key={s.id} className="seatCard" style={{ background: cardBg('#fff', { bg: c, h: 40 }) }}>
                 <div className="band" style={{ background: c, color: DARK_SEAT.has(c) ? '#fff' : '#1A1A1A' }}>
                   {s.name}
                 </div>

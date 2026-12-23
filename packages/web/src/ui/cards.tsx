@@ -3,7 +3,6 @@ import type { CSSProperties, ReactNode } from 'react';
 import { RING } from '@landgrab/server';
 import { COLOR_DEFS, card, type CardId, type Color } from '@landgrab/engine';
 import {
-  BILL_TINT,
   COLOR_HEX,
   COLOR_LABEL,
   CREAM,
@@ -13,6 +12,7 @@ import {
   INK,
   RAINBOW,
   billTint,
+  cardBg,
   pieceOf,
   type Piece,
 } from '../theme';
@@ -154,7 +154,7 @@ function Fan({ n, color, u }: { n: number; color: Color; u: number }) {
               height: h,
               border: `1px solid ${INK}`,
               borderRadius: Math.max(1.5, u * 0.18),
-              background: '#fff',
+              background: cardBg('#fff', { bg: COLOR_HEX[color], h: Math.round(h * 0.28) }),
               overflow: 'hidden',
               transform: back ? `rotate(${-9 * back}deg)` : undefined,
               transformOrigin: '50% 100%',
@@ -257,7 +257,7 @@ export function HandCard({ id, w = 81, faded, onClick, style, asColor, showRent 
   let body: ReactNode = null;
   if (c.kind === 'action' || c.kind === 'rent') {
     return (
-      <div onClick={onClick} style={frame}>
+      <div onClick={onClick} style={{ ...frame, background: cardBg(actionTint(id)) }}>
         <ActionFace id={id} w={w} plain={plain} />
         {wash}
       </div>
@@ -267,7 +267,7 @@ export function HandCard({ id, w = 81, faded, onClick, style, asColor, showRent 
     const inset = Math.max(3, Math.round(w * 0.05));
     const d = Math.round(w * 0.66);
     return (
-      <div onClick={onClick} style={{ ...frame, background: BILL_TINT[c.value] }}>
+      <div onClick={onClick} style={{ ...frame, background: cardBg(billTint(c.value)) }}>
         <div style={{ position: 'absolute', inset, border: `1px solid ${INK}`, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ width: d, height: d, borderRadius: d, border: `1px solid ${INK}`, background: 'rgba(255,255,255,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(w * (c.value >= 10 ? 0.19 : 0.235)), fontWeight: 800 }}>
             <Money v={c.value} m="0.55em" />
@@ -337,15 +337,12 @@ export function HandCard({ id, w = 81, faded, onClick, style, asColor, showRent 
     }
   }
   const propValue = showValue && (c.kind === 'property' || c.kind === 'wild') && c.value > 0;
-  // Two-color wilds: paint the card's own background in the band colors, so the rounded corners'
-  // antialiased edge blends into the bands instead of showing a white halo.
-  const bg =
-    c.kind === 'wild' && c.colors !== 'any'
-      ? (() => {
-          const [a, b] = asColor && c.colors[1] === asColor ? [c.colors[1], c.colors[0]] : [c.colors[0], c.colors[1]];
-          return `linear-gradient(to bottom, ${COLOR_HEX[a!]} 50%, ${COLOR_HEX[b!]} 50%)`;
-        })()
-      : frame.background;
+  let bg = '#fff';
+  if (c.kind === 'property') bg = cardBg('#fff', { bg: COLOR_HEX[c.color], h: headerH(w) });
+  else if (c.kind === 'wild') {
+    const [a, b] = c.colors === 'any' ? [RAINBOW, RAINBOW] : (asColor && c.colors[1] === asColor ? [c.colors[1], c.colors[0]] : c.colors).map((x) => COLOR_HEX[x!]);
+    bg = cardBg('#fff', { bg: a!, h: headerH(w) }, { bg: b!, h: headerH(w) });
+  }
   return (
     <div onClick={onClick} style={{ ...frame, background: bg }}>
       {body}
@@ -481,7 +478,7 @@ export function MiniCard({ id, color }: { id: CardId; color: Color }) {
   };
   if (c.kind === 'action') {
     return (
-      <div style={{ ...base, background: CREAM, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 5 }} dangerouslySetInnerHTML={{ __html: (c.action === 'hotel' ? HOTEL_SVG : HOUSE_SVG)(18) }} />
+      <div style={{ ...base, background: cardBg(CREAM), justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 5 }} dangerouslySetInnerHTML={{ __html: (c.action === 'hotel' ? HOTEL_SVG : HOUSE_SVG)(18) }} />
     );
   }
   let top = COLOR_HEX[color];
@@ -491,7 +488,7 @@ export function MiniCard({ id, color }: { id: CardId; color: Color }) {
     else bottom = COLOR_HEX[c.colors.find((x) => x !== color) ?? color];
   }
   return (
-    <div style={base}>
+    <div style={{ ...base, background: cardBg('#fff', { bg: top, h: 9 }, bottom ? { bg: bottom, h: 7 } : undefined) }}>
       <div style={{ height: 9, background: top, borderBottom: `1.5px solid ${INK}`, flexShrink: 0 }} />
       <div style={{ flex: 1 }} />
       {bottom && <div style={{ height: 7, background: bottom, borderTop: `1.5px solid ${INK}` }} />}
