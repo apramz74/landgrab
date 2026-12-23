@@ -236,8 +236,6 @@ button { font-family: inherit; color: inherit; }
 .menuAccount { display: flex; align-items: center; gap: 10px; border: 1.5px solid #1A1A1A; border-radius: 8px; padding: 10px 12px; background: #FBF6CF; min-height: 64px; }
 .menuAccount strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .04em; }
 .league.menuAccount strong > small { font-size: 13px; font-weight: 500; color: #444; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
-.menuAccount .plain strong { text-align: left; flex: 1; min-width: 0; }
-.menuAccount .plain { flex: 1; min-width: 0; justify-content: flex-start; text-transform: none; }
 .menuAccount button { font-size: 12px; padding: 9px 11px; white-space: nowrap; }
 .menuRows { display: flex; flex-direction: column; }
 .menuRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; border-bottom: 1px solid #E2E4E2; font-weight: 700; font-size: 15px; }
