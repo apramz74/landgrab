@@ -225,8 +225,28 @@ button { font-family: inherit; color: inherit; }
 /* ---------- modal ---------- */
 .modalWrap { position: absolute; inset: 0; z-index: 30; background: rgba(26,26,26,.68); display: flex; align-items: center; justify-content: center; padding: 18px; }
 .modal { width: 100%; max-width: 360px; background: #fff; border: 1.5px solid #1A1A1A; border-radius: 10px; box-shadow: 6px 6px 0 #1A1A1A; padding: 22px 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.gameMenu { max-height: 100%; overflow-y: auto; }
+.gameMenu { max-height: 100%; overflow-y: auto; align-items: stretch; gap: 14px; padding-top: 14px; text-align: left; }
 .gameMenu > * { flex: none; }
+.menuHead { display: flex; align-items: center; justify-content: space-between; margin-right: -12px; }
+.menuHead h2 { font-size: 17px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.menuHead h2 b { letter-spacing: .1em; }
+/* Standard close: an X in the top-right corner, 44px tap target. */
+.modalX { width: 44px; height: 44px; border: 0; background: none; color: #1A1A1A; display: flex; align-items: center; justify-content: center; padding: 0; flex: none; }
+.modalX:active { opacity: .5; }
+.menuAccount { display: flex; align-items: center; gap: 10px; border: 1.5px solid #1A1A1A; border-radius: 8px; padding: 10px 12px; background: #FBF6CF; min-height: 64px; }
+.menuAccount strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .04em; }
+.league.menuAccount strong > small { font-size: 13px; font-weight: 500; color: #444; text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
+.menuAccount button { font-size: 12px; padding: 9px 11px; white-space: nowrap; }
+.menuRows { display: flex; flex-direction: column; }
+.menuRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; border-bottom: 1px solid #E2E4E2; font-weight: 700; font-size: 15px; }
+.menuRow:last-child { border-bottom: 0; }
+.menuSeg { display: flex; border: 1.5px solid #1A1A1A; border-radius: 6px; overflow: hidden; flex: none; }
+.menuSeg button { border: 0; border-left: 1.5px solid #1A1A1A; background: #fff; font-weight: 700; font-size: 13px; padding: 0 10px; height: 34px; }
+.menuSeg button:first-child { border-left: 0; }
+.menuSeg button.on { background: #1A1A1A; color: #fff; }
+.menuLink { border: 0; background: none; font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; padding: 8px 0; }
+.menuFoot { text-align: center; font-size: 14px; color: #555; margin-top: -2px; }
+.menuFoot button { border: 0; background: none; padding: 6px 2px; font-weight: 700; color: #1A1A1A; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
 .menuAuth .hard { min-width: 0; }
 .who { display: flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .1em; font-size: 14px; text-transform: uppercase; }
 .threat { font-size: 22px; font-weight: 600; line-height: 1.3; margin: 4px 0 18px; text-wrap: balance; }

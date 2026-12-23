@@ -159,6 +159,34 @@ function Name({ row }: { row: Row }) {
     </>
   );
 }
+/** The settings menu's sign-up card. Guests only: signed-in players don't see account details here. */
+export function MenuAccount({ before }: { before: () => void }) {
+  const { open, refresh, me, guest, authenticate, pending } = useAccount();
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  if (offline || me) return null;
+  return (
+    <div className="league menuAccount">
+      <UserCircle size={38} style={{ flex: 'none', border: '1px dashed', borderRadius: '50%' }} />
+      <strong>
+        {loadProfile().name || 'Guest'}
+        <small>Save your stats</small>
+      </strong>
+      <button
+        className="lemon"
+        disabled={pending}
+        onClick={() => {
+          if (!guest?.points) return void authenticate('signup');
+          before();
+          open('receipt');
+        }}
+      >
+        {guest?.points ? guest.points + ' pts waiting' : 'Sign up'}
+      </button>
+    </div>
+  );
+}
 export function Strip() {
   const { open, refresh, me, guest, authenticate, pending } = useAccount();
   useEffect(() => {

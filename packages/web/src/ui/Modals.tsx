@@ -1,9 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAccount, useGameIcon, initialPiece } from './Accounts';
+import { useAccount, useGameIcon, initialPiece, MenuAccount } from './Accounts';
 import { PLAYER_COUNTS } from '@landgrab/engine';
 import type { Seat, Settings } from '../game/store';
 import { PieceIcon, Ph, withMoney } from './cards';
-import { setMusicEnabled, useMusicEnabled } from '../game/music';
 import { SeeTable } from './Peek';
 
 /** Just Say No prompt, design D: one big red button, letting it go is a quiet link. */
@@ -35,120 +34,91 @@ export function SayNoModal({ seat, line, onNo, onLetGo }: { seat: Seat; line: st
 
 export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = null, onSpeed, onCpuLevel, onDetailed, onNew, onHome, onClose }: { settings: Settings; cpuLevel?: Settings['cpuLevel'] | null; online: { code: string } | null; onLeaveVoice?: (() => void) | null; onSpeed: (ms: number) => void; onCpuLevel?: (l: Settings['cpuLevel']) => void; onDetailed: (on: boolean) => void; onNew: (() => void) | null; onHome: () => void; onClose: () => void }) {
   const [sure, setSure] = useState(false);
-  const music = useMusicEnabled();
-  const { me, open, authenticate, pending } = useAccount();
+  const { me, authenticate, pending } = useAccount();
   const speeds: [string, number][] = [
     ['Slow', 1600],
     ['Normal', 900],
     ['Fast', 350],
   ];
+  const auth = !['single', 'demo'].includes(import.meta.env.MODE);
   return (
     <div className="modalWrap" onClick={onClose}>
-      <div className="modal gameMenu" style={{ gap: 14, alignItems: 'stretch' }} onClick={(e) => e.stopPropagation()}>
-        {online ? (
-          <div className="menuCode">
-            Game <b>{online.code}</b>
-          </div>
-        ) : (
-          <>
-            <div className="label" style={{ textAlign: 'left' }}>
-              CPU speed
-            </div>
-            <div className="seg">
+      <div className="modal gameMenu" onClick={(e) => e.stopPropagation()}>
+        <div className="menuHead">
+          <h2>{online ? <>Game <b>{online.code}</b></> : 'Settings'}</h2>
+          <button className="modalX" aria-label="Close" onClick={onClose}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {auth && <MenuAccount before={onClose} />}
+        <div className="menuRows">
+          {!online && (
+            <Row label="CPU speed">
               {speeds.map(([l, ms]) => (
-                <button key={l} className={settings.speed === ms ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onSpeed(ms)}>
+                <button key={l} className={settings.speed === ms ? 'on' : ''} onClick={() => onSpeed(ms)}>
                   {l}
                 </button>
               ))}
-            </div>
-            {cpuLevel && onCpuLevel && (
-              <>
-                <div className="label" style={{ textAlign: 'left' }}>
-                  CPU skill
-                </div>
-                <div className="seg">
-                  {LEVELS.map(([l, level]) => (
-                    <button key={level} className={cpuLevel === level ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onCpuLevel(level)}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
-        )}
-        {onLeaveVoice && (
-          <>
-            <div className="label" style={{ textAlign: 'left' }}>
-              Voice
-            </div>
-            <button className="hard" onClick={onLeaveVoice}>
-              Leave voice
+            </Row>
+          )}
+          {!online && cpuLevel && onCpuLevel && (
+            <Row label="CPU skill">
+              {LEVELS.map(([l, level]) => (
+                <button key={level} className={cpuLevel === level ? 'on' : ''} onClick={() => onCpuLevel(level)}>
+                  {l}
+                </button>
+              ))}
+            </Row>
+          )}
+          <Row label="Board view">
+            <button className={settings.summary ? 'on' : ''} onClick={() => onDetailed(false)}>
+              Summary
             </button>
-          </>
-        )}
-        <div className="label" style={{ textAlign: 'left' }}>
-          Board view
-        </div>
-        <div className="seg">
-          <button className={settings.summary ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(false)}>
-            Summary
-          </button>
-          <button className={!settings.summary ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onDetailed(true)}>
-            Detailed
-          </button>
-        </div>
-        <div className="label" style={{ textAlign: 'left' }}>
-          Music
-        </div>
-        <div className="seg">
-          <button className={music ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => setMusicEnabled(true)}>
-            On
-          </button>
-          <button className={!music ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => setMusicEnabled(false)}>
-            Off
-          </button>
-        </div>
-        {!['single', 'demo'].includes(import.meta.env.MODE) &&
-          (me ? (
-            <button
-              className="hard"
-              onClick={() => {
-                onClose();
-                open('account');
-              }}
-            >
-              Account
+            <button className={!settings.summary ? 'on' : ''} onClick={() => onDetailed(true)}>
+              Detailed
             </button>
-          ) : (
-            <div className="btns menuAuth">
-              <button className="hard" disabled={pending} onClick={() => authenticate('login')}>
-                Log in
-              </button>
-              <button className="hard yellow" disabled={pending} onClick={() => authenticate('signup', online ? undefined : { piece: initialPiece(settings.piece) })}>
-                Sign up
+          </Row>
+          {onLeaveVoice && (
+            <div className="menuRow">
+              <span>Voice</span>
+              <button className="menuLink" onClick={onLeaveVoice}>
+                Leave voice
               </button>
             </div>
-          ))}
+          )}
+        </div>
         {onNew && (
           <button className="hard" onClick={onNew}>
             New game
           </button>
         )}
-        {online ? (
+        {online && (
           // Leaving hands your seat to a CPU for the rest of the game, so it asks first.
           <button className={`hard${sure ? ' red' : ''}`} onClick={() => (sure ? onHome() : setSure(true))}>
             {sure ? 'Leave? A CPU takes over' : 'Leave game'}
           </button>
-        ) : (
-          <button className="hard" onClick={onHome}>
-            Change players
-          </button>
         )}
-        <button className="link dark" onClick={onClose}>
-          Close
-        </button>
+        {auth && !me && (
+          <p className="menuFoot">
+            Have an account?{' '}
+            <button disabled={pending} onClick={() => authenticate('login')}>
+              Log in
+            </button>
+          </p>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** A settings row: name on the left, a small segmented switch on the right. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="menuRow">
+      <span>{label}</span>
+      <div className="menuSeg">{children}</div>
     </div>
   );
 }
