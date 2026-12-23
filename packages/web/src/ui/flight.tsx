@@ -87,6 +87,16 @@ export function useCardFlight(hand: CardId[], used: number) {
     launchRef.current = { id, start, hand: handRects, trayTop: trayTop(), at: performance.now() };
     setLeaving(id);
   };
+  /** Someone else's play (a CPU, or another player online): their new table cards settle in like yours do. */
+  const settleOther = (ids: CardId[]) => {
+    if (reduced() || !ids.length) return;
+    setSettling((s) => new Set([...s, ...ids]));
+    setTimeout(() => setSettling((s) => {
+      const n = new Set(s);
+      ids.forEach((id) => n.delete(id));
+      return n;
+    }), 300);
+  };
   // The played card, between the tap and the game taking it out of your hand (online: a server round trip).
   const [leaving, setLeaving] = useState<CardId | null>(null);
 
@@ -141,7 +151,7 @@ export function useCardFlight(hand: CardId[], used: number) {
 
   /** Dots that are counted but whose card is still in the air show as not yet used. */
   const dotsUsed = used - flights.length;
-  return { launch, layer, hidden, settling, dotsUsed, pop, leaving };
+  return { launch, settleOther, layer, hidden, settling, dotsUsed, pop, leaving };
 }
 
 /**

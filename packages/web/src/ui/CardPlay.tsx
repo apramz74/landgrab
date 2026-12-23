@@ -1,7 +1,7 @@
 // The card-play popup (design B/D): the tapped card zooms up over the dimmed board with its choices.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { COLOR_DEFS, card, type CardId, type Color, type Intent, type PlayerView, type PropertySet, type SetId } from '@landgrab/engine';
-import { COLOR_HEX } from '../theme';
+import { COLOR_HEX, cardBg, stripBg } from '../theme';
 import { HandCard, colorLabel } from './cards';
 import { SeeTable } from './Peek';
 
@@ -9,13 +9,13 @@ export function SetButton({ color, set, label, disabled, onClick }: { color: Col
   const size = COLOR_DEFS[color].setSize;
   const have = set?.cards.length ?? 0;
   return (
-    <button className="hard tile setBtn" disabled={disabled} onClick={onClick}>
+    <button className="hard tile setBtn" style={{ background: stripBg(COLOR_HEX[color], 14) }} disabled={disabled} onClick={onClick}>
       <div className="bandSide" style={{ background: COLOR_HEX[color] }} />
       <div className="lbl">{label ?? colorLabel(color).toUpperCase()}</div>
       <div className="preview">
         {Array.from({ length: Math.max(size, have) }, (_, i) =>
           i < have ? (
-            <i key={i}>
+            <i key={i} style={{ background: cardBg('#fff', { bg: COLOR_HEX[color], h: 5 }) }}>
               <span style={{ position: 'absolute', inset: '0 0 auto 0', height: 5, background: COLOR_HEX[color], borderBottom: '1px solid #1A1A1A' }} />
             </i>
           ) : (

@@ -4,7 +4,7 @@ import { UserCircle, Lock, Trophy, Trash } from '@phosphor-icons/react';
 import { owned, rewardsFor, ranks, thresholds, NAME_MAX, PIECES, RING } from '@landgrab/server';
 import { deviceId, opening } from '../game/stats';
 import { loadProfile } from '../game/online';
-import { type Piece } from '../theme';
+import { cardBg, type Piece } from '../theme';
 import { Ph, PieceIcon } from './cards';
 import './accounts.css';
 
@@ -553,7 +553,7 @@ const streamColors = ['#c4afec', '#ff9685', '#ffe443', '#92d9b7', '#98c5f9', '#f
 const iconStrip = (
   <div className="streamStrip">
     {lockedIcons.map((p, i) => (
-      <span key={p}>
+      <span key={p} style={{ background: cardBg('#fff', { bg: streamColors[i % streamColors.length]!, h: 13 }) }}>
         <i style={{ background: streamColors[i % streamColors.length] }} />
         <PieceIcon piece={p} size={23} />
       </span>
