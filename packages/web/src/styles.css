@@ -635,3 +635,4 @@ button { font-family: inherit; color: inherit; }
 .chunk.picked > .tick { top: -12px; right: -12px; }
 @keyframes tickIn { from { transform: scale(0); } }
 @media (prefers-reduced-motion: reduce) { .tick { animation: none; } .isPicked, .chunk.picked { transition: none; } }
+.pickWrap { position: relative; transition: translate .18s cubic-bezier(.3,.7,.3,1); }

@@ -5,6 +5,7 @@ import { trayBusy } from './flight';
 import type { CardId } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { HandCard, PieceIcon, Tick } from './cards';
+import { notePickedSeat } from './Sheet';
 
 /** Play dots. `pop` lights one dot with a little bounce (a played card just arrived in it). */
 export function Pips({ used, total, pop }: { used: number; total: number; pop?: { dot: number; key: number } | null }) {
@@ -29,7 +30,7 @@ export interface TrayProps {
   ghost?: CardId | null;
   /** A card on its way out (played, waiting for the game to confirm): kept out of sight. */
   hidden?: CardId | null;
-  picker?: { seats: { seat: Seat; ok: boolean }[]; onPick: (id: string) => void } | null;
+  picker?: { seats: { seat: Seat; ok: boolean }[]; onPick: (id: string) => void; chosen?: string } | null;
   toast?: ReactNode;
 }
 
@@ -79,11 +80,14 @@ export function Tray(p: TrayProps) {
         {p.picker ? (
           <div style={grid}>
             {p.picker.seats.map(({ seat, ok }, i) => (
-              <div key={seat.id} className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch, ['--i' as string]: i }} onClick={() => p.picker!.onPick(seat.id)}>
-                <div className="face">
-                  <PieceIcon piece={seat.piece} size={Math.round(cw * 0.45)} strokeWidth={1.8} />
+              <div key={seat.id} className={`pickWrap${p.picker!.chosen === seat.id ? ' isPicked' : ''}`}>
+                <div className={`pickCard${ok ? '' : ' off'}`} style={{ width: cw, height: ch, ['--i' as string]: i }} onClick={(e) => { notePickedSeat(seat.id, e.currentTarget); p.picker!.onPick(seat.id); }}>
+                  <div className="face">
+                    <PieceIcon piece={seat.piece} size={Math.round(cw * 0.45)} strokeWidth={1.8} />
+                  </div>
+                  <div className="nm">{seat.name}</div>
                 </div>
-                <div className="nm">{seat.name}</div>
+                {p.picker!.chosen === seat.id && <Tick />}
               </div>
             ))}
           </div>

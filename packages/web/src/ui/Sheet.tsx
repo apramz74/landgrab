@@ -1,5 +1,5 @@
 // The detail sheet: one player's assets, big enough to read. Also used to pay and to pick what to steal.
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { type CardId, type PlayerId, type PlayerView, type PropertySet } from '@landgrab/engine';
 import type { Seat } from '../game/store';
 import { FlatBroke, FlipButton, Sideways, bankGroups, bankedCards } from './Board';
@@ -34,10 +34,37 @@ export interface SheetProps {
   peekable?: boolean;
 }
 
+/** The player tile just tapped in the picker (Deal Breaker, Sly Deal, Forced Deal). */
+let pickedSeat: { id: PlayerId; tile: HTMLElement; at: number } | null = null;
+export function notePickedSeat(id: PlayerId, tile: HTMLElement) {
+  pickedSeat = { id, tile, at: performance.now() };
+}
+
+/**
+ * Connects picking a player to their sheet (Adam picked B): the yellow tick lands on the tile you tapped,
+ * then after a short beat the sheet rises as usual.
+ */
+function useSeatHandoff(playerId: PlayerId, sheetRef: React.RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const f = pickedSeat;
+    const sheet = sheetRef.current;
+    if (!f || f.id !== playerId || !sheet || performance.now() - f.at > 600) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const els = [sheet, sheet.previousElementSibling as HTMLElement | null];
+    for (const el of els) if (el) Object.assign(el.style, { animationDelay: '200ms', animationFillMode: 'backwards' });
+    return () => {
+      for (const el of els) if (el) Object.assign(el.style, { animationDelay: '', animationFillMode: '' });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 export function Sheet(props: SheetProps) {
   const { view, seats, playerId, selectable, selected } = props;
   const p = view.players.find((x) => x.id === playerId)!;
   const seat = seats.find((s) => s.id === playerId)!;
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useSeatHandoff(playerId, sheetRef);
   const width = Math.min(window.innerWidth, 480);
   const cw = Math.floor((width - 32 - 20) / 3);
   const groups = bankGroups(p.bank);
@@ -97,7 +124,7 @@ export function Sheet(props: SheetProps) {
   return (
     <>
       <div className="sheetBack" onClick={props.onClose} />
-      <div className="sheet" style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : undefined }}>
+      <div className="sheet" ref={sheetRef} style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : undefined }}>
         <div className="sheetHead" {...grabbers} style={{ touchAction: 'none' }}>
           {!props.peekable && <div className="grab" />}
           <div className="sheetTitle">
