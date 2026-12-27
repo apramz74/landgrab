@@ -257,6 +257,8 @@ button { font-family: inherit; color: inherit; }
 .seg { display: flex; gap: 10px; }
 .seg button { flex: 1; height: 54px; border: 1.5px solid #1A1A1A; border-radius: 6px; background: #fff; font-weight: 800; font-size: 18px; }
 .seg button.on { background: #1A1A1A; color: #fff; }
+.seg.skills { gap: 6px; }
+.seg.skills button { min-width: 0; padding: 0 2px; font-size: clamp(12px, 3.6vw, 16px); }
 .seg.pieces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .seg.pieces button { height: 48px; }
 .setRow { display: flex; gap: 10px; }

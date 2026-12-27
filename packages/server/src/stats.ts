@@ -5,7 +5,7 @@
 // Visits can also include the player's chosen name, browser label and approximate location.
 
 import { isCampaignCode } from './protocol';
-import { MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
+import { CPU_LEVELS, MAX_PLAYERS, MIN_PLAYERS } from '@landgrab/engine';
 
 /** A person in a game: their browser's random id, their seat, and the name they typed (online only). */
 export interface Person {
@@ -56,7 +56,7 @@ export function parseBeacon(body: unknown): StatEvent | null {
     const players = int(b.players, MIN_PLAYERS, MAX_PLAYERS);
     if (!players) return null;
     const e: StatEvent = { t: 'start', id, mode: 'cpu', players, humans: 1 };
-    if (['easy', 'normal', 'hard'].includes(String(b.level))) e.level = String(b.level);
+    if (CPU_LEVELS.some((level) => level === b.level)) e.level = String(b.level);
     if (isDeviceId(b.device)) e.people = [{ device: b.device, seat: 'you' }];
     return e;
   }

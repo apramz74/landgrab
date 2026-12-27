@@ -1,11 +1,12 @@
 // CPU opponents: pick one intent at a time from legalIntents().
-// Three levels:
+// Four levels:
 //   easy   - the original CPU: a fixed score for each kind of play, no thought for who it hurts.
 //   normal - the same scoring with sharper judgment: picks on the leader, saves Just Say No for
 //            what matters, holds weak steals and tiny rents, plays properties before charging rent,
 //            and avoids paying with cards that finish someone's set.
 //   hard   - normal's answers to Just Say No and payments, but on its own turn it tries each play on
 //            a copy of the game and keeps the one that leaves the best board (see boardValue).
+//   extraHard - searches promising sequences of up to three moves on its turn.
 // A CPU never looks at hidden cards: only its own hand and the public table.
 
 import {
@@ -28,8 +29,8 @@ import {
   completeSets,
 } from './index';
 
-export type CpuLevel = 'easy' | 'normal' | 'hard';
-export const CPU_LEVELS: readonly CpuLevel[] = ['easy', 'normal', 'hard'];
+export type CpuLevel = 'easy' | 'normal' | 'hard' | 'extraHard';
+export const CPU_LEVELS: readonly CpuLevel[] = ['easy', 'normal', 'hard', 'extraHard'];
 
 const playerOf = (s: GameState, id: PlayerId) => s.players.find((p) => p.id === id)!;
 const isAct = (id: CardId, action: string) => {
@@ -85,7 +86,7 @@ export function cpuIntent(s: GameState, me: PlayerId, level: CpuLevel = 'hard'):
   }
 
   if (s.phase !== 'play' || s.players[s.currentPlayer]!.id !== me) return null;
-  if (level === 'hard') return lookAhead(s, me, legal);
+  if (level === 'hard' || level === 'extraHard') return lookAhead(s, me, legal, level === 'extraHard' ? 3 : 1);
 
   const scoreOf = level === 'easy' ? playScore : smartScore;
   let top: Intent = { type: 'endTurn' };
@@ -251,13 +252,15 @@ export function choosePayment(p: PlayerState, owed: number, to?: PlayerState, ma
   let bestSet: CardId[] | null = null;
   let bestCost = Infinity;
   const n = cands.length;
+  // Each card appears in many payment subsets, especially during lookahead.
+  const costs = cands.map((id) => payCost(p, id, to));
   for (let mask = 1; mask < 1 << n; mask++) {
     let v = 0;
     let cost = 0;
     for (let b = 0; b < n; b++) {
       if (mask & (1 << b)) {
         v += card(cands[b]!).value;
-        cost += payCost(p, cands[b]!, to);
+        cost += costs[b]!;
       }
     }
     if (v >= owed && cost < bestCost) {
@@ -458,10 +461,53 @@ function playOut(s: GameState, me: PlayerId, intent: Intent): GameState | null {
   return st;
 }
 
-function lookAhead(s: GameState, me: PlayerId, legal: Intent[]): Intent {
-  const now = evaluate(s, me);
+interface Candidate {
+  first: Intent;
+  state: GameState;
+  value: number;
+}
+
+// Keep only four boards per depth to bound the cost on crowded tables.
+// Replan after each real move, since opponents can refuse or pay differently.
+function lookAhead(s: GameState, me: PlayerId, legal: Intent[], depth: number): Intent {
   let top: Intent = { type: 'endTurn' };
-  let topValue = now;
+  let topValue = evaluate(s, me);
+  let frontier: Candidate[] = [{ first: top, state: s, value: topValue }];
+  for (let step = 0; step < depth && frontier.length; step++) {
+    const next: Candidate[] = [];
+    for (const node of frontier) {
+      const moves = step === 0 ? legal : legalIntents(node.state, me);
+      for (const i of distinctMoves(node.state, me, moves, depth > 1)) {
+        const first = step === 0 ? i : node.first;
+        let value: number;
+        if (i.type === 'passGo') {
+          // Estimate the draw and stop this branch without seeing the next cards.
+          value = node.value - handValue(i.cardId) + (node.state.playsLeft >= 2 ? 22 : 16);
+        } else {
+          const after = playOut(node.state, me, i);
+          if (!after) continue;
+          if (depth > 1 && after.winner === me) return first;
+          value = evaluate(after, me);
+          // Free rearrangements must improve the board to prevent cycles.
+          if (step + 1 < depth && after.phase === 'play' && nextActor(after) === me &&
+              (i.type !== 'rearrange' || value > node.value + 0.01)) {
+            // Simulated moves never undo. Avoid copying snapshots into every descendant.
+            delete after.undo;
+            next.push({ first, state: after, value });
+          }
+        }
+        if (value > topValue + 0.01) {
+          top = first;
+          topValue = value;
+        }
+      }
+    }
+    frontier = next.sort((a, b) => b.value - a.value).slice(0, 4);
+  }
+  return top;
+}
+
+function* distinctMoves(s: GameState, me: PlayerId, legal: Intent[], groupProperties: boolean): Generator<Intent> {
   const seen = new Set<string>();
   // Forced Deal can offer hundreds of swaps: only play out the few that look best on paper.
   const p = playerOf(s, me);
@@ -471,24 +517,17 @@ function lookAhead(s: GameState, me: PlayerId, legal: Intent[]): Intent {
   for (const i of legal) {
     if (i.type === 'forcedDeal' && !topSwaps.has(i)) continue;
     if (i.type === 'endTurn' || i.type === 'undo') continue;
+    // Streets of the same color play identically. Keep room for other plans.
+    if (groupProperties && i.type === 'playProperty' && card(i.cardId).kind === 'property') {
+      const street = JSON.stringify([i.color, i.setId]);
+      if (seen.has(street)) continue;
+      seen.add(street);
+    }
     const key = JSON.stringify(i, (k, v) => (k === 'cardId' || k === 'takeCardId' || k === 'giveCardId' ? cardKey(v) : v));
     if (seen.has(key)) continue; // identical copies of a card
     seen.add(key);
-    let v: number;
-    if (i.type === 'passGo') {
-      // Playing it out would peek at the draw pile, so guess: two fresh cards, best early in the turn.
-      v = now - handValue(i.cardId) + (s.playsLeft >= 2 ? 22 : 16);
-    } else {
-      const after = playOut(s, me, i);
-      if (!after) continue;
-      v = evaluate(after, me);
-    }
-    if (v > topValue + 0.01) {
-      top = i;
-      topValue = v;
-    }
+    yield i;
   }
-  return top;
 }
 
 /** Same for every copy of a card (e.g. all 1M bills), so copies are only tried once. */

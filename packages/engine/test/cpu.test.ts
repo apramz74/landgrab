@@ -14,7 +14,7 @@ function step(s: GameState, level: CpuLevel = 'hard'): GameState | null {
 }
 
 describe('CPU players', () => {
-  for (const [n, level] of [[2, 'easy'], [3, 'easy'], [5, 'easy'], [2, 'normal'], [3, 'normal'], [2, 'hard'], [3, 'hard'], [5, 'hard'], [7, 'hard']] as const) {
+  for (const [n, level] of [[2, 'easy'], [3, 'easy'], [5, 'easy'], [2, 'normal'], [3, 'normal'], [2, 'hard'], [3, 'hard'], [5, 'hard'], [7, 'hard'], [2, 'extraHard'], [5, 'extraHard']] as const) {
     it(`finish games with ${n} ${level} CPUs`, () => {
       let finished = 0;
       for (let seed = 1; seed <= 6; seed++) {
@@ -70,6 +70,23 @@ describe('CPU levels', () => {
       expect(i.type).toBe('dealBreaker');
       if (i.type === 'dealBreaker') expect(['set-3', 'set-4']).toContain(i.setId);
     }
+  });
+
+  it('extra hard plans a three-play win instead of starting a shorter set', () => {
+    const s = table([
+      {
+        hand: ['prop-brown-1', 'prop-green-1', 'prop-green-2', 'prop-green-3'],
+        sets: [
+          { color: 'utility', cards: ['prop-utility-1', 'prop-utility-2'] },
+          { color: 'darkBlue', cards: ['prop-darkBlue-1', 'prop-darkBlue-2'] },
+        ],
+      },
+      {},
+    ]);
+    expect(cpuIntent(s, 'a', 'hard')).toMatchObject({ cardId: 'prop-brown-1' });
+    let state = s;
+    for (let i = 0; i < 3; i++) state = step(state, 'extraHard')!;
+    expect(state.winner).toBe('a');
   });
 
   it('hard steals the card that wins the game', () => {

@@ -100,12 +100,13 @@ npm run build     # static site in packages/web/dist (no server needed)
 ```
 
 Everything runs in the browser: the engine, the CPU players and the save (localStorage, so a reload keeps
-the game). The `•••` button top right has New game, Change players and CPU speed.
+the game). Choose **CPU skill** in setup or in the `•••` menu during a game. Hard (the default) evaluates
+one play at a time. Extra Hard compares sequences of up to three moves and replans after each move.
+It uses its own hand and the public table, estimating draws without looking at the deck.
 
 `packages/web` is React + Vite. Where things live:
 
-- `src/game/cpu.ts`: CPU players. They pick one move at a time from `legalIntents()` with simple scoring.
-  `test/cpu.test.ts` plays whole CPU-only games to check they always finish.
+- `../engine/src/cpu.ts` chooses CPU moves. `../engine/test/cpu.test.ts` checks tactics and simulates full games.
 - `src/game/store.ts`: runs a game, plays CPU moves on a timer, saves to localStorage.
 - `src/ui/`: board rows, hand tray, card-play popup, player picker, detail sheet (view, pay, steal), Just Say No prompt.
 

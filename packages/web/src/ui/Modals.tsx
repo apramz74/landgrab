@@ -66,9 +66,9 @@ export function MenuModal({ settings, cpuLevel = null, online, onLeaveVoice = nu
                 <div className="label" style={{ textAlign: 'left' }}>
                   CPU skill
                 </div>
-                <div className="seg">
+                <div className="seg skills">
                   {LEVELS.map(([l, level]) => (
-                    <button key={level} className={cpuLevel === level ? 'on' : ''} style={{ fontSize: 14 }} onClick={() => onCpuLevel(level)}>
+                    <button key={level} className={cpuLevel === level ? 'on' : ''} onClick={() => onCpuLevel(level)}>
                       {l}
                     </button>
                   ))}
@@ -158,6 +158,7 @@ const LEVELS: [string, Settings['cpuLevel']][] = [
   ['Easy', 'easy'],
   ['Normal', 'normal'],
   ['Hard', 'hard'],
+  ['Extra Hard', 'extraHard'],
 ];
 
 export function Setup({ settings, canResume, onStart, onResume, onBack }: { settings: Settings; canResume: boolean; onStart: (s: Settings) => void; onResume: () => void; onBack?: () => void }) {
@@ -190,9 +191,9 @@ export function Setup({ settings, canResume, onStart, onResume, onBack }: { sett
       )}
       {row(
         'CPU skill',
-        <div className="seg">
+        <div className="seg skills">
           {LEVELS.map(([label, level]) => (
-            <button key={level} className={s.cpuLevel === level ? 'on' : ''} style={{ fontSize: 16 }} onClick={() => setS({ ...s, cpuLevel: level })}>
+            <button key={level} className={s.cpuLevel === level ? 'on' : ''} onClick={() => setS({ ...s, cpuLevel: level })}>
               {label}
             </button>
           ))}
